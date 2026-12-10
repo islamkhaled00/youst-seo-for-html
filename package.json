@@ -25,7 +25,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -43,7 +43,10 @@
     "cross:parallel": "node cli/cross-audit.mjs --site E:/_youst_site_out --jobs 4",
     "cwv": "node cli/psi.mjs --origin https://madeinegyptgate.com",
     "crawl": "node cli/crawl.mjs --site E:/_youst_site_out --base https://madeinegyptgate.com --jobs 6",
-    "test:psi": "node tests/psi.test.mjs"
+    "test:psi": "node tests/psi.test.mjs",
+    "test:core": "node packages/youst-core/test/core.test.mjs",
+    "test:next": "node packages/youst-next/test/process.test.mjs",
+    "youst-next": "node packages/youst-next/bin/youst-next.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",
@@ -57,5 +60,8 @@
   },
   "devDependencies": {
     "esbuild": "^0.25.0"
-  }
+  },
+  "workspaces": [
+    "packages/*"
+  ]
 }

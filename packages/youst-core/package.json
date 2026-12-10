@@ -1,0 +1,13 @@
+{
+  "name": "@youst/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Youst SEO core: Yoast-equivalent analysis and measurement for pre-built HTML sites",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": ["src"],
+  "keywords": ["seo", "yoast", "static-site", "html", "audit"]
+}

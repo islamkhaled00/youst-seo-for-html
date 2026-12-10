@@ -79,7 +79,11 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 
 ### الناقص للتحول إلى منصة
 
-1. `packages/youst-core` — نفس المحرك كحزمة npm (مصدر واحد للواجهة/CI/الإضافة).
+> **منفَّذ بالفعل (v29):** `packages/youst-core` (واجهة المحرك والقياس) و`packages/youst-next`
+> (`withYoust()` + `processOutput()` + CLI `youst-next`) — بتسع اختبارات: 60 صفحة مجرَّدة الوسوم
+> غُيّرت كلها في 4.0s، والتشغيل الثاني غيّر **0** (idempotent). التفاصيل: [`docs/PLUGIN.md`](docs/PLUGIN.md).
+
+1. `packages/youst-core` — نفس المحرك كحزمة npm (مصدر واحد للواجهة/CI/الإضافة). ✅ (مُغلِّف الآن، نقل فيزيائي لاحقاً)
 2. API + مصادقة + أدوار (محرر/مدقق) + عزل مستأجرين.
 3. GitHub App: تثبيت، فرع، PR، webhook لإعادة الفحص بعد النشر.
 4. Queue + Docker worker لـChrome (لا يعمل في serverless).

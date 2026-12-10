@@ -1,0 +1,14 @@
+{
+  "name": "@youst/next",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Youst SEO build plugin for Next.js (and any static export): fills missing SEO tags, JSON-LD and sitemap after build",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "bin": { "youst-next": "./bin/youst-next.mjs" },
+  "files": ["src", "bin"],
+  "peerDependencies": { "next": ">=13" },
+  "peerDependenciesMeta": { "next": { "optional": true } },
+  "keywords": ["seo", "nextjs", "static-export", "sitemap", "json-ld"]
+}

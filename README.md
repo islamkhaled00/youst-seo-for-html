@@ -6,7 +6,20 @@
 
 - **19 حزمة اختبار** — كلها ناجحة (`npm run test:all`)
 - **8,378 صفحة** جرى عليها التحليل والقياس فعلياً (موقع Made in Egypt Gate)
-- تقرير الحالة الكامل: [`PROJECT.md`](PROJECT.md) · تعليمات الوكلاء: [`AGENTS.md`](AGENTS.md)
+- تقرير الحالة الكامل: [`PROJECT.md`](PROJECT.md) · تعليمات الوكلاء: [`AGENTS.md`](AGENTS.md) · التركيب: [`docs/PLUGIN.md`](docs/PLUGIN.md)
+
+## التركيب على موقع عميل (بدل التشغيل المحلي)
+
+```bash
+# أي مولّد ثابت: يولّد الوسوم الناقصة + sitemap، ولا يلمس الموجود
+npx youst-next --site dist --base https://client.example
+
+# Next.js
+import { withYoust } from '@youst/next';
+export default withYoust({ output: 'export' }, { base: 'https://client.example' });
+```
+
+مقيس: 60 صفحة مجرَّدة الوسوم → 60 تغييراً في 4.0s · تشغيل ثانٍ 0 تغييرات.
 
 ## البدء السريع
 

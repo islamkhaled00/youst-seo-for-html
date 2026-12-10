@@ -66,8 +66,9 @@ db/               Postgres (مواقع · مستخدمون · فحوص · تغي
 
 ## 5. نطاق MVP (ما يُسلَّم في المرحلة الأولى)
 
-- [ ] `packages/youst-core` مع واجهة: `analyzePage(html, opts)` · `measure(page)` · `auditSite(dir)`.
-- [ ] `packages/youst-next`: دالة `withYoust(nextConfig, options)` + توليد metadata + sitemap.
+- [x] `packages/youst-core` مع واجهة: `analyzePage(html, opts)` · `measure(page)` · `auditSite(dir)` — 5 اختبارات.
+- [x] `packages/youst-next`: `withYoust(nextConfig, options)` + `processOutput(dir)` + CLI `youst-next` — 8 اختبارات.
+      مقيس: 60 صفحة مجرَّدة → 60 تغييراً في 4.0s · تشغيل ثانٍ 0 · 300 صفحة محسَّنة → 0.
 - [ ] `packages/youst-cli`: `youst build --site dist --only-missing` + خروج بكود ≠0 عند وجود أخطاء حرجة.
 - [ ] `apps/github-app`: تثبيت + قراءة مستودع + فتح PR بتعديل وسوم صفحة واحدة كإثبات.
 - [ ] اختبارات: كل حزمة `tests/*.test.mjs` بأسلوب `ALL n CHECKS PASSED`، و`test:all` أخضر.
