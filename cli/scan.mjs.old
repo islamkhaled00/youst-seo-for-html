@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+/**
+ * Youst SEO — batch scanner (open a folder of static HTML pages)
+ *
+ *   node cli/scan.mjs <folder> [--out reports] [--keyword "عبارة"] [--limit 50] [--locale ar] [--fail-on bad]
+ *
+ * Writes <out>/scan-<stamp>.json and .csv, prints a per-page line and a summary.
+ * The keyphrase defaults to the first term of <meta name="keywords"> on each page.
+ */
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const engine = require('../engine/entry.js');
+
+const args = process.argv.slice(2);
+const target = args.find((a) => !a.startsWith('--')) || '.';
+const flag = (name, def) => {
+  const i = args.indexOf('--' + name);
+  return i === -1 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true);
+};
+const outDir = flag('out', path.join(process.cwd(), 'reports'));
+const fixedKeyword = flag('keyword', null);
+const limit = Number(flag('limit', 0)) || 0;
+const locale = flag('locale', 'ar');
+const failOn = flag('fail-on', null);
+const match = flag('match', null);
+const every = Number(flag('every', 0)) || 0;
+
+const SKIP_DIRS = new Set(['node_modules', '.git', '.github', 'reports', 'dist', 'img', 'media', 'downloads']);
+const MAX_BYTES = 2 * 1024 * 1024;
+
+function walk(dir, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      walk(full, acc);
+    } else if (/\.html?$/i.test(entry.name)) {
+      const st = fs.statSync(full);
+      if (st.size <= MAX_BYTES) acc.push({ full, size: st.size });
+    }
+  }
+  return acc;
+}
+
+function keywordFor(html, meta) {
+  if (fixedKeyword && fixedKeyword !== true) return String(fixedKeyword);
+  const m = String(html).match(/<meta\s+[^>]*name=["']keywords["'][^>]*content=["']([^"']*)["']/i);
+  if (!m) return '';
+  return m[1].split(/[,،]/).map((s) => s.trim()).filter(Boolean)[0] || '';
+}
+
+let files = walk(path.resolve(target));
+if (match && match !== true) {
+  const needle = String(match);
+  files = files.filter((f) => f.full.replace(/\\/g, '/').includes(needle));
+}
+if (every > 1) files = files.filter((_, i) => i % every === 0);
+const subset = limit ? files.slice(0, limit) : files;
+console.log(`scanning ${subset.length} of ${files.length} HTML files in ${path.resolve(target)}`);
+
+const rows = [];
+let skipped = 0;
+const t0 = Date.now();
+
+for (const f of subset) {
+  let html;
+  try { html = fs.readFileSync(f.full, 'utf8'); } catch (e) { skipped++; continue; }
+  let res;
+  try {
+    const canonical = engine.pickMeta(html).canonical;
+    const relDir = path.relative(target, path.dirname(f.full)).replace(/\\/g, '/');
+    const slug = relDir ? relDir.split('/').filter(Boolean).pop() : '';
+    res = engine.analyze(html, {
+      keyword: keywordFor(html, null),
+      locale,
+      permalink: canonical || ('https://local.test/' + relDir + '/'),
+      slug,
+    }, { premium: true });
+  } catch (e) {
+    skipped++;
+    rows.push({ file: path.relative(target, f.full), error: e.message });
+    continue;
+  }
+  const all = res.seo.concat(res.readability).filter((r) => r.text);
+  const by = (tag) => all.filter((r) => r.rating === tag);
+  rows.push({
+    file: path.relative(target, f.full).replace(/\\/g, '/'),
+    title: res.meta.title,
+    descriptionLength: res.meta.description.length,
+    hasCanonical: !!res.meta.canonical,
+    robots: res.meta.robots,
+    words: res.content.words,
+    seoScore: res.scores.seo,
+    readabilityScore: res.scores.readability,
+    bad: by('bad').length,
+    ok: by('ok').length,
+    good: by('good').length,
+    problems: by('bad').map((r) => r.id),
+  });
+}
+
+const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+
+const csvCell = (v) => {
+  const s = Array.isArray(v) ? v.join(' | ') : (v === null || v === undefined ? '' : String(v));
+  return '"' + s.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+};
+const headers = ['file', 'title', 'words', 'seoScore', 'readabilityScore', 'bad', 'ok', 'good', 'descriptionLength', 'hasCanonical', 'robots', 'problems', 'error'];
+const csv = [headers.join(',')].concat(rows.map((r) => headers.map((h) => csvCell(r[h])).join(','))).join('\n');
+
+fs.mkdirSync(outDir, { recursive: true });
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+fs.writeFileSync(path.join(outDir, `scan-${stamp}.json`), JSON.stringify({ target: path.resolve(target), locale, elapsed, count: rows.length, rows }, null, 2));
+fs.writeFileSync(path.join(outDir, `scan-${stamp}.csv`), '\uFEFF' + csv, 'utf8');
+
+const scored = rows.filter((r) => !r.error);
+for (const r of scored) {
+  console.log([String(r.seoScore).padStart(3), String(r.readabilityScore).padStart(3), String(r.bad).padStart(2) + 'م', r.file].join('  '));
+}
+
+const avg = (key) => (scored.length ? Math.round(scored.reduce((s, r) => s + r[key], 0) / scored.length) : 0);
+const worstIds = {};
+for (const r of scored) for (const id of r.problems) worstIds[id] = (worstIds[id] || 0) + 1;
+const worst = Object.entries(worstIds).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+console.log('\n--- summary ---');
+console.log('pages     :', scored.length, skipped ? `(+${skipped} skipped/errors)` : '');
+console.log('avg SEO   :', avg('seoScore'), '| avg readability:', avg('readabilityScore'));
+console.log('time      :', elapsed + 's');
+console.log('top problems:');
+for (const [id, n] of worst) console.log('  ' + String(n).padStart(4) + '×  ' + id);
+console.log('report    :', path.join(outDir, `scan-${stamp}.csv`));
+
+if (failOn === 'bad') {
+  const bad = scored.filter((r) => r.bad > 0);
+  console.log('\nfail-on bad →', bad.length, 'page(s) with problems');
+  process.exit(bad.length ? 1 : 0);
+}

@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+const p = 'E:/_youst_plugin_site/factories/2m-electric/index.html';
+const html = fs.readFileSync(p, 'utf8');
+const has = (s) => html.includes(s);
+console.log('heading written :', has('أسئلة شائعة عن الكابلات'));
+console.log('paragraph written:', has('ما الفرق بين كابل نحاس'));
+console.log('editing attrs left:', /data-youst-editing|contenteditable="true"/.test(html));
+console.log('youst host leaked :', html.includes('youst-host'));
+console.log('engine script leaked:', html.includes('__youst/engine.js'));
+console.log('bak exists:', fs.existsSync(p + '.bak'));
+const bak = fs.readFileSync(p + '.bak', 'utf8');
+console.log('bak lacks new heading:', !bak.includes('أسئلة شائعة عن الكابلات'));
+console.log('file size now/bak:', html.length, '/', bak.length);

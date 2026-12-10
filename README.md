@@ -1,0 +1,34 @@
+# Youst SEO for HTML
+
+أداة سيو تعمل على **مواقع HTML المبنية مسبقاً** (SSG / مخرجات Build) — ليست إضافة ووردبريس.
+تحلّل كل صفحة كما يفعل Yoast SEO (نفس محرّك `yoastseo` الرسمي)، وتسمح بتحرير الوسوم والمحتوى
+والحفظ بأمان (`.bak` لكل صفحة)، وتقيس ما لا يُقاس من الملفات وحدها (متصفح حقيقي، CrUX، Search Console).
+
+- **19 حزمة اختبار** — كلها ناجحة (`npm run test:all`)
+- **8,378 صفحة** جرى عليها التحليل والقياس فعلياً (موقع Made in Egypt Gate)
+- تقرير الحالة الكامل: [`PROJECT.md`](PROJECT.md) · تعليمات الوكلاء: [`AGENTS.md`](AGENTS.md)
+
+## البدء السريع
+
+```bash
+npm install
+npm run build            # يبني dist/youst-engine.js
+node server/serve.mjs --site "E:/path/to/built-site" --port 4757
+# ثم افتح http://127.0.0.1:4757/__youst/admin
+```
+
+أوامر مساعدة:
+
+```bash
+npm run init            # يفحص موقعاً مبنياً ويكتب youst.map.json
+npm run cross           # فحص شامل (تكرار · يتيمة · hreflang · noindex · محتوى رقيق)
+npm run schema          # مدقق JSON-LD بالحقول المطلوبة
+npm run title-width     # عرض العنوان بالبكسل في متصفح حقيقي
+npm run profile         # قبل/بعد لقياس النص المرئي
+npm run fix             # معاينة الإصلاحات الميكانيكية (بلا كتابة)
+npm run fix:apply       # تطبيقها مع .bak
+```
+
+## الرخصة
+
+GPL-3.0-or-later — لأن المحرّك يضمّ `yoastseo` (GPL-3.0). انظر [`LICENSE`](LICENSE).

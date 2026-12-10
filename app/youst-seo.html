@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Youst SEO — محرّر الصفحة</title>
+<style>
+  :root{
+    --bg:#f0f0f1; --card:#fff; --ink:#1d2327; --muted:#646970; --line:#dcdcde; --line2:#c3c4c7;
+    --brand:#2271b1; --brand-d:#135e96; --good:#7ad03a; --ok:#ee7c1b; --bad:#dc3232; --none:#a7aaad;
+    --shadow:0 1px 1px rgba(0,0,0,.04);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 "Segoe UI",Tahoma,"IBM Plex Sans Arabic",sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--brand)}
+  /* ---------- top bar ---------- */
+  .topbar{background:#1d2327;color:#fff;padding:9px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  .topbar b{font-size:15px;letter-spacing:.2px}
+  .topbar .hint{color:#c3c4c7;font-size:12px}
+  .topbar .spacer{flex:1}
+  .topbar button{background:#2271b1;border:1px solid #2271b1;color:#fff;border-radius:3px;padding:5px 11px;cursor:pointer}
+  .topbar button.ghost{background:transparent;border-color:#8c8f94;color:#f0f0f1}
+  .topbar button:disabled{opacity:.45;cursor:not-allowed}
+  .filetag{background:#2c3338;border:1px solid #3c434a;border-radius:3px;padding:3px 9px;font-size:12px;color:#c3c4c7}
+  /* ---------- layout ---------- */
+  .wrap{display:grid;grid-template-columns:minmax(360px,46fr) minmax(380px,54fr);gap:14px;padding:14px;max-width:1320px;margin:0 auto;align-items:start}
+  @media (max-width:1000px){.wrap{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);margin-bottom:14px}
+  .card > h2{margin:0;padding:9px 14px;font-size:13px;font-weight:600;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card > h2 .opt{font-weight:400;color:var(--muted);font-size:11.5px}
+  .card .body{padding:12px 14px}
+  label.fl{display:block;font-weight:600;font-size:12.5px;margin:12px 0 4px}
+  label.fl:first-child{margin-top:0}
+  label.fl .q{color:var(--muted);font-weight:400}
+  input[type=text],input[type=url],select,textarea{width:100%;padding:6px 9px;border:1px solid #8c8f94;border-radius:3px;background:#fff}
+  input[dir=ltr],textarea[dir=ltr]{text-align:left}
+  textarea{min-height:74px;resize:vertical}
+  .counter{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;justify-content:space-between;gap:8px}
+  .bar{height:4px;border-radius:2px;background:#e5e5e5;margin-top:5px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:var(--good);transition:width .15s}
+  .bar.warn i{background:var(--ok)} .bar.bad i{background:var(--bad)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .btn{background:#f6f7f7;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 10px;cursor:pointer;font-size:12.5px}
+  .btn:hover{background:#f0f6fc}
+  .btn.link{border:0;background:none;color:var(--bad);padding:2px 4px}
+  .chips{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .chip{display:flex;align-items:center;gap:8px;background:#f6f7f7;border:1px solid var(--line);border-radius:3px;padding:5px 8px}
+  .chip span{flex:1;font-size:13px}
+  .chip .dot{width:9px;height:9px;border-radius:50%}
+  /* ---------- google preview ---------- */
+  .gprev{border:1px solid var(--line);border-radius:4px;padding:12px 14px;background:#fff}
+  .gprev .url{font-size:12px;color:#3c4043;margin-bottom:2px;direction:ltr;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gprev .t{color:#1a0dab;font-size:17px;line-height:1.35;direction:rtl}
+  .gprev .d{color:#4d5156;font-size:12.8px;line-height:1.6}
+  /* ---------- settings tabs ---------- */
+  .tabs{display:flex;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .tabs button{flex:1;min-width:88px;background:none;border:0;border-bottom:3px solid transparent;padding:9px 6px;color:var(--muted);cursor:pointer;font-weight:600;font-size:12.5px}
+  .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brand)}
+  .panel{display:none;padding:12px 14px}
+  .panel.on{display:block}
+  .panel .sub{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+  .panel .sub:first-child{margin-top:0;padding-top:0;border-top:0}
+  .note{background:#fcf9e8;border:1px solid #f0e6b8;border-radius:3px;padding:7px 10px;font-size:12px;color:#674e00;margin-top:10px}
+  .radio{display:flex;gap:14px;flex-wrap:wrap;margin-top:4px}
+  .radio label{display:flex;gap:6px;align-items:center;font-weight:400;font-size:13px}
+  /* ---------- analysis ---------- */
+  .scores{display:flex;gap:24px;justify-content:center;padding:14px 0 6px}
+  .ring{--c:var(--none);--p:0;width:96px;height:96px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#e5e5e5 0)}
+  .ring i{width:78px;height:78px;border-radius:50%;background:#fff;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:22px}
+  .scoreLabel{text-align:center;font-size:12px;color:var(--muted);margin-top:6px}
+  .legend{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--line);background:#fafafa;font-size:12px;color:#3c434a}
+  .legend .d{width:11px;height:11px;border-radius:50%;display:inline-block;margin-inline-end:5px;vertical-align:-1px}
+  .legend .d.g{background:var(--good)} .legend .d.o{background:var(--ok)} .legend .d.b{background:var(--bad)}
+  .legend .total{margin-inline-start:auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:1px 9px;font-weight:600;color:var(--ink)}
+  .legend label{display:flex;gap:5px;align-items:center;cursor:pointer}
+  .rbadge{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:8px;margin-inline-end:6px;vertical-align:1px;font-weight:600}
+  .rbadge.g{background:#e5f5d9;color:#2f6b12} .rbadge.o{background:#fdeee0;color:#8a4b0e}
+  .rbadge.b{background:#fbe3e3;color:#8f1f1f} .rbadge.n{background:#eee;color:#555}
+  .hintbox{margin-top:4px;font-size:12px;color:#3c434a;background:#f6f7f7;border-inline-start:3px solid var(--brand);padding:4px 8px;border-radius:2px}
+  .rtabs{display:flex;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .rtabs button{flex:1;min-width:80px;background:none;border:0;border-bottom:3px solid transparent;padding:8px 4px;color:var(--muted);cursor:pointer;font-weight:600;font-size:12px}
+  .rtabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--brand)}
+  .rtabs .n{display:inline-block;min-width:17px;padding:0 4px;margin-inline-start:4px;background:#f0f0f1;border-radius:8px;font-size:10.5px;color:var(--muted)}
+  ul.res{list-style:none;margin:0;padding:4px 0;max-height:420px;overflow:auto}
+  ul.res li{display:flex;gap:9px;padding:8px 14px;border-bottom:1px solid #f0f0f1;align-items:flex-start}
+  ul.res li:last-child{border-bottom:0}
+  ul.res .dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px;margin-top:5px}
+  ul.res .txt{font-size:13px}
+  ul.res .txt a{color:var(--brand)}
+  .empty{padding:18px 14px;color:var(--muted);text-align:center;font-size:13px}
+  .relblock{border-top:1px solid var(--line)}
+  .relblock h3{margin:0;padding:9px 14px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;background:#fafafa}
+  .relblock h3 .s{font-weight:700}
+  .relblock ul.res{max-height:220px}
+  .muted{color:var(--muted)}
+  .toast{position:fixed;inset-inline-start:50%;transform:translateX(-50%);bottom:18px;background:#1d2327;color:#fff;padding:9px 16px;border-radius:4px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
+  .toast.on{opacity:1}
+  .drop{position:fixed;inset:0;background:rgba(34,113,177,.12);border:3px dashed var(--brand);display:none;place-items:center;z-index:9;font-size:18px;color:var(--brand-d);font-weight:600}
+  .drop.on{display:grid}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <b>Youst SEO</b>
+  <span class="hint">محرّك Yoast داخل المتصفح · إضافة لمواقع HTML</span>
+  <span class="spacer"></span>
+  <span class="filetag" id="filetag">لم تُحدَّد صفحة</span>
+  <input type="file" id="file" accept=".html,.htm,text/html" style="display:none">
+  <button class="ghost" id="pick">فتح صفحة</button>
+  <button class="ghost" id="sample">عيّنة</button>
+  <button class="ghost" id="lang" title="لغة نصوص التحليل">English</button>
+  <button id="save" disabled>حفظ نسخة HTML</button>
+</div>
+
+<div class="wrap">
+  <!-- ============ editor column ============ -->
+  <div>
+    <div class="card">
+      <h2>العبارة المفتاحية <span class="opt">Premium: مرادفات + عبارات مرتبطة</span></h2>
+      <div class="body">
+        <label class="fl" for="kw">عبارة التركيز المفتاحية <span class="q">— ما يبحث عنه الزائر</span></label>
+        <input type="text" id="kw" placeholder="مثال: مصانع الكابلات">
+
+        <label class="fl" for="syn">المرادفات <span class="q">— مفصولة بفواصل، تُحسب كالعبارة</span></label>
+        <input type="text" id="syn" placeholder="مثال: كابلات كهربائية، أسلاك">
+
+        <label class="fl">العبارات المرتبطة <span class="q">— لكل واحدة تحليل منفصل</span></label>
+        <div class="chips" id="related"></div>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="relInput" placeholder="أضف عبارة مرتبطة…" style="flex:1">
+          <button class="btn" id="relAdd">إضافة</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>معاينة نتيجة البحث</h2>
+      <div class="body">
+        <div class="gprev">
+          <div class="url" id="pUrl">example.com</div>
+          <div class="t" id="pTitle">—</div>
+          <div class="d" id="pDesc">—</div>
+        </div>
+        <div class="counter"><span id="titleCount">0 حرف</span><span id="titlePx">—</span></div>
+        <div class="bar" id="titleBar"><i></i></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>حقول SEO</h2>
+      <div class="body">
+        <label class="fl" for="title">عنوان SEO</label>
+        <input type="text" id="title">
+
+        <label class="fl" for="slug">الرابط اللطيف (slug)</label>
+        <input type="text" id="slug" dir="ltr">
+
+        <label class="fl" for="desc">الوصف الوصفي</label>
+        <textarea id="desc"></textarea>
+        <div class="counter"><span id="descCount">0 حرف</span><span>المقترح 120–156</span></div>
+        <div class="bar" id="descBar"><i></i></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button data-panel="social" aria-selected="true">وسائل التواصل</button>
+        <button data-panel="schema">المخطط</button>
+        <button data-panel="advanced">متقدم</button>
+      </div>
+
+      <div class="panel on" id="panel-social">
+        <div class="sub">
+          <label class="fl">فيسبوك</label>
+          <div class="fbprev" id="fbPrev" style="border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#fff">
+            <div id="fbImg" style="height:130px;background:#e9eaec center/cover no-repeat;display:grid;place-items:center;color:#8c8f94;font-size:12px">لا صورة</div>
+            <div style="padding:9px 11px">
+              <div style="font-size:11.5px;color:#8a8d91;text-transform:uppercase" id="fbDomain">example.com</div>
+              <div style="font-weight:700;font-size:14px;margin-top:2px" id="fbTitle">—</div>
+              <div style="color:#8a8d91;font-size:12.5px" id="fbDesc">—</div>
+            </div>
+          </div>
+          <label class="fl" for="ogTitle">عنوان فيسبوك</label>
+          <input type="text" id="ogTitle" placeholder="افتراضياً: عنوان SEO">
+          <label class="fl" for="ogDesc">وصف فيسبوك</label>
+          <textarea id="ogDesc" placeholder="افتراضياً: الوصف الوصفي"></textarea>
+          <label class="fl" for="ogImage">صورة فيسبوك (رابط)</label>
+          <input type="url" id="ogImage" dir="ltr" placeholder="https://example.com/img/cover.jpg">
+        </div>
+
+        <div class="sub">
+          <label class="fl">تويتر / X</label>
+          <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff">
+            <div id="twImg" style="height:120px;background:#e9eaec center/cover no-repeat;display:grid;place-items:center;color:#8c8f94;font-size:12px">لا صورة</div>
+            <div style="padding:9px 11px">
+              <div style="font-weight:700;font-size:13.5px" id="twTitle">—</div>
+              <div style="color:#8a8d91;font-size:12.5px" id="twDesc">—</div>
+              <div style="color:#8a8d91;font-size:11.5px;margin-top:3px" id="twDomain">example.com</div>
+            </div>
+          </div>
+          <label class="fl" for="twTitle">عنوان تويتر</label>
+          <input type="text" id="twTitle">
+          <label class="fl" for="twDesc">وصف تويتر</label>
+          <textarea id="twDesc"></textarea>
+          <label class="fl" for="twImage">صورة تويتر (رابط)</label>
+          <input type="url" id="twImage" dir="ltr">
+          <label class="fl" for="twCard">نوع البطاقة</label>
+          <select id="twCard">
+            <option value="summary_large_image">صورة كبيرة</option>
+            <option value="summary">ملخص</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-schema">
+        <label class="fl">نوع محتوى الصفحة</label>
+        <select id="schemaPageType">
+          <option value="">— الافتراضي (WebPage) —</option>
+          <option value="WebPage">WebPage — صفحة عادية</option>
+          <option value="AboutPage">AboutPage — عن المنصة</option>
+          <option value="ContactPage">ContactPage — اتصل بنا</option>
+          <option value="CollectionPage">CollectionPage — دليل / قائمة</option>
+          <option value="ItemPage">ItemPage — صفحة منتج</option>
+          <option value="FAQPage">FAQPage — أسئلة شائعة</option>
+          <option value="ProfilePage">ProfilePage — ملف جهة</option>
+        </select>
+
+        <label class="fl">نوع المقال (للأخبار والمقالات)</label>
+        <select id="schemaArticleType">
+          <option value="">— لا ينطبق —</option>
+          <option value="Article">Article</option>
+          <option value="NewsArticle">NewsArticle</option>
+          <option value="BlogPosting">BlogPosting</option>
+          <option value="TechArticle">TechArticle</option>
+        </select>
+
+        <label class="fl" for="breadcrumbTitle">عنوان مسار التنقل</label>
+        <input type="text" id="breadcrumbTitle" placeholder="افتراضياً: عنوان SEO">
+
+        <div class="note" id="schemaNote">
+          يُسجَّل النوع كوسم <code dir="ltr">youst:schema-page-type</code>. الأداة تقرأ مخطط JSON-LD الموجود في الصفحة ولا تعيد توليده — توليد المخطط الكامل خصيصة خادم في Yoast ولم تُنقل.
+        </div>
+        <div class="note" id="ldinfo">جارٍ فحص المخطط الموجود…</div>
+      </div>
+
+      <div class="panel" id="panel-advanced">
+        <label class="fl">السماح لمحركات البحث بإظهار الصفحة</label>
+        <div class="radio">
+          <label><input type="radio" name="robotsIdx" value="index" checked> نعم (index)</label>
+          <label><input type="radio" name="robotsIdx" value="noindex"> لا (noindex)</label>
+        </div>
+
+        <label class="fl">متابعة الروابط</label>
+        <div class="radio">
+          <label><input type="radio" name="robotsFol" value="follow" checked> نعم (follow)</label>
+          <label><input type="radio" name="robotsFol" value="nofollow"> لا (nofollow)</label>
+        </div>
+
+        <label class="fl" for="canonical">الرابط الأساسي (canonical)</label>
+        <input type="url" id="canonical" dir="ltr" placeholder="https://example.com/page/">
+
+        <label class="fl">أدوات</label>
+        <div class="row">
+          <button class="btn" id="btnIndex">اسمح بالفهرسة</button>
+          <button class="btn" id="btnNoindex">أوقف الفهرسة</button>
+        </div>
+        <div class="note">يُكتب الوسم <code dir="ltr">name="robots"</code> بالقيم المختارة. لا تُعدّل الأداة أي وسم آخر في الصفحة.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ analysis column ============ -->
+  <div>
+    <div class="card">
+      <div class="scores">
+        <div><div class="ring" id="seoRing"><i id="seoNum">—</i></div><div class="scoreLabel">تحليل SEO</div></div>
+        <div><div class="ring" id="readRing"><i id="readNum">—</i></div><div class="scoreLabel">سهولة القراءة</div></div>
+      </div>
+      <div class="legend">
+        <span><i class="d g"></i>جيد — لا تغيير مطلوب</span>
+        <span><i class="d o"></i>يحتاج تحسين</span>
+        <span><i class="d b"></i>يحتاج تغيير</span>
+        <label><input type="checkbox" id="showHints" checked> اقتراحات الحل</label>
+        <span class="total" id="totalChecks">— فحصاً</span>
+      </div>
+      <div class="rtabs" role="tablist">
+        <button data-tab="bad" aria-selected="true">المشاكل <span class="n" id="n-bad">0</span></button>
+        <button data-tab="ok">التحسينات <span class="n" id="n-ok">0</span></button>
+        <button data-tab="good">نتائج جيدة <span class="n" id="n-good">0</span></button>
+        <button data-tab="info">بلا تقييم <span class="n" id="n-info">0</span></button>
+      </div>
+      <ul class="res" id="list"><li class="empty">افتح صفحة أو اكتب عبارة لبدء التحليل…</li></ul>
+      <div class="note" id="engineNote">الدرجة محسوبة من الفحوص المقيَّمة فقط.</div>
+    </div>
+
+    <div class="card" id="relatedCard" hidden>
+      <h2>تحليل العبارات المرتبطة <span class="opt">Premium</span></h2>
+      <div id="relatedBlocks"></div>
+    </div>
+  </div>
+</div>
+
+<div class="drop" id="drop">أفلت ملف HTML هنا</div>
+<div class="toast" id="toast"></div>
+
+<script src="../dist/youst-engine.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var state = { html: null, name: null, tab: 'bad', results: [], related: [], rtab: {}, lang: 'ar', showHints: true };
+
+  /* ------------------------------------------------ helpers */
+  function tr(text) {
+    return (window.Youst && state.lang !== 'ar') ? text : (window.Youst ? window.Youst.translateText(text, 'ar') : text);
+  }
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('on');
+    clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('on'); }, 2600);
+  }
+  function setRing(el, score) {
+    var color = score >= 80 ? 'var(--good)' : score >= 50 ? 'var(--ok)' : 'var(--bad)';
+    el.style.setProperty('--p', score);
+    el.style.setProperty('--c', color);
+  }
+  function bucket(r) {
+    if (r.rating === 'good') return 'good';
+    if (r.rating === 'ok') return 'ok';
+    if (r.rating === 'bad' || r.rating === 'error') return 'bad';
+    return 'info';
+  }
+  function domainOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'example.com'; }
+  }
+  function trimToWidth(text, px, font) {
+    if (!text) return '';
+    if (typeof document === 'undefined') return text;
+    var c = document.createElement('canvas').getContext('2d');
+    c.font = font;
+    if (c.measureText(text).width <= px) return text;
+    var lo = 0, hi = text.length;
+    while (lo < hi) {
+      var mid = Math.ceil((lo + hi) / 2);
+      if (c.measureText(text.slice(0, mid) + '…').width <= px) lo = mid; else hi = mid - 1;
+    }
+    return text.slice(0, lo) + '…';
+  }
+  function currentRobots() {
+    var idx = (document.querySelector('input[name=robotsIdx]:checked') || {}).value || 'index';
+    var fol = (document.querySelector('input[name=robotsFol]:checked') || {}).value || 'follow';
+    return idx + ',' + fol;
+  }
+
+  /* ------------------------------------------------ form → analysis */
+  function formOptions() {
+    return {
+      keyword: $('kw').value.trim(),
+      synonyms: $('syn').value.trim(),
+      relatedKeyphrases: state.related,
+      title: $('title').value,
+      description: $('desc').value,
+      slug: $('slug').value.trim(),
+      permalink: $('canonical').value.trim() || $('slug').value.trim(),
+      locale: state.locale || 'ar'
+    };
+  }
+
+  var timer = null;
+  function schedule() { updateCounters(); clearTimeout(timer); timer = setTimeout(run, 320); }
+
+  function run() {
+    if (!window.Youst) { $('engineNote').textContent = 'لم يُحمَّل المحرّك — شغّل npm run build.'; return; }
+    var content = $('content') ? $('content').value : state.contentHtml;
+    if (!content) return;
+    var res;
+    try {
+      res = window.Youst.analyze(content, formOptions(), { premium: true });
+    } catch (e) {
+      $('engineNote').textContent = 'خطأ في التحليل: ' + e.message;
+      return;
+    }
+    state.last = res;
+    state.results = res.seo.concat(res.readability).filter(function (r) { return r.text; });
+    state.relatedResults = res.related || [];
+    paintScores(res);
+    paintCounts();
+    paintList();
+    paintRelated();
+    paintChips();
+    paintMetaInfo(res);
+  }
+
+  function paintScores(res) {
+    $('seoNum').textContent = res.scores.seo;
+    $('readNum').textContent = res.scores.readability;
+    setRing($('seoRing'), res.scores.seo);
+    setRing($('readRing'), res.scores.readability);
+  }
+
+  function paintCounts() {
+    var c = { bad: 0, ok: 0, good: 0, info: 0 };
+    state.results.forEach(function (r) { c[bucket(r)]++; });
+    $('n-bad').textContent = c.bad; $('n-ok').textContent = c.ok;
+    $('n-good').textContent = c.good; $('n-info').textContent = c.info;
+    var last = state.last || { seo: [], readability: [] };
+    var total = (last.seo || []).length + (last.readability || []).length;
+    $('totalChecks').textContent = total + ' فحصاً (' + ((last.seo || []).length) + ' SEO + ' + ((last.readability || []).length) + ' قراءة)';
+  }
+
+  function ratingBadge(rating) {
+    var en = state.lang !== 'ar';
+    if (rating === 'good') return '<span class="rbadge g">' + (en ? 'Good' : 'جيد') + '</span>';
+    if (rating === 'ok') return '<span class="rbadge o">' + (en ? 'Needs improvement' : 'يحتاج تحسين') + '</span>';
+    if (rating === 'bad' || rating === 'error') return '<span class="rbadge b">' + (en ? 'Needs change' : 'يحتاج تغيير') + '</span>';
+    return '<span class="rbadge n">' + (en ? 'No score' : 'بلا تقييم') + '</span>';
+  }
+
+  function rowHtml(r) {
+    var color = 'var(--' + r.rating.replace('feedback', 'none').replace('error', 'bad') + ')';
+    var hint = (state.showHints && state.lang === 'ar' && window.Youst) ? window.Youst.hintFor(r.id, 'ar') : '';
+    return '<li><span class="dot" style="background:' + color + '"></span>' +
+      '<span class="txt">' + ratingBadge(r.rating) + tr(r.text) +
+      (hint ? '<div class="hintbox">💡 كيف تصلحها: ' + hint + '</div>' : '') +
+      '</span></li>';
+  }
+
+  function paintList() {
+    var rows = state.results.filter(function (r) { return bucket(r) === state.tab; });
+    if (!rows.length) { $('list').innerHTML = '<li class="empty">لا عناصر في هذا التبويب.</li>'; return; }
+    $('list').innerHTML = rows.map(rowHtml).join('');
+  }
+
+  function paintRelated() {
+    var wrap = $('relatedBlocks');
+    var list = state.relatedResults || [];
+    $('relatedCard').hidden = !list.length;
+    if (!list.length) { wrap.innerHTML = ''; return; }
+    wrap.innerHTML = list.map(function (rel, i) {
+      var rows = (rel.results || []).filter(function (r) { return r.text; });
+      var color = rel.score >= 80 ? 'var(--good)' : rel.score >= 50 ? 'var(--ok)' : 'var(--bad)';
+      var body = rows.length
+        ? '<ul class="res">' + rows.map(rowHtml).join('') + '</ul>'
+        : '<div class="empty">' + (rel.error ? 'خطأ: ' + rel.error : 'لا نتائج') + '</div>';
+      return '<div class="relblock"><h3><span>' + rel.keyword + '</span><span class="s" style="color:' + color + '">' + rel.score + '</span></h3>' + body + '</div>';
+    }).join('');
+  }
+
+  function paintMetaInfo(res) {
+    var parts = [];
+    parts.push('عرض عنوان SEO: ' + (res.titleWidth == null ? 'غير مقاس (يحتاج متصفح)' : res.titleWidth + 'px'));
+    parts.push('العبارة: ' + (formOptions().keyword ? '«' + formOptions().keyword + '»' : 'غير محددة'));
+    var prem = res.premium || {};
+    parts.push('Premium: ' + [
+      prem.keyphraseDistribution ? 'توزيع العبارة' : null,
+      prem.textTitle ? 'عنوان الصفحة' : null,
+      prem.wordComplexity ? 'تعقيد الكلمات' : null,
+      prem.textAlignment ? 'محاذاة النص' : null,
+      prem.relatedKeyphrases ? prem.relatedKeyphrases + ' عبارة مرتبطة' : null
+    ].filter(Boolean).join(' · '));
+    if (res.notes && res.notes.length) parts.push('ملاحظات: ' + res.notes.join(' · '));
+    $('engineNote').textContent = parts.join(' — ');
+  }
+
+  /* ------------------------------------------------ previews */
+  function paintPreview() {
+    var title = $('title').value || '(بلا عنوان)';
+    var desc = $('desc').value || '(بلا وصف وصفي)';
+    var base = $('canonical').value.trim();
+    var slug = $('slug').value.trim();
+    var host = base ? domainOf(base) : 'example.com';
+    var path = base ? (function () { try { return new URL(base).pathname; } catch (e) { return '/' + slug; } })() : '/' + slug;
+    $('pUrl').textContent = host + path;
+    $('pTitle').textContent = trimToWidth(title, 590, '17px "Segoe UI", Tahoma, sans-serif');
+    $('pDesc').textContent = desc;
+
+    $('fbDomain').textContent = host;
+    $('fbTitle').textContent = $('ogTitle').value || title;
+    $('fbDesc').textContent = $('ogDesc').value || desc;
+    var fbimg = $('ogImage').value.trim();
+    $('fbImg').style.backgroundImage = fbimg ? 'url("' + fbimg + '")' : 'none';
+    $('fbImg').textContent = fbimg ? '' : 'لا صورة';
+
+    $('twTitle').textContent = $('twTitle').value || $('ogTitle').value || title;
+    $('twDesc').textContent = $('twDesc').value || $('ogDesc').value || desc;
+    $('twDomain').textContent = host;
+    var twimg = $('twImage').value.trim() || fbimg;
+    $('twImg').style.backgroundImage = twimg ? 'url("' + twimg + '")' : 'none';
+    $('twImg').textContent = twimg ? '' : 'لا صورة';
+  }
+
+  function updateCounters() {
+    var t = $('title').value, d = $('desc').value;
+    var px = null;
+    if (typeof document !== 'undefined') {
+      var c = document.createElement('canvas').getContext('2d');
+      c.font = '20px "Segoe UI", Tahoma, sans-serif';
+      px = Math.ceil(c.measureText(t).width);
+    }
+    $('titleCount').textContent = t.length + ' حرف';
+    $('titlePx').textContent = px == null ? '—' : px + 'px من 600';
+    var tb = $('titleBar'), ratio = px == null ? 0 : px / 600;
+    tb.className = 'bar' + (ratio > 1 ? ' bad' : ratio > 0.9 ? ' warn' : '');
+    tb.firstElementChild.style.width = Math.min(100, Math.round(ratio * 100)) + '%';
+
+    $('descCount').textContent = d.length + ' حرف';
+    var db = $('descBar'), r2 = d.length / 156;
+    db.className = 'bar' + (d.length > 156 || (d.length > 0 && d.length < 120) ? ' bad' : d.length >= 120 ? '' : '');
+    db.firstElementChild.style.width = Math.min(100, Math.round(r2 * 100)) + '%';
+    paintPreview();
+  }
+
+  /* ------------------------------------------------ load a page */
+  function loadFile(f) {
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onerror = function () { toast('تعذّر قراءة الملف'); };
+    reader.onload = function () {
+      try {
+        var html = String(reader.result);
+        applyLoaded(html, f.name);
+      } catch (e) { toast('خطأ: ' + e.message); }
+    };
+    reader.readAsText(f, 'utf-8');
+  }
+
+  function applyLoaded(html, name) {
+    state.html = html;
+    state.name = name || 'page.html';
+    var meta = window.Youst.pickMeta(html);
+    var all = window.Youst.readFields(html);
+    state.contentHtml = window.Youst.contentRoot(html);
+
+    $('kw').value = (meta.keywords || '').split(/[,،]/)[0].trim();
+    $('title').value = meta.title || '';
+    $('desc').value = meta.description || '';
+    $('slug').value = (all.canonical || '').replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '') || '';
+    $('canonical').value = all.canonical || '';
+    $('ogTitle').value = all.ogTitle || '';
+    $('ogDesc').value = all.ogDescription || '';
+    $('ogImage').value = all.ogImage || '';
+    $('twTitle').value = all.twitterTitle || '';
+    $('twDesc').value = all.twitterDescription || '';
+    $('twImage').value = all.twitterImage || '';
+    $('twCard').value = all.twitterCard || 'summary_large_image';
+    $('schemaPageType').value = all.schemaPageType || '';
+    $('schemaArticleType').value = all.schemaArticleType || '';
+    $('breadcrumbTitle').value = all.breadcrumbTitle || '';
+
+    var robots = (meta.robots || '').toLowerCase();
+    var idx = robots.indexOf('noindex') !== -1 ? 'noindex' : 'index';
+    var fol = robots.indexOf('nofollow') !== -1 ? 'nofollow' : 'follow';
+    document.querySelector('input[name=robotsIdx][value=' + idx + ']').checked = true;
+    document.querySelector('input[name=robotsFol][value=' + fol + ']').checked = true;
+
+    // language from the page itself (dir/lang), so the right researcher is used
+    var langMatch = html.match(/<html[^>]*\blang=["']([a-zA-Z-]+)/i);
+    state.locale = langMatch ? langMatch[1].split('-')[0].toLowerCase() : 'ar';
+
+    $('filetag').textContent = state.name + ' · ' + Math.round(html.length / 1024) + 'KB · ' + state.locale;
+    $('save').disabled = false;
+    $('ldinfo').textContent = describeJsonLd(html);
+    updateCounters();
+    run();
+  }
+
+  function describeJsonLd(html) {
+    var blocks = String(html).match(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi) || [];
+    if (!blocks.length) return 'لا يوجد مخطط JSON-LD في الصفحة.';
+    var types = [];
+    blocks.forEach(function (b) {
+      var m = b.match(/<\/?script[^>]*>/gi);
+      var body = b.replace(/<[^>]+>/g, '');
+      try {
+        var data = JSON.parse(body);
+        var walk = function (node) {
+          if (!node) return;
+          if (Array.isArray(node)) return node.forEach(walk);
+          if (node['@type']) types.push(node['@type']);
+          Object.keys(node).forEach(function (k) { if (k === '@graph' || typeof node[k] === 'object') walk(node[k]); });
+        };
+        walk(data);
+      } catch (e) { types.push('JSON غير صالح'); }
+    });
+    var uniq = types.filter(function (v, i) { return types.indexOf(v) === i; });
+    return 'مخطط موجود: ' + uniq.join(' · ') + ' — لن تعدّله الأداة.';
+  }
+
+  /* ------------------------------------------------ save */
+  function save() {
+    if (!state.html) return;
+    var fields = {
+      title: $('title').value,
+      description: $('desc').value,
+      canonical: $('canonical').value.trim() || undefined,
+      robots: currentRobots(),
+      ogTitle: $('ogTitle').value || $('title').value,
+      ogDescription: $('ogDesc').value || $('desc').value,
+      ogImage: $('ogImage').value.trim() || undefined,
+      ogUrl: $('canonical').value.trim() || undefined,
+      twitterCard: $('twCard').value,
+      twitterTitle: $('twTitle').value || $('ogTitle').value || $('title').value,
+      twitterDescription: $('twDesc').value || $('ogDesc').value || $('desc').value,
+      twitterImage: $('twImage').value.trim() || $('ogImage').value.trim() || undefined,
+      schemaPageType: $('schemaPageType').value || undefined,
+      schemaArticleType: $('schemaArticleType').value || undefined,
+      breadcrumbTitle: $('breadcrumbTitle').value || undefined
+    };
+    var out = window.Youst.patchHtml(state.html, fields);
+    if (out.error) { toast('لم يتم الحفظ: ' + out.error); return; }
+    if (out.html === state.html) { toast('لا تغيير — لم تُنشأ نسخة.'); return; }
+    var blob = new Blob([out.html], { type: 'text/html;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = state.name.replace(/\.html?$/i, '') + '.youst.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    toast('حُفظت ' + out.changes.length + ' وسماً في ' + a.download);
+  }
+
+  /* ------------------------------------------------ events */
+  ['title', 'desc', 'slug', 'canonical', 'ogTitle', 'ogDesc', 'ogImage', 'twTitle', 'twDesc', 'twImage', 'twCard', 'kw', 'syn']
+    .forEach(function (id) { $(id).addEventListener('input', schedule); });
+  $('twCard').addEventListener('change', schedule);
+
+  [].forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+    b.addEventListener('click', function () {
+      [].forEach.call(document.querySelectorAll('.tabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true');
+      [].forEach.call(document.querySelectorAll('.panel'), function (p) { p.classList.remove('on'); });
+      $('panel-' + b.dataset.panel).classList.add('on');
+    });
+  });
+
+  [].forEach.call(document.querySelectorAll('.rtabs button'), function (b) {
+    b.addEventListener('click', function () {
+      [].forEach.call(document.querySelectorAll('.rtabs button'), function (x) { x.setAttribute('aria-selected', 'false'); });
+      b.setAttribute('aria-selected', 'true');
+      state.tab = b.dataset.tab;
+      paintList();
+    });
+  });
+
+  [].forEach.call(document.querySelectorAll('input[name=robotsIdx], input[name=robotsFol]'), function (r) {
+    r.addEventListener('change', function () { toast('سيُكتب robots: ' + currentRobots()); });
+  });
+  $('btnIndex').addEventListener('click', function () { document.querySelector('input[name=robotsIdx][value=index]').checked = true; toast('سيُكتب robots: ' + currentRobots()); });
+  $('btnNoindex').addEventListener('click', function () { document.querySelector('input[name=robotsIdx][value=noindex]').checked = true; toast('سيُكتب robots: ' + currentRobots()); });
+
+  function addRelated() {
+    var v = $('relInput').value.trim();
+    if (!v || state.related.indexOf(v) !== -1 || state.related.length >= 5) return;
+    state.related.push(v);
+    $('relInput').value = '';
+    paintChips();
+    run();
+  }
+  $('relAdd').addEventListener('click', addRelated);
+  $('relInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addRelated(); } });
+
+  function paintChips() {
+    $('related').innerHTML = state.related.map(function (k, i) {
+      var rel = (state.relatedResults || []).filter(function (r) { return r.keyword === k; })[0];
+      var color = !rel ? 'var(--none)' : rel.score >= 80 ? 'var(--good)' : rel.score >= 50 ? 'var(--ok)' : 'var(--bad)';
+      return '<div class="chip"><span class="dot" style="background:' + color + '"></span><span>' + k + '</span>' +
+        '<button class="btn link" data-i="' + i + '">حذف</button></div>';
+    }).join('') || '<div class="muted" style="font-size:12.5px">لم تُضف عبارات مرتبطة.</div>';
+    [].forEach.call($('related').querySelectorAll('button[data-i]'), function (b) {
+      b.addEventListener('click', function () {
+        state.related.splice(Number(b.dataset.i), 1);
+        paintChips(); run();
+      });
+    });
+    if (state.relatedResults && state.relatedResults.length) paintChips._t = true;
+  }
+
+  $('showHints').addEventListener('change', function (e) {
+    state.showHints = e.target.checked;
+    paintList();
+    paintRelated();
+  });
+  $('pick').addEventListener('click', function () { $('file').click(); });
+  $('lang').addEventListener('click', function () {
+    state.lang = state.lang === 'ar' ? 'en' : 'ar';
+    $('lang').textContent = state.lang === 'ar' ? 'English' : 'عربي';
+    paintList();
+    paintRelated();
+  });
+  $('file').addEventListener('change', function (e) { loadFile(e.target.files[0]); });
+  $('save').addEventListener('click', save);
+
+  ['dragover', 'drop'].forEach(function (evt) {
+    document.addEventListener(evt, function (e) {
+      e.preventDefault();
+      if (evt === 'dragover') { $('drop').classList.add('on'); return; }
+      $('drop').classList.remove('on');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+    });
+  });
+  document.addEventListener('dragleave', function () { $('drop').classList.remove('on'); });
+
+  $('sample').addEventListener('click', function () {
+    var html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+      '<title>سوق المنتجات المصرية — مصانع وموردون</title>' +
+      '<meta name="description" content="سوق إلكتروني للمنتجات المصرية: اشترِ بالجملة من مصانع وموردين في محافظات مصر، واطلب عرض سعر لكميتك مباشرة من المصنع.">' +
+      '<meta name="keywords" content="منتجات مصرية, سوق إلكتروني, مصانع">' +
+      '<meta name="robots" content="index,follow">' +
+      '<link rel="canonical" href="https://madeinegyptgate.com/market/">' +
+      '<meta property="og:title" content="سوق صنع في مصر"><meta property="og:description" content="منتجات المصانع المصرية في مكان واحد.">' +
+      '<meta property="og:image" content="https://madeinegyptgate.com/img/og-cover.jpg">' +
+      '</head><body><main><h1>سوق المنتجات المصرية</h1>' +
+      '<p>يجمع سوق المنتجات المصرية منتجات المصانع الوطنية في مكان واحد، ويمكن للمشتري تصفح المنتجات حسب القطاع والمحافظة.</p>' +
+      '<h2>لماذا تشتري منتجات مصرية</h2>' +
+      '<p>تتميز المنتجات المصرية بقربها من السوق وقدرتها على التوريد بكميات كبيرة. كما أن المصانع المصرية تعمل على تحديث خطوط الإنتاج.</p>' +
+      '<p>ومع ذلك، يظل البحث عن المورد المناسب صعباً على كثير من المشترين. ولذلك تعرض المنصة ملفاً لكل مصنع يوضح منتجاته وقطاعه ومحافظته.</p>' +
+      '<img src="img/p.jpg" alt="منتج مصري معروض في السوق"><p><a href="https://example.org/std">اقرأ معايير الجودة</a> قبل الشراء.</p>' +
+      '</main></body></html>';
+    applyLoaded(html, 'sample-market.html');
+    toast('حُمّلت عيّنة — عدّل الحقول وشاهد التحليل');
+  });
+
+  updateCounters();
+  state.related = [];
+  paintChips();
+})();
+</script>
+</body>
+</html>

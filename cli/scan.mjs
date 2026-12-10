@@ -1,0 +1,206 @@
+#!/usr/bin/env node
+/**
+ * Youst SEO — batch scanner for a folder of static HTML pages.
+ *
+ *   node cli/scan.mjs <folder> [--out reports] [--match "/factories/"] [--every N] [--limit N]
+ *                     [--keyword "عبارة"] [--locale ar] [--workers 6] [--fail-on bad] [--verbose]
+ *
+ * Parallel by default: the folder is split across `--workers` child processes, each scanning its
+ * own slice; the parent merges the rows in a stable path order. Same files + same options = the
+ * same report whether it ran on one worker or eight (tests/scan.test.mjs proves it).
+ *
+ * Writes <out>/scan-<stamp>.json and .csv, prints the first rows and a summary.
+ * The keyphrase defaults to the first term of <meta name="keywords"> on that page.
+ */
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const engine = require('../engine/entry.js');
+
+const SELF = fileURLToPath(import.meta.url);
+const args = process.argv.slice(2);
+const target = args.find((a) => !a.startsWith('--')) || '.';
+const flag = (name, def) => {
+  const i = args.indexOf('--' + name);
+  return i === -1 ? def : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true);
+};
+
+const outDir = flag('out', path.join(process.cwd(), 'reports'));
+const fixedKeyword = flag('keyword', null);
+const limit = Number(flag('limit', 0)) || 0;
+const locale = flag('locale', 'ar');
+const failOn = flag('fail-on', null);
+const match = flag('match', null);
+const every = Number(flag('every', 0)) || 0;
+const verbose = !!flag('verbose', false);
+const workers = Math.max(1, Math.min(Number(flag('workers', 0)) || Math.min(8, Math.max(1, (os.cpus() || [{}]).length - 1)), 16));
+const filesFile = flag('files-file', null);
+const workerOut = flag('worker-out', null);
+
+const SKIP_DIRS = new Set(['node_modules', '.git', '.github', 'reports', 'dist', 'img', 'media', 'downloads']);
+const MAX_BYTES = 2 * 1024 * 1024;
+
+function walk(dir, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      walk(full, acc);
+    } else if (/\.html?$/i.test(entry.name)) {
+      const st = fs.statSync(full);
+      if (st.size <= MAX_BYTES) acc.push({ full, size: st.size });
+    }
+  }
+  return acc;
+}
+
+function keywordFor(html) {
+  if (fixedKeyword && fixedKeyword !== true) return String(fixedKeyword);
+  const m = String(html).match(/<meta\s+[^>]*name=["']keywords["'][^>]*content=["']([^"']*)["']/i);
+  if (!m) return '';
+  return m[1].split(/[,،]/).map((s) => s.trim()).filter(Boolean)[0] || '';
+}
+
+/** Scans one file and returns its report row (never throws). */
+function scanOne(absPath) {
+  let html;
+  try { html = fs.readFileSync(absPath, 'utf8'); } catch (e) { return { absPath, error: e.message }; }
+  try {
+    const canonical = engine.pickMeta(html).canonical;
+    const relDir = path.relative(target, path.dirname(absPath)).replace(/\\/g, '/');
+    const slug = relDir ? relDir.split('/').filter(Boolean).pop() : '';
+    const res = engine.analyze(html, {
+      keyword: keywordFor(html),
+      locale,
+      permalink: canonical || ('https://local.test/' + relDir + '/'),
+      slug,
+    }, { premium: true });
+    const all = res.seo.concat(res.readability).filter((r) => r.text);
+    const by = (tag) => all.filter((r) => r.rating === tag);
+    return {
+      absPath,
+      row: {
+        title: res.meta.title,
+        descriptionLength: res.meta.description.length,
+        hasCanonical: !!res.meta.canonical,
+        robots: res.meta.robots,
+        words: res.content.words,
+        seoScore: res.scores.seo,
+        readabilityScore: res.scores.readability,
+        bad: by('bad').length,
+        ok: by('ok').length,
+        good: by('good').length,
+        problems: by('bad').map((r) => r.id),
+        checks: res.seo.length + res.readability.length,
+      },
+    };
+  } catch (e) {
+    return { absPath, error: e.message };
+  }
+}
+
+/* ---------------------------------------------------------- worker mode */
+if (filesFile && workerOut) {
+  const list = fs.readFileSync(filesFile, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
+  const fd = fs.openSync(workerOut, 'w');
+  for (const absPath of list) fs.writeSync(fd, JSON.stringify(scanOne(absPath)) + '\n');
+  fs.closeSync(fd);
+  process.exit(0);
+}
+
+/* ---------------------------------------------------------- parent mode */
+let files = walk(path.resolve(target));
+if (match && match !== true) {
+  const needle = String(match);
+  files = files.filter((f) => f.full.replace(/\\/g, '/').includes(needle));
+}
+if (every > 1) files = files.filter((_, i) => i % every === 0);
+const subset = limit ? files.slice(0, limit) : files;
+const list = subset.map((f) => f.full);
+
+console.log(`scanning ${list.length} of ${files.length} HTML files in ${path.resolve(target)} — ${workers} worker(s)`);
+
+const t0 = Date.now();
+fs.mkdirSync(outDir, { recursive: true });
+const tmpDir = path.join(outDir, '.work');
+fs.mkdirSync(tmpDir, { recursive: true });
+
+function runWorker(index, slice) {
+  const chunkFile = path.join(tmpDir, `chunk-${index}.txt`);
+  const outFile = path.join(tmpDir, `out-${index}.jsonl`);
+  fs.writeFileSync(chunkFile, slice.join('\n'), 'utf8');
+  const childArgs = [SELF, target, '--files-file', chunkFile, '--worker-out', outFile, '--locale', locale, '--out', outDir];
+  if (fixedKeyword && fixedKeyword !== true) childArgs.push('--keyword', String(fixedKeyword));
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, childArgs, { stdio: ['ignore', 'ignore', 'inherit'] });
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('worker ' + index + ' exited ' + code))));
+    child.on('error', reject);
+  }).then(() => {
+    const lines = fs.readFileSync(outFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    fs.unlinkSync(chunkFile);
+    fs.unlinkSync(outFile);
+    return lines;
+  });
+}
+
+const slices = Array.from({ length: workers }, () => []);
+list.forEach((file, i) => slices[i % workers].push(file));
+
+const results = workers === 1
+  ? await runWorker(0, slices[0])
+  : (await Promise.all(slices.map((slice, i) => (slice.length ? runWorker(i, slice) : Promise.resolve([]))))).flat();
+
+const rows = results
+  .map((r) => {
+    const rel = path.relative(target, r.absPath).replace(/\\/g, '/');
+    return r.error ? { file: rel, error: r.error } : Object.assign({ file: rel }, r.row);
+  })
+  .sort((a, b) => (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+
+const skipped = rows.filter((r) => r.error).length;
+const elapsed = ((Date.now() - t0) / 1000).toFixed(1);
+
+const csvCell = (v) => {
+  const s = Array.isArray(v) ? v.join(' | ') : (v === null || v === undefined ? '' : String(v));
+  return '"' + s.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
+};
+const headers = ['file', 'title', 'words', 'seoScore', 'readabilityScore', 'bad', 'ok', 'good', 'checks', 'descriptionLength', 'hasCanonical', 'robots', 'problems', 'error'];
+const csv = [headers.join(',')].concat(rows.map((r) => headers.map((h) => csvCell(r[h])).join(','))).join('\n');
+
+const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+const jsonPath = path.join(outDir, `scan-${stamp}.json`);
+const csvPath = path.join(outDir, `scan-${stamp}.csv`);
+fs.writeFileSync(jsonPath, JSON.stringify({ target: path.resolve(target), locale, workers, elapsed, count: rows.length, rows }, null, 2));
+fs.writeFileSync(csvPath, '\uFEFF' + csv, 'utf8');
+try { fs.rmdirSync(tmpDir); } catch (e) { /* leaves an empty .work dir only */ }
+
+const scored = rows.filter((r) => !r.error);
+const shown = verbose ? scored : scored.slice(0, 40);
+for (const r of shown) {
+  console.log([String(r.seoScore).padStart(3), String(r.readabilityScore).padStart(3), String(r.bad).padStart(2) + 'م', r.file].join('  '));
+}
+if (scored.length > shown.length) console.log('  … و' + (scored.length - shown.length) + ' صفحة أخرى في التقرير');
+
+const avg = (key) => (scored.length ? Math.round(scored.reduce((s, r) => s + r[key], 0) / scored.length) : 0);
+const worstIds = {};
+for (const r of scored) for (const id of r.problems) worstIds[id] = (worstIds[id] || 0) + 1;
+const worst = Object.entries(worstIds).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+console.log('\n--- summary ---');
+console.log('pages     :', scored.length, skipped ? `(+${skipped} skipped/errors)` : '');
+console.log('avg SEO   :', avg('seoScore'), '| avg readability:', avg('readabilityScore'), '| avg checks:', avg('checks'));
+console.log('time      :', elapsed + 's', '(' + (scored.length ? (Number(elapsed) / scored.length).toFixed(2) : 0) + 's/page, ' + workers + ' workers)');
+console.log('top problems:');
+for (const [id, n] of worst) console.log('  ' + String(n).padStart(4) + '×  ' + id);
+console.log('report    :', csvPath);
+
+if (failOn === 'bad') {
+  const bad = scored.filter((r) => r.bad > 0);
+  console.log('\nfail-on bad →', bad.length, 'page(s) with problems');
+  process.exit(bad.length ? 1 : 0);
+}

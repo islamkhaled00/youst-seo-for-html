@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "site": {
+    "url": "https://madeinegyptgate.com",
+    "name": "",
+    "lang": "ar",
+    "dir": "rtl"
+  },
+  "pages": {
+    "entry": "index.html",
+    "skip": [
+      "assets",
+      "img",
+      "media",
+      "fonts",
+      "data",
+      "_seo",
+      "__youst",
+      "youst-data"
+    ]
+  },
+  "content": {
+    "region": "main",
+    "h1": "h1",
+    "about": "p.lead",
+    "aboutHeading": "عن المنشأة",
+    "subheadings": "h2, h3",
+    "images": "main img"
+  },
+  "type": {
+    "section": "section.card",
+    "table": "dl",
+    "item": "article.prod",
+    "itemTitle": "h3",
+    "itemText": "p.pd, p",
+    "facts": ".sx-facts"
+  },
+  "schema": {
+    "ignore": [
+      "[data-ignore-seo]"
+    ]
+  },
+  "types": {
+    "factories": {
+      "path": "/factories/",
+      "label": "بيانات المصنع",
+      "kind": "item",
+      "markers": {
+        "table": true,
+        "item": true,
+        "facts": false,
+        "intro": true
+      },
+      "pages": 3829
+    },
+    "en": {
+      "path": "/en/",
+      "label": "English",
+      "kind": "item",
+      "markers": {
+        "table": true,
+        "item": true,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 3186
+    },
+    "tender-item": {
+      "path": "/tender-item/",
+      "label": "tender-item",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 534
+    },
+    "news": {
+      "path": "/news/",
+      "label": "news",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 187
+    },
+    "industrial_products": {
+      "path": "/industrial_products/",
+      "label": "industrial_products",
+      "kind": "page",
+      "markers": {
+        "table": false,
+        "item": false,
+        "facts": false,
+        "intro": true
+      },
+      "pages": 183
+    },
+    "projects": {
+      "path": "/projects/",
+      "label": "بيانات المشروع",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 89
+    },
+    "offers": {
+      "path": "/offers/",
+      "label": "offers",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 85
+    },
+    "governorates": {
+      "path": "/governorates/",
+      "label": "governorates",
+      "kind": "page",
+      "markers": {
+        "table": false,
+        "item": false,
+        "facts": false,
+        "intro": true
+      },
+      "pages": 79
+    },
+    "industrial-zones": {
+      "path": "/industrial-zones/",
+      "label": "industrial-zones",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 66
+    },
+    "tenders": {
+      "path": "/tenders/",
+      "label": "tenders",
+      "kind": "table",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": false,
+        "intro": true
+      },
+      "pages": 38
+    },
+    "awards": {
+      "path": "/awards/",
+      "label": "جائزة",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 27
+    },
+    "events": {
+      "path": "/events/",
+      "label": "فعالية",
+      "kind": "facts",
+      "markers": {
+        "table": true,
+        "item": false,
+        "facts": true,
+        "intro": true
+      },
+      "pages": 20
+    }
+  },
+  "detected": {
+    "at": "2026-12-08T12:32:49.666Z",
+    "site": "E:\\_youst_site_out",
+    "pages": 8378,
+    "languages": [
+      "ar",
+      "en"
+    ],
+    "markers": {
+      "main": 8377,
+      "dl": 6929,
+      "prod": 1021,
+      "facts": 1343,
+      "lead": 5579,
+      "breadcrumb": 8374,
+      "hreflang": 8374
+    },
+    "sections": [
+      {
+        "section": "factories",
+        "pages": 3829,
+        "table": 3296,
+        "item": 549,
+        "facts": 0,
+        "intro": 3828,
+        "h1": 3829,
+        "schema": 3829
+      },
+      {
+        "section": "en",
+        "pages": 3186,
+        "table": 2627,
+        "item": 472,
+        "facts": 344,
+        "intro": 3184,
+        "h1": 3186,
+        "schema": 3185
+      },
+      {
+        "section": "tender-item",
+        "pages": 534,
+        "table": 534,
+        "item": 0,
+        "facts": 534,
+        "intro": 534,
+        "h1": 534,
+        "schema": 534
+      },
+      {
+        "section": "news",
+        "pages": 187,
+        "table": 182,
+        "item": 0,
+        "facts": 182,
+        "intro": 4,
+        "h1": 187,
+        "schema": 187
+      },
+      {
+        "section": "industrial_products",
+        "pages": 183,
+        "table": 0,
+        "item": 0,
+        "facts": 0,
+        "intro": 183,
+        "h1": 183,
+        "schema": 183
+      },
+      {
+        "section": "projects",
+        "pages": 89,
+        "table": 88,
+        "item": 0,
+        "facts": 87,
+        "intro": 88,
+        "h1": 89,
+        "schema": 89
+      },
+      {
+        "section": "offers",
+        "pages": 85,
+        "table": 83,
+        "item": 0,
+        "facts": 83,
+        "intro": 1,
+        "h1": 85,
+        "schema": 85
+      },
+      {
+        "section": "governorates",
+        "pages": 79,
+        "table": 0,
+        "item": 0,
+        "facts": 0,
+        "intro": 78,
+        "h1": 79,
+        "schema": 79
+      },
+      {
+        "section": "industrial-zones",
+        "pages": 66,
+        "table": 64,
+        "item": 0,
+        "facts": 64,
+        "intro": 65,
+        "h1": 66,
+        "schema": 66
+      },
+      {
+        "section": "tenders",
+        "pages": 38,
+        "table": 1,
+        "item": 0,
+        "facts": 0,
+        "intro": 37,
+        "h1": 38,
+        "schema": 38
+      },
+      {
+        "section": "awards",
+        "pages": 27,
+        "table": 25,
+        "item": 0,
+        "facts": 25,
+        "intro": 26,
+        "h1": 27,
+        "schema": 27
+      },
+      {
+        "section": "events",
+        "pages": 20,
+        "table": 18,
+        "item": 0,
+        "facts": 18,
+        "intro": 19,
+        "h1": 20,
+        "schema": 20
+      },
+      {
+        "section": "rfq",
+        "pages": 8,
+        "table": 6,
+        "item": 0,
+        "facts": 5,
+        "intro": 6,
+        "h1": 8,
+        "schema": 7
+      },
+      {
+        "section": "products",
+        "pages": 5,
+        "table": 0,
+        "item": 0,
+        "facts": 0,
+        "intro": 4,
+        "h1": 5,
+        "schema": 5
+      },
+      {
+        "section": "about",
+        "pages": 1,
+        "table": 0,
+        "item": 0,
+        "facts": 0,
+        "intro": 0,
+        "h1": 1,
+        "schema": 1
+      }
+    ]
+  }
+}
