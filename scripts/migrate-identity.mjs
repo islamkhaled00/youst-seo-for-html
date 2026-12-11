@@ -158,7 +158,7 @@ try {
   const check = await client.query(`SELECT
       (SELECT count(*) FROM organizations) AS orgs, (SELECT count(*) FROM users) AS users,
       (SELECT count(*) FROM websites) AS websites, (SELECT count(*) FROM memberships) AS memberships,
-      (SELECT count(*) FROM api_keys) AS api_keys, (SELECT count(*) FROM audit_logs) AS audit`);
+      (SELECT count(*) FROM api_keys) AS api_keys, (SELECT count(*) FROM audit_logs) AS audit_logs`);
   const c = check.rows[0];
   for (const [k, v] of Object.entries(counts)) {
     if (k === 'sessions_dropped') continue;
