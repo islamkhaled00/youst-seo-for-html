@@ -11,6 +11,8 @@ export function loadConfig(env = process.env) {
     siteDir: env.YOUST_SITE || '',
     dataDir: env.YOUST_DATA || './youst-data',
     storage: env.YOUST_STORAGE || 'json',          // json | sqlite | postgres URL
+    identity: env.YOUST_IDENTITY || 'auto',        // auto | json | postgres
+    setupToken: env.YOUST_SETUP_TOKEN || '',
     multiInstance: env.YOUST_MULTI_INSTANCE === '1',
     publicUrl: env.YOUST_PUBLIC_URL || '',
     allowedOrigins: (env.YOUST_ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
@@ -20,6 +22,7 @@ export function loadConfig(env = process.env) {
     allowPrivateFetch: env.YOUST_ALLOW_PRIVATE === '1',
   };
   cfg.storageKind = /^postgres/.test(cfg.storage) ? 'postgres' : (/\.db$/.test(cfg.storage) ? 'sqlite' : 'json');
+  cfg.identityKind = cfg.identity === 'auto' ? (cfg.storageKind === 'postgres' ? 'postgres' : 'json') : cfg.identity;
   cfg.problems = validate(cfg);
   return cfg;
 }
@@ -36,6 +39,9 @@ export function validate(cfg) {
   if (cfg.multiInstance && cfg.storageKind === 'json') problems.push('JSON backend غير مدعوم لتشغيل متعدد النسخ — استخدم postgres');
   if (cfg.multiInstance && cfg.storageKind === 'sqlite') problems.push('SQLite غير مدعوم لتشغيل متعدد النسخ — استخدم postgres');
   if (cfg.allowPrivateFetch) problems.push('YOUST_ALLOW_PRIVATE=1 يجب ألا يُستخدم في الإنتاج');
+  if (cfg.multiInstance && cfg.identityKind !== 'postgres') {
+    problems.push('الوضع متعدد النسخ يتطلب YOUST_IDENTITY=postgres — تخزين الهوية في JSON غير مدعوم');
+  }
   return problems;
 }
 
@@ -43,6 +49,7 @@ export function validate(cfg) {
 export function assertConfig(cfg) {
   if (cfg.problems.length) {
     const e = new Error('إعدادات غير آمنة:\n - ' + cfg.problems.join('\n - '));
+    e.code = 'EINSECURE';
     e.code = 'EINSECURE';
     return e;
   }

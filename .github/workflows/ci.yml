@@ -1,4 +1,5 @@
 name: ci
+
 on:
   push:
     branches: ['**']
@@ -7,70 +8,78 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: unit + integration (node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        node: [20, 22, 24]
+        node: ['20', '22', '24']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: unit + integration tests
-        run: npm run test:all
-      - name: M2 auth unit tests
-        run: npm run test:m2-auth
-      - name: M2 security (real HTTP server)
-        run: npm run test:m2-security
-      - name: API contract vs OpenAPI
-        run: npm run test:m2-contract
-      - name: SSRF regression
-        run: npm run test:ssrf
-      - name: parity statistics are generated, not hand-edited
-        run: node scripts/parity-stats.mjs --check
+      - run: npm run test:all
+      - run: npm run test:m2-auth
+      - run: npm run test:m2-security
+      - run: npm run test:m2-contract
+      - run: npm run test:ssrf
+      - run: npm run accept:m1
+      - run: npm run accept:m2
+      - run: npm run verify:next
+      - run: node scripts/parity-stats.mjs --check
 
   postgres:
+    name: real postgres
     runs-on: ubuntu-latest
     services:
       pg:
         image: postgres:16-alpine
         env:
-          POSTGRES_PASSWORD: ci-password
+          POSTGRES_PASSWORD: ci-postgres
         ports: ['5432:5432']
         options: >-
-          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
       - run: npm ci --no-audit --no-fund
-      - run: npm i pg
-      - run: node scripts/verify-postgres.mjs
+      - name: verify postgres adapter against a real server
+        run: node scripts/verify-postgres.mjs
         env:
-          DATABASE_URL: postgres://postgres:ci-password@127.0.0.1:5432/postgres
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
 
-  install:
+  security:
+    name: security hygiene
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: npm }
-      - run: npm ci --no-audit --no-fund
-      - name: independent install + rebuild acceptance
-        run: npm run accept:m1
-
-  security-hygiene:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with: { fetch-depth: 0 }
-      - name: secret scan (gitleaks, pinned)
-        uses: gitleaks/gitleaks-action@v2
+      - name: secret scan
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: dependency audit (non-blocking report)
-        run: npm audit --omit=dev || true
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: dependency audit (fails on critical)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: SBOM (CycloneDX)
+        run: |
+          npm i --no-save @cyclonedx/cyclonedx-npm
+          npx cyclonedx-npm --output-format json --output-file sbom.json
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882  # v4.4.3
+        with:
+          name: sbom
+          path: sbom.json

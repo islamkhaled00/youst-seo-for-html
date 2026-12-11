@@ -339,5 +339,20 @@ await ok('24. health exposes no infrastructure details', async () => {
   assert.deepEqual(Object.keys(r.json).sort(), ['status', 'uptimeSec']);
 });
 
+await ok('25. /readyz reports real dependency checks (200 only when wired)', async () => {
+  const r = await call('GET', 'readyz');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.ready, true);
+  assert.deepEqual(Object.keys(r.json.checks).sort(), ['identity', 'seoStore']);
+});
+
+await ok('26. multi-instance without PostgreSQL identity is refused by config', async () => {
+  const cfg = loadConfig({
+    NODE_ENV: 'production', YOUST_PUBLIC_URL: 'https://x.test', YOUST_ALLOWED_ORIGINS: 'https://x.test',
+    YOUST_STORAGE: 'postgres://u@h/db', YOUST_MULTI_INSTANCE: '1', YOUST_IDENTITY: 'json',
+  });
+  assert.ok(cfg.problems.some((p) => p.includes('YOUST_IDENTITY=postgres')), cfg.problems.join(' | '));
+});
+
 await new Promise((resolve) => srv.server.close(resolve));
 console.log('\nALL ' + n + ' CHECKS PASSED');

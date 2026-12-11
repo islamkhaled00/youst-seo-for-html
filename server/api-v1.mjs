@@ -15,12 +15,10 @@ import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
 
 const SESSION_COOKIE = 'yse_sid';
 
-const ROUTES = [];
-const route = (method, pattern, permission, handler, opts = {}) =>
-  ROUTES.push({ method, parts: pattern.split('/').filter(Boolean), permission, handler, ...opts });
 
 class Api {
-  constructor({ identity, store, config = {} }) {
+  constructor({ identity, store, config = {}, routes = [] }) {
+    this.routes = routes;
     this.identity = identity;
     this.store = store;
     this.config = config;
@@ -97,7 +95,7 @@ class Api {
   /* ---------------- plumbing ---------------- */
   _match(method, path) {
     const segs = path.split('/').filter(Boolean);
-    for (const r of ROUTES) {
+    for (const r of this.routes) {
       if (r.method !== method && !(method === 'HEAD' && r.method === 'GET')) continue;
       if (r.parts.length !== segs.length) continue;
       const params = {};
@@ -209,25 +207,46 @@ let _perm;
 function awaitImportPermissions() { return _perm; }   // resolved in createApi
 
 export async function createApi({ identity, store, config = {} }) {
-  ROUTES.length = 0;                       // a second server in the same process must not reuse old handlers
   const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
   _perm = { authorize };
-  const api = new Api({ identity, store, config });
+  // per-instance routing: two servers in one process never share handlers
+  const routes = [];
+  const add = (method, pattern, permission, handler, opts = {}) =>
+    routes.push({ method, parts: pattern.split('/').filter(Boolean), permission, handler, ...opts });
+  const api = new Api({ identity, store, config, routes });
 
   /* ---- health (no auth, no internals) ---- */
-  route('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
-  route('GET', 'ready', null, () => ({ ready: true, storage: config.storageKind || 'json' }));
+  add('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
+  add('GET', 'ready', null, () => readyHandler());
+  add('GET', 'readyz', null, () => readyHandler());
+
+  async function readyHandler() {
+    const checks = { identity: false, seoStore: false };
+    try { checks.identity = typeof identity.listSessions === 'function' && !!identity.state; } catch {}
+    try { checks.seoStore = store && typeof store.list === 'function' && store.list({ limit: 1 }) !== undefined; } catch {}
+    const ok = checks.identity && checks.seoStore;
+    return { status: ok ? 200 : 503, body: { ready: ok, checks, storage: config.storageKind || 'json', identity: config.identityKind || 'json' } };
+  }
 
   /* ---- auth ---- */
-  route('GET', 'auth/state', null, (ctx) => ({ bootstrapped: identity.bootstrapped, requiresAuth: ctx.user ? false : true }));
+  add('GET', 'auth/state', null, (ctx) => ({ bootstrapped: identity.bootstrapped, requiresAuth: ctx.user ? false : true }));
 
-  route('POST', 'auth/setup', null, async (ctx) => {
+  add('POST', 'auth/setup', null, async (ctx) => {
+    // First run must be claimed by the operator, not by whoever finds the port.
+    const ip = api._ip(ctx.req);
+    const loopback = ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+    const token = String(ctx.req.headers['x-setup-token'] || '');
+    const tokenOk = !!api.config.setupToken && timingSafe(token, api.config.setupToken);
+    if (!loopback && !tokenOk) {
+      return { status: 403, body: { error: { code: 'SETUP_LOCKED', message: 'first-run setup is restricted to localhost or a valid setup token', requestId: ctx.requestId } } };
+    }
+    if (identity.bootstrapped) return { status: 409, body: { error: { code: 'ALREADY_BOOTSTRAPPED', message: 'already initialised', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
     const r = await identity.bootstrap({ email: b.email, password: b.password, name: b.name || '', orgName: b.orgName, website: b.website, requestId: ctx.requestId });
     return { status: 201, body: { org: r.org, website: r.site, user: r.user } };
   });
 
-  route('POST', 'auth/login', null, async (ctx) => {
+  add('POST', 'auth/login', null, async (ctx) => {
     const b = await body(ctx.req);
     const ip = api._ip(ctx.req);
     const rl = api.limiter.hit('login:' + ip, 10, 60000);
@@ -237,32 +256,32 @@ export async function createApi({ identity, store, config = {} }) {
     return { user: r.user, csrf: r.session.csrf, session: r.session.id };
   });
 
-  route('POST', 'auth/logout', null, async (ctx) => {
+  add('POST', 'auth/logout', null, async (ctx) => {
     const token = parseCookies(ctx.req.headers.cookie || '')[SESSION_COOKIE];
     await identity.logout({ token, actorId: ctx.user && ctx.user.id });
     ctx.res.setHeader('set-cookie', api.clearCookie());
     return { ok: true };
   });
 
-  route('POST', 'auth/logout-all', null, async (ctx) => {
+  add('POST', 'auth/logout-all', null, async (ctx) => {
     const n = identity.revokeAllSessions(ctx.user.id, ctx.user.id, 'user-request');
     ctx.res.setHeader('set-cookie', api.clearCookie());
     return { revoked: n };
   });
 
-  route('GET', 'auth/me', null, (ctx) => ctx.user
+  add('GET', 'auth/me', null, (ctx) => ctx.user
     ? { user: ctx.user, permissions: identity.permissionsFor(ctx.user.id), websites: identity.websitesFor(ctx.user.id), csrf: ctx.session && ctx.session.csrf }
     : { user: null });
 
-  route('GET', 'auth/sessions', null, (ctx) => ({ rows: identity.listSessions(ctx.user.id) }));
+  add('GET', 'auth/sessions', null, (ctx) => ({ rows: identity.listSessions(ctx.user.id) }));
 
-  route('POST', 'auth/change-password', null, async (ctx) => {
+  add('POST', 'auth/change-password', null, async (ctx) => {
     const b = await body(ctx.req);
     await identity.changePassword({ userId: ctx.user.id, current: b.current, next: b.next, actorId: ctx.user.id });
     return { ok: true };
   });
 
-  route('POST', 'auth/reset-request', null, async (ctx) => {
+  add('POST', 'auth/reset-request', null, async (ctx) => {
     const b = await body(ctx.req);
     const rl = api.limiter.hit('reset:' + api._ip(ctx.req), 5, 300000);
     if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId: ctx.requestId } } };
@@ -272,13 +291,13 @@ export async function createApi({ identity, store, config = {} }) {
     return { sent: true, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' };
   });
 
-  route('POST', 'auth/reset-consume', null, async (ctx) => {
+  add('POST', 'auth/reset-consume', null, async (ctx) => {
     const b = await body(ctx.req);
     await identity.consumeReset({ token: b.token, password: b.password, requestId: ctx.requestId });
     return { ok: true };
   });
 
-  route('POST', 'auth/invite', 'user.invite', async (ctx) => {
+  add('POST', 'auth/invite', 'user.invite', async (ctx) => {
     const b = await body(ctx.req);
     const orgId = b.orgId || identity.membershipsOf(ctx.user.id)[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
@@ -286,32 +305,32 @@ export async function createApi({ identity, store, config = {} }) {
     return { status: 201, body: { invited: b.email, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' } };
   });
 
-  route('POST', 'auth/accept-invite', null, async (ctx) => {
+  add('POST', 'auth/accept-invite', null, async (ctx) => {
     const b = await body(ctx.req);
     const u = await identity.acceptInvite({ token: b.token, password: b.password, name: b.name || '' });
     return { status: 201, body: { user: u } };
   });
 
   /* ---- organizations / websites ---- */
-  route('GET', 'organizations', 'org.read', (ctx) => {
+  add('GET', 'organizations', 'org.read', (ctx) => {
     const ids = new Set(ctx.memberships.map((m) => m.orgId));
     const rows = identity.state.orgs.filter((o) => ids.has(o.id));
     return { rows, total: rows.length };
   });
 
-  route('POST', 'organizations', 'org.manage', async (ctx) => {
+  add('POST', 'organizations', 'org.manage', async (ctx) => {
     const b = await body(ctx.req);
     const org = await identity.createOrg({ name: b.name, actorId: ctx.user.id });
     await identity.addMembership({ userId: ctx.user.id, orgId: org.id, role: 'website_admin', actorId: ctx.user.id });
     return { status: 201, body: { org } };
   });
 
-  route('GET', 'websites', 'website.read', (ctx) => {
+  add('GET', 'websites', 'website.read', (ctx) => {
     const rows = identity.websitesFor(ctx.user.id);
     return { rows, total: rows.length };
   });
 
-  route('POST', 'websites', 'website.create', async (ctx) => {
+  add('POST', 'websites', 'website.create', async (ctx) => {
     const b = await body(ctx.req);
     const orgId = b.orgId || ctx.memberships[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
@@ -320,14 +339,14 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- pages / metadata ---- */
-  route('GET', 'websites/:wid/pages', 'metadata.read', (ctx, p) => {
+  add('GET', 'websites/:wid/pages', 'metadata.read', (ctx, p) => {
     api.websiteScope(ctx, p.wid, 'metadata.read');
     const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
     const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
     return { rows: mine.map(summary), total, websiteId: p.wid };
   });
 
-  route('GET', 'websites/:wid/pages/:pid', 'metadata.read', (ctx, p) => {
+  add('GET', 'websites/:wid/pages/:pid', 'metadata.read', (ctx, p) => {
     api.websiteScope(ctx, p.wid, 'metadata.read');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
@@ -335,7 +354,7 @@ export async function createApi({ identity, store, config = {} }) {
     return { record: rec, resolved: resolveMetadata(rec, store.getSite(), {}) };
   });
 
-  route('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
+  add('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
     api.websiteScope(ctx, p.wid, 'metadata.edit');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
@@ -353,14 +372,14 @@ export async function createApi({ identity, store, config = {} }) {
     return { record: r.record, revision: r.revision && r.revision.id };
   });
 
-  route('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', (ctx, p) => {
+  add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', (ctx, p) => {
     api.websiteScope(ctx, p.wid, 'revision.read');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     return { rows: store.history(rec.id) };
   });
 
-  route('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
+  add('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
     api.websiteScope(ctx, p.wid, 'revision.rollback');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
@@ -370,7 +389,7 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- users / memberships (admin) ---- */
-  route('GET', 'users', 'user.read', (ctx) => {
+  add('GET', 'users', 'user.read', (ctx) => {
     const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
     const rows = identity.state.users
       .filter((u) => identity.membershipsOf(u.id).some((m) => orgIds.has(m.orgId)))
@@ -378,33 +397,33 @@ export async function createApi({ identity, store, config = {} }) {
     return { rows, total: rows.length };
   });
 
-  route('POST', 'users', 'user.manage', async (ctx) => {
+  add('POST', 'users', 'user.manage', async (ctx) => {
     const b = await body(ctx.req);
     const orgId = b.orgId || ctx.memberships[0].orgId;
     const u = await identity.createUser({ email: b.email, password: b.password || null, name: b.name || '', orgId, websiteId: b.websiteId || null, role: b.role || 'viewer', actorId: ctx.user.id, requestId: ctx.requestId });
     return { status: 201, body: { user: u } };
   });
 
-  route('POST', 'users/:id/status', 'user.manage', async (ctx, p) => {
+  add('POST', 'users/:id/status', 'user.manage', async (ctx, p) => {
     const b = await body(ctx.req);
     const u = await identity.setStatus({ userId: p.id, status: b.status, actorId: ctx.user.id });
     return { user: u };
   });
 
-  route('POST', 'memberships', 'role.manage', async (ctx) => {
+  add('POST', 'memberships', 'role.manage', async (ctx) => {
     const b = await body(ctx.req);
     const m = await identity.addMembership({ userId: b.userId, orgId: b.orgId, websiteId: b.websiteId || null, role: b.role, actorId: ctx.user.id });
     return { status: 201, body: { membership: m } };
   });
 
   /* ---- api keys ---- */
-  route('GET', 'api-keys', 'apikey.read', (ctx) => {
+  add('GET', 'api-keys', 'apikey.read', (ctx) => {
     const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
     const rows = identity.state.apiKeys.filter((k) => orgIds.has(k.orgId)).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.orgId, websiteId: k.websiteId, permissions: k.permissions, createdAt: k.createdAt, expiresAt: k.expiresAt, lastUsedAt: k.lastUsedAt, revokedAt: k.revokedAt }));
     return { rows, total: rows.length };
   });
 
-  route('POST', 'api-keys', 'apikey.manage', async (ctx) => {
+  add('POST', 'api-keys', 'apikey.manage', async (ctx) => {
     const b = await body(ctx.req);
     const orgId = b.orgId || ctx.memberships[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
@@ -413,18 +432,18 @@ export async function createApi({ identity, store, config = {} }) {
     return { status: 201, body: k };            // plaintext appears exactly once
   });
 
-  route('DELETE', 'api-keys/:id', 'apikey.manage', (ctx, p) => {
+  add('DELETE', 'api-keys/:id', 'apikey.manage', (ctx, p) => {
     identity.revokeApiKey({ id: p.id, actorId: ctx.user.id, requestId: ctx.requestId });
     return { revoked: p.id };
   });
 
-  route('POST', 'api-keys/:id/rotate', 'apikey.manage', (ctx, p) => {
+  add('POST', 'api-keys/:id/rotate', 'apikey.manage', (ctx, p) => {
     const k = identity.rotateApiKey({ id: p.id, actorId: ctx.user.id });
     return { status: 201, body: k };
   });
 
   /* ---- audit ---- */
-  route('GET', 'audit', 'audit.read', (ctx) => {
+  add('GET', 'audit', 'audit.read', (ctx) => {
     const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
     const rows = identity.state.audit
       .filter((e) => !e.orgId || orgIds.has(e.orgId))
@@ -435,14 +454,21 @@ export async function createApi({ identity, store, config = {} }) {
 
   /* ---- explicitly unsupported in M2 ---- */
   for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
-    route(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
+    add(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
   }
 
+  _lastRoutes = routes;
   return api;
 }
 
-/** Exposed for the API-contract test: the routes that actually exist. */
-export function apiRoutes() { return ROUTES.map((r) => ({ method: r.method, path: '/' + r.parts.join('/'), permission: r.permission })); }
+/** Exposed for the API-contract test: routes of the most recently created API. */
+let _lastRoutes = [];
+export function apiRoutes() { return _lastRoutes.map((r) => ({ method: r.method, path: '/' + r.parts.join('/'), permission: r.permission })); }
+
+function timingSafe(a, b) {
+  const A = Buffer.from(String(a)), B = Buffer.from(String(b));
+  return A.length === B.length && crypto.timingSafeEqual(A, B);
+}
 
 function num(v, dflt) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 500) : dflt; }
 function pick(obj, keys) { const out = {}; for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') out[k] = obj[k]; return out; }
