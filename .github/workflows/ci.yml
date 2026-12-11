@@ -70,9 +70,13 @@ jobs:
         env:
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: normalized SQL identity repository (atomic ops, single-use tokens, cross-client)
-        run: node scripts/verify-sql-identity.mjs
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_test' || true
+          node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL"
+          YOUST_TEST_DB=1 node scripts/verify-sql-identity.mjs
         env:
-          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
       - name: reset identity tables between suites
         run: psql "$DATABASE_URL" -c 'TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE' -c "DELETE FROM security_settings"
         env:

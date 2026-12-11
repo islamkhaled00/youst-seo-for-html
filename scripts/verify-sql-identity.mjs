@@ -12,6 +12,21 @@ import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-reposit
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 
+// BUG-10: this suite is destructive. It may only run against a disposable database
+// that the operator explicitly authorised — never a customer or production database.
+{
+  const u = new URL(url);
+  const host = u.hostname;
+  const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
+  const local = ['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(host);
+  const disposable = /(^|_)(test|ci|tmp|scratch)($|_)/i.test(db) || db === 'postgres';
+  const authorised = process.env.YOUST_TEST_DB === '1';
+  if (!(local && disposable && authorised)) {
+    console.log('REFUSED — destructive suite needs YOUST_TEST_DB=1, a local host and a disposable database name (got ' + host + '/' + db + ')');
+    process.exit(3);
+  }
+}
+
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 const fails = async (fn, code, label) => {
@@ -57,6 +72,33 @@ await ok('wrong password is refused and does not create a session', async () => 
 });
 
 let session;
+await ok('BUG-07: a failed attempt is committed (counter + attempt row + audit)', async () => {
+  const before = await repo.q("SELECT count(*)::int AS c FROM login_attempts WHERE ok = false");
+  await fails(() => repo.login({ email: 'owner@sql.test', password: P1 + '!' }), 'EBADCREDENTIALS', 'bad password');
+  const after = await repo.q("SELECT count(*)::int AS c FROM login_attempts WHERE ok = false");
+  assert.equal(after.rows[0].c, before.rows[0].c + 1, 'login_attempts row must survive the rollback');
+  const u = await repo.q("SELECT failed_count FROM users WHERE email = 'owner@sql.test'");
+  assert.ok(u.rows[0].failed_count >= 1, 'failed_count must be committed, saw ' + u.rows[0].failed_count);
+  const a = await repo.q("SELECT count(*)::int AS c FROM audit_logs WHERE op = 'auth.login' AND result LIKE 'fail:%'");
+  assert.ok(a.rows[0].c >= 1, 'failure audit must be committed');
+});
+
+await ok('BUG-07: repeated failures lock the account and the lockout is visible to a second client', async () => {
+  for (let i = 0; i < 8; i++) {
+    try { await repo.login({ email: 'owner@sql.test', password: P1 + '#' + i }); } catch { /* expected */ }
+  }
+  const locked = await repo.q("SELECT locked_until FROM users WHERE email = 'owner@sql.test'");
+  assert.ok(locked.rows[0].locked_until, 'account must be locked');
+  await fails(() => repo2.login({ email: 'owner@sql.test', password: P1 }), 'EBADCREDENTIALS', 'correct password during lockout');
+  const sessions = await repo.q("SELECT count(*)::int AS c FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = 'owner@sql.test' AND s.revoked_at IS NULL");
+  assert.equal(sessions.rows[0].c, 0, 'no session may be issued during lockout');
+  // lockout expiry
+  await repo.q("UPDATE users SET locked_until = now() - interval '1 minute' WHERE email = 'owner@sql.test'");
+  const okLogin = await repo.login({ email: 'owner@sql.test', password: P1 });
+  assert.ok(okLogin.session.token);
+  await repo.logout({ token: okLogin.session.token });
+});
+
 await ok('login writes a session that another client can validate', async () => {
   const r = await repo.login({ email: 'owner@sql.test', password: P1, ip: '10.0.0.1' });
   session = r.session;
@@ -112,6 +154,25 @@ await ok('cross-organization read returns nothing', async () => {
   assert.equal(list.length, 1);
   const sites = await repo.websitesFor(boot.user.id);
   assert.ok(sites.every((s) => s.orgId === boot.org.id), 'no foreign websites');
+});
+
+await ok('BUG-09: audit retrieval works filtered and unfiltered', async () => {
+  const all = await repo.listAudit({ limit: 5 });
+  assert.equal(all.length, 5);
+  const scoped = await repo.listAudit({ orgIds: [boot.org.id], limit: 50 });
+  assert.ok(scoped.length >= 1 && scoped.every((e) => e.orgId === null || e.orgId === boot.org.id));
+});
+
+await ok('BUG-08: 20 concurrent audit appends keep a single linear chain', async () => {
+  const writes = [];
+  for (let i = 0; i < 20; i++) {
+    writes.push(repo.audit({ op: 'test.concurrent', resource: 'audit', details: { i } }));
+    if (i % 2) writes.push(repo2.audit({ op: 'test.concurrent', resource: 'audit', details: { i, from: 2 } }));
+  }
+  await Promise.all(writes);
+  const chain = await repo.verifyAuditChain();
+  assert.ok(chain.ok, 'chain must stay valid after concurrent appends (' + JSON.stringify(chain) + ')');
+  assert.ok(chain.length >= 20);
 });
 
 await ok('audit log is append-only and hash-chained', async () => {

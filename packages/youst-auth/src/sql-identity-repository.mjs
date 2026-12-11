@@ -70,7 +70,11 @@ export class SqlIdentityRepository {
 
   /* ---------------- audit (append-only, chained in-transaction) ---------------- */
   async _audit(client, entry) {
-    const last = await client.query('SELECT hash FROM audit_logs ORDER BY seq DESC LIMIT 1 FOR UPDATE');
+    // A single row-level lock is not enough: two writers can both read the same
+    // head before either inserts. A transaction-scoped advisory lock serialises
+    // the whole append (and works on an empty table too).
+    await client.query('SELECT pg_advisory_xact_lock(982451653)');
+    const last = await client.query('SELECT hash FROM audit_logs ORDER BY seq DESC LIMIT 1');
     const prev = last.rows.length ? last.rows[0].hash : 'GENESIS';
     const body = {
       actorId: entry.actorId || null, actorType: entry.actorType || 'system',
@@ -105,10 +109,10 @@ export class SqlIdentityRepository {
   }
 
   async listAudit({ orgIds = null, limit = 100 } = {}) {
-    const rows = (await this.q(
-      `SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
-         FROM audit_logs ${orgIds ? 'WHERE org_id IS NULL OR org_id = ANY($1::text[])' : ''} ORDER BY seq DESC LIMIT $2`,
-      orgIds ? [orgIds, limit] : [limit])).rows;
+    const sql = `SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
+                   FROM audit_logs` + (orgIds ? ' WHERE org_id IS NULL OR org_id = ANY($1::text[])' : '') +
+                ` ORDER BY seq DESC LIMIT $${orgIds ? 2 : 1}`;
+    const rows = (await this.q(sql, orgIds ? [orgIds, limit] : [limit])).rows;
     return rows.map((r) => ({ seq: Number(r.seq), actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id, resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result, requestId: r.request_id, at: r.at }));
   }
 
@@ -245,38 +249,65 @@ export class SqlIdentityRepository {
   }
 
   /* ---------------- B. login, lockouts ---------------- */
-  async login({ email, password, ip = '', ua = '', requestId = null }) {
-    return this.tx(async (c) => {
-      const r = await c.query('SELECT * FROM users WHERE lower(email) = lower($1) FOR UPDATE', [email]);
-      const u = r.rows[0];
-      const fail = async (why) => {
-        if (u) {
-          const failed = u.failed_count + 1;
-          const lock = failed >= this.settings.loginMaxAttempts ? new Date(Date.now() + this.settings.lockMinutes * 60000).toISOString() : null;
-          await c.query('UPDATE users SET failed_count = $1, locked_until = $2 WHERE id = $3', [lock ? 0 : failed, lock, u.id]);
+  /** Persist a failed attempt in its OWN committed transaction. */
+  async _recordFailure({ user, email, ip, why, requestId }) {
+    await this.tx(async (c) => {
+      if (user) {
+        if (why === 'locked') {
+          // the lock is already in place; do not extend it on every probe
+          await c.query('UPDATE users SET failed_count = failed_count WHERE id = $1', [user.id]);
+        } else {
+          const failed = (user.failed_count || 0) + 1;
+          const lockUntil = failed >= this.settings.loginMaxAttempts
+            ? new Date(Date.now() + this.settings.lockMinutes * 60000).toISOString() : null;
+          await c.query('UPDATE users SET failed_count = $1, locked_until = $2 WHERE id = $3',
+            [lockUntil ? 0 : failed, lockUntil, user.id]);
         }
-        await c.query("INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,false)", [String(email).toLowerCase(), ip]);
-        await this._audit(c, { actorId: u ? u.id : null, op: 'auth.login', resource: 'session', result: 'fail:' + why, requestId });
-        throw err('EBADCREDENTIALS', 'بيانات الدخول غير صحيحة');
-      };
-      if (!u) await fail('unknown');
-      if (u.status !== 'active') await fail('status:' + u.status);
-      if (u.locked_until && new Date(u.locked_until) > new Date()) await fail('locked');
-      if (!u.password_hash || !verifyPassword(password, u.password_hash)) await fail('password');
+      }
+      await c.query('INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,false)', [String(email).toLowerCase(), ip]);
+      await this._audit(c, { actorId: user ? user.id : null, op: 'auth.login', resource: 'session', result: 'fail:' + why, requestId });
+    });
+  }
 
-      const token = newToken();
-      const sid = shortId('ses_');
-      const csrf = newToken(18);
-      const idle = new Date(Date.now() + this.settings.sessionIdleMinutes * 60000).toISOString();
-      const abs = new Date(Date.now() + this.settings.sessionAbsoluteHours * 3600000).toISOString();
-      await c.query('UPDATE users SET failed_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [u.id]);
-      if (needsRehash(u.password_hash)) await c.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(password), u.id]);
+  async login({ email, password, ip = '', ua = '', requestId = null }) {
+    const probe = await this.q('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
+    const u = probe.rows[0];
+
+    let why = null;
+    if (!u) why = 'unknown';
+    else if (u.status !== 'active') why = 'status:' + u.status;
+    else if (u.locked_until && new Date(u.locked_until) > new Date()) why = 'locked';
+    else if (!u.password_hash || !verifyPassword(password, u.password_hash)) why = 'password';
+
+    if (why) {
+      await this._recordFailure({ user: u ? mapUser(u) : null, email, ip, why, requestId });
+      throw err('EBADCREDENTIALS', 'بيانات الدخول غير صحيحة');
+    }
+
+    const token = newToken();
+    const sid = shortId('ses_');
+    const csrf = newToken(18);
+    const idle = new Date(Date.now() + this.settings.sessionIdleMinutes * 60000).toISOString();
+    const abs = new Date(Date.now() + this.settings.sessionAbsoluteHours * 3600000).toISOString();
+    const staleHash = needsRehash(u.password_hash) ? hashPassword(password) : null;
+
+    return this.tx(async (c) => {
+      // re-check under lock: a concurrent failure may have locked the account
+      const cur = await c.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [u.id]);
+      const u2 = cur.rows[0];
+      if (!u2 || u2.status !== 'active' || (u2.locked_until && new Date(u2.locked_until) > new Date())) {
+        await c.query('INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,false)', [String(email).toLowerCase(), ip]);
+        await this._audit(c, { actorId: u2 ? u2.id : null, op: 'auth.login', resource: 'session', result: 'fail:race', requestId });
+        throw err('EBADCREDENTIALS', 'بيانات الدخول غير صحيحة');
+      }
+      await c.query('UPDATE users SET failed_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [u2.id]);
+      if (staleHash) await c.query('UPDATE users SET password_hash = $1 WHERE id = $2', [staleHash, u2.id]);
       await c.query(
         'INSERT INTO sessions (id, user_id, token_hash, csrf, idle_expires_at, absolute_expires_at, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [sid, u.id, sha(token), csrf, idle, abs, ip, ua]);
+        [sid, u2.id, sha(token), csrf, idle, abs, ip, ua]);
       await c.query('INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,true)', [String(email).toLowerCase(), ip]);
-      await this._audit(c, { actorId: u.id, op: 'auth.login', resource: 'session', resourceId: sid, requestId });
-      return { user: mapUser(u), session: { id: sid, token, csrf, idleExpiresAt: idle, absoluteExpiresAt: abs } };
+      await this._audit(c, { actorId: u2.id, op: 'auth.login', resource: 'session', resourceId: sid, requestId });
+      return { user: mapUser(u2), session: { id: sid, token, csrf, idleExpiresAt: idle, absoluteExpiresAt: abs } };
     });
   }
 
