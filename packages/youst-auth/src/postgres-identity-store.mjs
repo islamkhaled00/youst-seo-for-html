@@ -75,35 +75,40 @@ export class PostgresIdentityStore extends IdentityStore {
     return this;
   }
 
+  /**
+   * Write the document with optimistic concurrency.
+   * Each attempt serialises the CURRENT state (so a merged document is what gets
+   * written), and conflicts are bounded — no recursion, no stale payload.
+   */
   async persist() {
     const pool = await this._pg();
-    const doc = JSON.stringify(Object.assign({}, this.state, { settings: this.settings }));
-    if (this.version === 0) {
-      const ins = await pool.query(
-        "INSERT INTO youst_identity (id, doc, version) VALUES ('default', $1, 1) ON CONFLICT (id) DO NOTHING RETURNING version", [doc]);
-      if (!ins.rows.length) return this.persist();      // someone inserted first → retry as update
-      this.version = ins.rows[0].version;
-      return;
-    }
-    const upd = await pool.query(
-      "UPDATE youst_identity SET doc = $1, version = version + 1, updated_at = now() WHERE id = 'default' AND version = $2 RETURNING version",
-      [doc, this.version]);
-    if (!upd.rows.length) {
-      // another process committed first: adopt its document, merge append-only
-      // collections (audit, sessions, keys) so no revocation or audit entry is lost
-      const cur = await pool.query("SELECT doc, version FROM youst_identity WHERE id = 'default'");
-      if (cur.rows.length) {
-        this.state = mergeIdentity(cur.rows[0].doc, this.state);
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const doc = JSON.stringify(Object.assign({}, this.state, { settings: this.settings }));
+
+      if (this.version === 0) {
+        const ins = await pool.query(
+          "INSERT INTO youst_identity (id, doc, version) VALUES ('default', $1, 1) ON CONFLICT (id) DO NOTHING RETURNING version", [doc]);
+        if (ins.rows.length) { this.version = ins.rows[0].version; return; }
+        // row exists already → adopt its version and continue to the UPDATE path
+        const cur = await pool.query("SELECT doc, version FROM youst_identity WHERE id = 'default'");
         this.version = cur.rows[0].version;
+        this.state = mergeIdentity(cur.rows[0].doc, this.state);
+        continue;
       }
-      const retry = await pool.query(
+
+      const upd = await pool.query(
         "UPDATE youst_identity SET doc = $1, version = version + 1, updated_at = now() WHERE id = 'default' AND version = $2 RETURNING version",
         [doc, this.version]);
-      if (!retry.rows.length) { const e = new Error('ECONFLICT: identity document changed concurrently'); e.code = 'ECONFLICT'; throw e; }
-      this.version = retry.rows[0].version;
-      return;
+      if (upd.rows.length) { this.version = upd.rows[0].version; return; }
+
+      const cur = await pool.query("SELECT doc, version FROM youst_identity WHERE id = 'default'");
+      if (!cur.rows.length) { this.version = 0; continue; }
+      this.state = mergeIdentity(cur.rows[0].doc, this.state);
+      this.version = cur.rows[0].version;
     }
-    this.version = upd.rows[0].version;
+    const e = new Error('ECONFLICT: identity document changed concurrently (3 attempts)');
+    e.code = 'ECONFLICT';
+    throw e;
   }
 
   async health() {
@@ -114,7 +119,7 @@ export class PostgresIdentityStore extends IdentityStore {
     } catch (e) { return { ok: false, kind: 'postgres', error: e.code || e.message }; }
   }
 
-  async close() { if (this.pool) { await this.persist(); await this.pool.end(); this.pool = null; } }
+  async close() { if (this.pool) { await this.pool.end(); this.pool = null; } }   // never persist on close
 }
 
 /**

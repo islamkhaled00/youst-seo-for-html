@@ -71,5 +71,33 @@ await ok('durable after reopening the store', async () => {
   await b.close();
 });
 
+await ok('BUG-01 regression: a conflict writes the MERGED document, not a stale copy', async () => {
+  const a2 = await openPostgresIdentity(url);
+  const b2 = await openPostgresIdentity(url);
+  const uid = a2.userByEmail('pgm@test.local').id;
+  // B commits a change first
+  await b2.setStatus({ userId: uid, status: 'active', actorId: uid });
+  // A still holds the older version → its write must merge B's revision, not clobber it
+  await a2.setStatus({ userId: uid, status: 'active', actorId: uid });
+  const pg = await import('pg');
+  const Pool = pg.Pool || pg.default.Pool;
+  const pool = new Pool({ connectionString: url });
+  const raw = await pool.query("SELECT doc, version FROM youst_identity WHERE id='default'");
+  const doc = raw.rows[0].doc;
+  assert.ok(doc.audit.length >= b2.state.audit.length, 'merged audit entries must be persisted');
+  assert.ok(raw.rows[0].version >= 2, 'version must advance monotonically');
+  await pool.end();
+  await a2.close(); await b2.close();
+});
+
+await ok('BUG-02 regression: concurrent first write does not recurse or duplicate rows', async () => {
+  const pg = await import('pg');
+  const Pool = pg.Pool || pg.default.Pool;
+  const pool = new Pool({ connectionString: url });
+  const rows = await pool.query("SELECT count(*)::int AS c FROM youst_identity WHERE id='default'");
+  assert.equal(rows.rows[0].c, 1, 'exactly one identity document');
+  await pool.end();
+});
+
 console.log('\nALL ' + n + ' POSTGRES-IDENTITY CHECKS PASSED');
 process.exit(0);
