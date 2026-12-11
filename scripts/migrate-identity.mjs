@@ -136,7 +136,7 @@ try {
     const r = await client.query(
       `INSERT INTO api_keys (id, org_id, website_id, name, prefix, secret_hash, permissions, ip_allow, rate_per_min, created_at, expires_at, last_used_at, revoked_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9, COALESCE($10::timestamptz, now()), $11, $12, $13) ON CONFLICT (id) DO NOTHING`,
-      [k.id, k.orgId, k.websiteId || null, k.name || k.id, k.prefix || '', k.secretHash,
+      [k.id, k.orgId, k.websiteId || null, k.name || k.id, k.prefix || '', k.secretHash || k.hash,
        JSON.stringify(k.permissions || []), JSON.stringify(k.ipAllow || []), k.ratePerMinute || 120,
        k.createdAt || null, k.expiresAt || new Date(Date.now() + 86400000).toISOString(), k.lastUsedAt || null, k.revokedAt || null]);
     inserted.api_keys += r.rowCount;
