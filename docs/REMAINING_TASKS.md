@@ -23,11 +23,12 @@
 
 ## المتبقي بالترتيب (WP-A → WP-F)
 
-### WP-A — تطبيع الهوية (الأولى)
-1. `packages/youst-auth/migrations/001_identity.sql`: جداول `orgs, websites, users, memberships, sessions, api_keys, invites, resets, audit_logs, security_settings, schema_migrations` + FKs + فهارس على `token_hash`, `expires_at`, `org_id/website_id`.
-2. `postgres-identity-store.mjs` → عمليات SQL ذرّية (لا تحميل كامل لكل طلب): `validateSession`, `verifyApiKey`, `login`, `logout`, `revokeAll`, `consumeInvite/Reset`.
-3. ترحيل: `youst migrate identity --from-json|--from-pg-blob [--dry-run]` (نسخة + تحقق + معاملة + إبقاء المصدر).
-4. اختبارات `scripts/verify-identity-pg.mjs` تُوسَّع للجداول المطبيعية.
+### WP-A — تطبيع الهوية (جارية)
+1. ✅ `migrations/001_identity.sql` (13 جدولاً) + `migrate.mjs` (معاملات + idempotent) — CI يطبّقها ويعيد التشغيل (0).
+2. ✅ `migrations/002_identity_constraints.sql`: مفاتيح أجنبية مركّبة `(website_id, org_id) → websites(id, org_id)` لـ memberships/api_keys/invitations، و`UNIQUE NULLS NOT DISTINCT` للعضويات المؤسسية. **6 اختبارات سلبية** تُثبت أن القاعدة ترفض التعارض — ناجحة في CI.
+3. ⬜ تحويل `PostgresIdentityStore` إلى SQL على هذه الجداول (بدون تحميل كامل/merge).
+4. ⬜ ترحيل `--from-json` و`--from-pg-blob`.
+5. ⬜ توسيع `verify-identity-pg.mjs` للجداول المطبيعية.
 
 ### WP-B — أمان القاعدة
 أدوار `youst_migrator` / `youst_runtime` (لا SUPERUSER/BYPASSRLS) · RLS + `SET LOCAL app.tenant` · حدود/أقفال موزّعة · إلغاء جلسات/مفاتيح عبر النسخ · تزامن SEO ثنائي العملية.
