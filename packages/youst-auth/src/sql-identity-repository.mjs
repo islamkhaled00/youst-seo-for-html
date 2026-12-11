@@ -257,7 +257,7 @@ export class SqlIdentityRepository {
           // the lock is already in place; do not extend it on every probe
           await c.query('UPDATE users SET failed_count = failed_count WHERE id = $1', [user.id]);
         } else {
-          const failed = (user.failed_count || 0) + 1;
+          const failed = (user.failedCount || 0) + 1;
           const lockUntil = failed >= this.settings.loginMaxAttempts
             ? new Date(Date.now() + this.settings.lockMinutes * 60000).toISOString() : null;
           await c.query('UPDATE users SET failed_count = $1, locked_until = $2 WHERE id = $3',
@@ -474,7 +474,7 @@ export class SqlIdentityRepository {
 }
 
 function mapUser(u) {
-  return { id: u.id, email: u.email, name: u.name, status: u.status, createdAt: u.created_at, lastLoginAt: u.last_login_at, totpEnabled: !!u.totp_enabled, passwordHash: u.password_hash };
+  return { id: u.id, email: u.email, name: u.name, status: u.status, createdAt: u.created_at, lastLoginAt: u.last_login_at, totpEnabled: !!u.totp_enabled, passwordHash: u.password_hash, failedCount: u.failed_count || 0, lockedUntil: u.locked_until || null };
 }
 function err(code, message) { const e = new Error(message); e.code = code; return e; }
 
