@@ -84,6 +84,17 @@ export class IdentityStore {
     return { ok: true, length: this.state.audit.length };
   }
 
+  /** Liveness of the identity store (directory writable, state loaded). */
+  async health() {
+    try {
+      fs.mkdirSync(this.dir, { recursive: true });
+      fs.accessSync(this.dir, fs.constants.W_OK);
+      return { ok: true, kind: 'json', users: this.state.users.length, sessions: this.state.sessions.length };
+    } catch (e) {
+      return { ok: false, kind: 'json', error: e.code || e.message };
+    }
+  }
+
   /* ---------------- bootstrap & orgs ---------------- */
   get bootstrapped() { return this.state.users.some((u) => u.status !== 'deleted'); }
 

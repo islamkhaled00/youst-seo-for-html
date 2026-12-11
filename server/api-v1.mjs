@@ -221,11 +221,37 @@ export async function createApi({ identity, store, config = {} }) {
   add('GET', 'readyz', null, () => readyHandler());
 
   async function readyHandler() {
-    const checks = { identity: false, seoStore: false };
-    try { checks.identity = typeof identity.listSessions === 'function' && !!identity.state; } catch {}
-    try { checks.seoStore = store && typeof store.list === 'function' && store.list({ limit: 1 }) !== undefined; } catch {}
+    // real dependency probes with a bounded timeout — never a constant "ready"
+    const withTimeout = (p, ms) => Promise.race([
+      Promise.resolve().then(p),
+      new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'ETIMEDOUT' })), ms)),
+    ]);
+    const probe = async (fn) => {
+      try { const d = await withTimeout(fn, 2000); return { ok: !!(d && d.ok === true), detail: d }; }
+      catch (e) { return { ok: false, error: e.code || e.message }; }
+    };
+    const identityProbe = typeof identity.health === 'function'
+      ? await probe(() => identity.health())
+      : { ok: true, detail: { kind: 'json', note: 'no health() on identity adapter' } };
+    const storeProbe = typeof store.health === 'function'
+      ? await probe(() => store.health())
+      : { ok: false, error: 'no health() on storage adapter' };
+    const checks = { identity: identityProbe.ok, seoStore: storeProbe.ok };
     const ok = checks.identity && checks.seoStore;
-    return { status: ok ? 200 : 503, body: { ready: ok, checks, storage: config.storageKind || 'json', identity: config.identityKind || 'json' } };
+    return {
+      status: ok ? 200 : 503,
+      body: {
+        ready: ok,
+        checks,
+        storage: config.storageKind || 'json',
+        identity: config.identityKind || 'json',
+        // no paths, no credentials — just the probe outcome
+        detail: {
+          identity: { ok: identityProbe.ok, kind: (identityProbe.detail && identityProbe.detail.kind) || config.identityKind, error: identityProbe.error },
+          seoStore: { ok: storeProbe.ok, kind: (storeProbe.detail && storeProbe.detail.kind) || config.storageKind, error: storeProbe.error },
+        },
+      },
+    };
   }
 
   /* ---- auth ---- */

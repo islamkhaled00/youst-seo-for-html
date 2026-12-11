@@ -31,7 +31,16 @@ export async function startServer({ env = process.env } = {}) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
-    if (url.pathname === '/' || url.pathname === '/healthz') {
+    if (url.pathname === '/healthz') {
+      res.statusCode = 200; res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ status: 'ok', uptimeSec: Math.round(process.uptime()) }));
+    }
+    if (url.pathname === '/readyz') {
+      // delegate to the same real probe used by /api/v1/readyz
+      req.url = '/api/v1/readyz';
+      return api.handle(req, res);
+    }
+    if (url.pathname === '/') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ service: 'youst', api: '/api/v1', bootstrapped: identity.bootstrapped }));
     }
