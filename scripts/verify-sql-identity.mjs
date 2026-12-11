@@ -23,6 +23,16 @@ const P1 = 'Bootstrap-Pass-9k!x';
 const P2 = 'Invited-Person-7q!';
 const P3 = 'Reset-Person-4z!';
 
+// this suite owns the identity tables: start from a clean, known state
+{
+  const pg0 = await import('pg');
+  const Pool0 = pg0.Pool || pg0.default.Pool;
+  const p0 = new Pool0({ connectionString: url, max: 1 });
+  await p0.query('TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE');
+  await p0.query('DELETE FROM security_settings');
+  await p0.end();
+}
+
 const repo = await openSqlIdentity(url);
 const repo2 = await openSqlIdentity(url);
 
