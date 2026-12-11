@@ -9,7 +9,9 @@
   "exports": {
     ".": "./src/index.mjs",
     "./permissions": "./src/permissions.mjs",
-    "./password": "./src/password.mjs"
+    "./password": "./src/password.mjs",
+    "./sql-identity-repository": "./src/sql-identity-repository.mjs",
+    "./migrate": "./src/migrate.mjs"
   },
   "files": [
     "migrations",
@@ -25,5 +27,13 @@
   },
   "engines": {
     "node": ">=20.11"
+  },
+  "peerDependencies": {
+    "pg": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
   }
 }
