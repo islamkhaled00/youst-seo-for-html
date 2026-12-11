@@ -6,14 +6,19 @@
 
 | البند | القيمة |
 |---|---|
-| المرحلة | **M2.1** (M1 مكتمل · M2.0-rc مكتمل) |
-| الحزمة الحالية | **WP-A — تطبيع هوية PostgreSQL** (لم تبدأ) |
+| المرحلة | **M2.1 — WP-A مكتمل** · WP-B التالية |
 | الفرع | `m2-auth` |
-| آخر commit مُتحقَّق | `1ec1640` |
-| PR | #1 · https://github.com/islamkhaled00/youst-seo-for-html/pull/1 |
-| CI الأخير | **success · 4/4** → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/48821769430 |
-| Tag | لا `m2.1-rc` — البوابات غير مكتملة |
-| multi-instance | **معطّل** في `server/config.mjs` حتى نجاح سويت العمليتين |
+| آخر commit | `6bd7237` |
+| آخر CI | **success · 4/4** → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/48898952244 |
+| Tag | لا `m2.1-rc` (WP-B…E متبقية) |
+| multi-instance | **معطّل** حتى WP-D |
+
+### WP-A — ✅ مكتمل (5 أغسطس… أدلة)
+1. مخطط مطبَّع `001` + `002` (قيود مركّبة، `NULLS NOT DISTINCT`) — 6 اختبارات سلبية.
+2. `SqlIdentityRepository` — لا `state`، لا merge، معاملات، استهلاك ذرّي، تدقيق مُسلسل بـadvisory lock — 12 فحصاً.
+3. BUG-07…10 مُصلحة (التزام الفشل، السلسلة، LIMIT، بوابة قاعدة الاختبار).
+4. HTTP: `openSqlIdentity` في `server/m2.mjs`، `api-v1` async بالكامل، صفر `identity.state` — 9 فحوص HTTP على PG.
+5. ترحيل `--from-json` و`--from-pg-blob` — **11 فحصاً**: dry-run بلا أثر، أعداد، هاشات بايت-ببايت، جلسات لا تُنقل، تعطيل يبقى، إعادة الترحيل لا تُكرِّر، المصدر سليم + نسخة `.bak`، **دخول عبر HTTP بعد الترحيل**، مفتاح ساري يعمل والمُلغى 401، صفوف التدقيق التاريخية بهاشاتها الأصلية.
 
 ## ما أُنجز ومُتحقَّق (لا تُعده)
 
