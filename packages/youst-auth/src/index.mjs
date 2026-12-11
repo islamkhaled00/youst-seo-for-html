@@ -1,4 +1,5 @@
 export { IdentityStore, publicUser, publicSession } from './identity-store.mjs';
+export { PostgresIdentityStore, openPostgresIdentity } from './postgres-identity-store.mjs';
 export { PERMISSIONS, ROLES, can, permissionsFor, authorize } from './permissions.mjs';
 export { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash, PASSWORD_MIN } from './password.mjs';
 export { TTL, newToken, hashToken, safeEqual, parseApiKey } from './tokens.mjs';

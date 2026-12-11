@@ -11,6 +11,7 @@ import path from 'node:path';
 import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
 import { openIdentity } from '../packages/youst-auth/src/index.mjs';
+import { openPostgresIdentity } from '../packages/youst-auth/src/postgres-identity-store.mjs';
 import { openStore } from '@youst/store';
 
 export async function startServer({ env = process.env } = {}) {
@@ -23,7 +24,10 @@ export async function startServer({ env = process.env } = {}) {
   }
 
   const identityDir = path.resolve(cfg.dataDir, 'identity');
-  const identity = await openIdentity(identityDir);
+  // PostgreSQL identity is authoritative when selected; JSON stays for local dev
+  const identity = cfg.identityKind === 'postgres'
+    ? await openPostgresIdentity(cfg.storage)
+    : await openIdentity(identityDir);
   const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
 
   const api = await createApi({ identity, store, config: cfg });

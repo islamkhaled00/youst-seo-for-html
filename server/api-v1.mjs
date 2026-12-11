@@ -40,6 +40,10 @@ class Api {
       const match = this._match(method, path);
       if (!match) return this._json(res, 404, { error: { code: 'NOT_FOUND', message: 'no such endpoint', requestId } }, requestId);
 
+      // PostgreSQL identity: pick up writes from other processes before deciding anything
+      if (typeof this.identity.refresh === 'function') {
+        try { await this.identity.refresh(); } catch { /* a failed refresh surfaces as 503 on /readyz */ }
+      }
       const ctx = await this._authenticate(req, res, url);
       ctx.requestId = requestId;
       ctx.url = url;
