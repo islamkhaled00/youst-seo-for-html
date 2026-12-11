@@ -1,0 +1,55 @@
+#!/usr/bin/env node
+/**
+ * Youst server (M2): REST API v1 + optional static site, fail-closed config.
+ *
+ *   NODE_ENV=production YOUST_PUBLIC_URL=https://seo.example \
+ *   YOUST_ALLOWED_ORIGINS=https://seo.example YOUST_STORAGE=postgres://… \
+ *   node server/m2.mjs
+ */
+import http from 'node:http';
+import path from 'node:path';
+import { loadConfig, assertConfig } from './config.mjs';
+import { createApi } from './api-v1.mjs';
+import { openIdentity } from '../packages/youst-auth/src/index.mjs';
+import { openStore } from '@youst/store';
+
+export async function startServer({ env = process.env } = {}) {
+  const cfg = loadConfig(env);
+  const bad = assertConfig(cfg);
+  if (bad) {
+    console.error(bad.message);
+    console.error('الخادم لم يبدأ. صحّح الإعدادات أو شغّل محلياً بدون NODE_ENV=production.');
+    process.exit(1);
+  }
+
+  const identityDir = path.resolve(cfg.dataDir, 'identity');
+  const identity = await openIdentity(identityDir);
+  const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
+
+  const api = await createApi({ identity, store, config: cfg });
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://local');
+    if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
+    if (url.pathname === '/' || url.pathname === '/healthz') {
+      res.statusCode = 200; res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ service: 'youst', api: '/api/v1', bootstrapped: identity.bootstrapped }));
+    }
+    res.statusCode = 404; res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'not found' } }));
+  });
+
+  await new Promise((resolve) => server.listen(cfg.port, cfg.host, resolve));
+  const addr = server.address();
+  return { server, api, identity, store, cfg, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
+}
+
+import { pathToFileURL } from 'node:url';
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startServer().then((s) => {
+    console.log('youst listening on', s.url, '· storage', s.cfg.storageKind, '· production', s.cfg.isProd);
+    process.on('SIGINT', () => { s.server.close(); s.store.close && s.store.close(); process.exit(0); });
+  }).catch((e) => { console.error(e.message); process.exit(1); });
+}
+
+export default { startServer };

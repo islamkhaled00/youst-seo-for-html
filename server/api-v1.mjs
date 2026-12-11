@@ -1,0 +1,471 @@
+/**
+ * Youst REST API v1.
+ *
+ * Design rules that are enforced here, not documented elsewhere:
+ *   • deny by default: every route names the permission it needs
+ *   • identity comes from the session/API key — never from the request body
+ *   • websiteId from the URL is checked against the caller's memberships
+ *   • mutating cookie-based requests need the session CSRF token
+ *   • errors never contain stack traces or internal paths
+ */
+import crypto from 'node:crypto';
+import { resolveMetadata } from '@youst/store';
+import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
+import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
+
+const SESSION_COOKIE = 'yse_sid';
+
+const ROUTES = [];
+const route = (method, pattern, permission, handler, opts = {}) =>
+  ROUTES.push({ method, parts: pattern.split('/').filter(Boolean), permission, handler, ...opts });
+
+class Api {
+  constructor({ identity, store, config = {} }) {
+    this.identity = identity;
+    this.store = store;
+    this.config = config;
+    this.limiter = new RateLimiter();
+    this.startedAt = Date.now();
+  }
+
+  /* ------------------------------------------------------------ */
+  async handle(req, res) {
+    const requestId = req.headers['x-request-id'] || crypto.randomUUID();
+    const url = new URL(req.url, 'http://local');
+    this._securityHeaders(res, requestId);
+
+    if (this._cors(req, res) === false) return this._json(res, 403, { error: { code: 'CORS_DENIED', message: 'origin not allowed', requestId } }, requestId);
+
+    try {
+      const path = url.pathname.replace(/^\/api\/v1\/?/, '');
+      const method = req.method.toUpperCase();
+      const match = this._match(method, path);
+      if (!match) return this._json(res, 404, { error: { code: 'NOT_FOUND', message: 'no such endpoint', requestId } }, requestId);
+
+      const ctx = await this._authenticate(req, res, url);
+      ctx.requestId = requestId;
+      ctx.url = url;
+      ctx.req = req;
+      ctx.res = res;
+      ctx.params = match.params;
+
+      // rate limits: per identity, stricter for auth-sensitive routes
+      const bucket = ctx.apiKey ? 'key:' + ctx.apiKey.id : (ctx.user ? 'user:' + ctx.user.id : 'ip:' + this._ip(req));
+      const limit = ctx.apiKey ? ctx.apiKey.rateLimitPerMinute : 600;
+      const rl = this.limiter.hit(bucket, limit);
+      if (!rl.ok) {
+        res.setHeader('retry-after', String(rl.retryAfterSec));
+        return this._json(res, 429, { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId } }, requestId);
+      }
+
+      if (match.route.permission) {
+        const perm = match.route.permission;
+        if (ctx.apiKey) {
+          if (!ctx.apiKey.permissions.includes(perm)) return this._json(res, 403, { error: { code: 'FORBIDDEN', message: 'permission required: ' + perm, requestId } }, requestId);
+        } else if (!ctx.user) {
+          return this._json(res, 401, { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId } }, requestId);
+        } else if (!this.identity.permissionsFor(ctx.user.id).includes(perm)) {
+          // route-level check for humans; the handler still re-checks per website
+          return this._json(res, 403, { error: { code: 'FORBIDDEN', message: 'permission required: ' + perm, requestId } }, requestId);
+        }
+      }
+
+      // CSRF for cookie-authenticated mutations (login/setup/logout are exempt:
+      // they either have no session yet or only destroy one)
+      const CSRF_EXEMPT = new Set(['auth/login', 'auth/setup', 'auth/logout', 'auth/reset-request', 'auth/reset-consume', 'auth/accept-invite']);
+      const routeKey = match.route.parts.join('/');
+      if (ctx.session && !CSRF_EXEMPT.has(routeKey) && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+        const sent = req.headers['x-csrf-token'] || '';
+        if (!sent || sent !== ctx.session.csrf) {
+          return this._json(res, 403, { error: { code: 'CSRF_FAILED', message: 'csrf token missing or wrong', requestId } }, requestId);
+        }
+      }
+
+      const out = await match.route.handler(ctx, match.params);
+      if (out === undefined) return;                        // handler already responded
+      const status = out.status || 200;
+      this._json(res, status, out.body !== undefined ? out.body : out, requestId);
+    } catch (e) {
+      const map = { EFORBIDDEN: 403, EBADCREDENTIALS: 401, EUNKNOWN: 401, ENOTFOUND: 404, EVALID: 400, EALREADY: 409, EDUPLICATE: 409, EWEAK: 400, EEXPIRED: 401, EINVITE: 400, ERESET: 400, ECONFLICT: 409, EROLE: 400, EORG: 400 };
+      const status = map[e.code] || 500;
+      const body = { error: { code: e.code || 'INTERNAL', message: status === 500 ? 'internal error' : e.message, requestId } };
+      if (status === 500) console.error('[api]', requestId, e.message);
+      this._json(res, status, body, requestId);
+    }
+  }
+
+  /* ---------------- plumbing ---------------- */
+  _match(method, path) {
+    const segs = path.split('/').filter(Boolean);
+    for (const r of ROUTES) {
+      if (r.method !== method && !(method === 'HEAD' && r.method === 'GET')) continue;
+      if (r.parts.length !== segs.length) continue;
+      const params = {};
+      let ok = true;
+      for (let i = 0; i < segs.length; i++) {
+        const p = r.parts[i];
+        if (p.startsWith(':')) params[p.slice(1)] = decodeURIComponent(segs[i]);
+        else if (p !== segs[i]) { ok = false; break; }
+      }
+      if (ok) return { route: r, params };
+    }
+    return null;
+  }
+
+  async _authenticate(req, res, url) {
+    const ctx = { user: null, session: null, memberships: [], apiKey: null };
+    const auth = String(req.headers.authorization || '');
+    if (auth.startsWith('Bearer ')) {
+      const key = this.identity.verifyApiKey(auth.slice(7), { ip: this._ip(req) });
+      if (key) { ctx.apiKey = key.key; return ctx; }
+      throw Object.assign(new Error('invalid api key'), { code: 'EUNKNOWN' });
+    }
+    const token = parseCookies(req.headers.cookie || '')[SESSION_COOKIE];
+    if (token) {
+      const s = this.identity.validateSession(token);
+      if (s) {
+        ctx.user = s.user;
+        ctx.session = s.session;
+        ctx.memberships = s.memberships;
+      }
+    }
+    return ctx;
+  }
+
+  /** Resolve a website the caller may touch; throws on cross-tenant access. */
+  websiteScope(ctx, websiteId, permission) {
+    const site = this.identity.state.websites.find((w) => w.id === websiteId);
+    // 404 rather than 403 for unknown ids: do not reveal other tenants' ids.
+    if (!site) throw Object.assign(new Error('website not found'), { code: 'ENOTFOUND' });
+    if (ctx.apiKey) {
+      if (ctx.apiKey.websiteId && ctx.apiKey.websiteId !== websiteId) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
+      return site;
+    }
+    // not a member of that organization at all → pretend the website does not exist
+    if (!this.identity.membershipsOf(ctx.user.id).some((m) => m.orgId === site.orgId)) {
+      throw Object.assign(new Error('website not found'), { code: 'ENOTFOUND' });
+    }
+    // only memberships of THIS organization may authorize THIS website
+    const ms = this.identity.membershipsOf(ctx.user.id)
+      .filter((m) => m.orgId === site.orgId && (!m.websiteId || m.websiteId === websiteId));
+    const { authorize } = awaitImportPermissions();
+    const res = authorize({ memberships: ms, websiteId, permission });
+    if (!res.ok) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
+    return site;
+  }
+
+  _ip(req) {
+    return (this.config.trustProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '';
+  }
+
+  _cors(req, res) {
+    const origin = req.headers.origin;
+    if (!origin) return true;
+    const allowed = this.config.allowedOrigins || [];
+    if (!allowed.includes(origin)) return false;
+    res.setHeader('access-control-allow-origin', origin);
+    res.setHeader('access-control-allow-credentials', 'true');
+    res.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('access-control-allow-headers', 'content-type,authorization,x-csrf-token,x-request-id,if-match');
+    res.setHeader('vary', 'origin');
+    if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return 'handled'; }
+    return true;
+  }
+
+  _securityHeaders(res, requestId) {
+    res.setHeader('x-request-id', requestId);
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.setHeader('referrer-policy', 'no-referrer');
+    res.setHeader('cache-control', 'no-store');
+    res.setHeader('content-security-policy', "default-src 'none'; frame-ancestors 'none'");
+  }
+
+  _json(res, status, body, requestId) {
+    if (res.writableEnded) return;
+    res.statusCode = status;
+    res.setHeader('content-type', 'application/json; charset=utf-8');
+    if (requestId) res.setHeader('x-request-id', requestId);
+    res.end(JSON.stringify(body));
+  }
+
+  cookie(token, { maxAgeSec = 3600 } = {}) {
+    const secure = this.config.secureCookies ? '; Secure' : '';
+    return SESSION_COOKIE + '=' + token + '; Path=/; HttpOnly; SameSite=Lax; Max-Age=' + maxAgeSec + secure;
+  }
+
+  clearCookie() { return SESSION_COOKIE + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0'; }
+}
+
+/* ================= routes ================= */
+
+function parseCookies(header) {
+  return Object.fromEntries(String(header).split(';').map((p) => {
+    const i = p.indexOf('=');
+    return i < 0 ? [p.trim(), ''] : [p.slice(0, i).trim(), decodeURIComponent(p.slice(i + 1).trim())];
+  }).filter(([k]) => k));
+}
+
+let _perm;
+function awaitImportPermissions() { return _perm; }   // resolved in createApi
+
+export async function createApi({ identity, store, config = {} }) {
+  ROUTES.length = 0;                       // a second server in the same process must not reuse old handlers
+  const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
+  _perm = { authorize };
+  const api = new Api({ identity, store, config });
+
+  /* ---- health (no auth, no internals) ---- */
+  route('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
+  route('GET', 'ready', null, () => ({ ready: true, storage: config.storageKind || 'json' }));
+
+  /* ---- auth ---- */
+  route('GET', 'auth/state', null, (ctx) => ({ bootstrapped: identity.bootstrapped, requiresAuth: ctx.user ? false : true }));
+
+  route('POST', 'auth/setup', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const r = await identity.bootstrap({ email: b.email, password: b.password, name: b.name || '', orgName: b.orgName, website: b.website, requestId: ctx.requestId });
+    return { status: 201, body: { org: r.org, website: r.site, user: r.user } };
+  });
+
+  route('POST', 'auth/login', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const ip = api._ip(ctx.req);
+    const rl = api.limiter.hit('login:' + ip, 10, 60000);
+    if (!rl.ok) { ctx.res.setHeader('retry-after', String(rl.retryAfterSec)); return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } }; }
+    const r = await identity.login({ email: b.email, password: b.password, ip, ua: String(ctx.req.headers['user-agent'] || ''), requestId: ctx.requestId });
+    ctx.res.setHeader('set-cookie', api.cookie(r.session.token, { maxAgeSec: 12 * 3600 }));
+    return { user: r.user, csrf: r.session.csrf, session: r.session.id };
+  });
+
+  route('POST', 'auth/logout', null, async (ctx) => {
+    const token = parseCookies(ctx.req.headers.cookie || '')[SESSION_COOKIE];
+    await identity.logout({ token, actorId: ctx.user && ctx.user.id });
+    ctx.res.setHeader('set-cookie', api.clearCookie());
+    return { ok: true };
+  });
+
+  route('POST', 'auth/logout-all', null, async (ctx) => {
+    const n = identity.revokeAllSessions(ctx.user.id, ctx.user.id, 'user-request');
+    ctx.res.setHeader('set-cookie', api.clearCookie());
+    return { revoked: n };
+  });
+
+  route('GET', 'auth/me', null, (ctx) => ctx.user
+    ? { user: ctx.user, permissions: identity.permissionsFor(ctx.user.id), websites: identity.websitesFor(ctx.user.id), csrf: ctx.session && ctx.session.csrf }
+    : { user: null });
+
+  route('GET', 'auth/sessions', null, (ctx) => ({ rows: identity.listSessions(ctx.user.id) }));
+
+  route('POST', 'auth/change-password', null, async (ctx) => {
+    const b = await body(ctx.req);
+    await identity.changePassword({ userId: ctx.user.id, current: b.current, next: b.next, actorId: ctx.user.id });
+    return { ok: true };
+  });
+
+  route('POST', 'auth/reset-request', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const rl = api.limiter.hit('reset:' + api._ip(ctx.req), 5, 300000);
+    if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId: ctx.requestId } } };
+    const out = await identity.requestPasswordReset({ email: b.email });
+    // In production the token is emailed. Without a configured mail provider we
+    // do not return it and we say so explicitly.
+    return { sent: true, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' };
+  });
+
+  route('POST', 'auth/reset-consume', null, async (ctx) => {
+    const b = await body(ctx.req);
+    await identity.consumeReset({ token: b.token, password: b.password, requestId: ctx.requestId });
+    return { ok: true };
+  });
+
+  route('POST', 'auth/invite', 'user.invite', async (ctx) => {
+    const b = await body(ctx.req);
+    const orgId = b.orgId || identity.membershipsOf(ctx.user.id)[0].orgId;
+    if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
+    const r = await identity.invite({ email: b.email, orgId, websiteId: b.websiteId || null, role: b.role || 'content_editor', actorId: ctx.user.id, requestId: ctx.requestId });
+    return { status: 201, body: { invited: b.email, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' } };
+  });
+
+  route('POST', 'auth/accept-invite', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const u = await identity.acceptInvite({ token: b.token, password: b.password, name: b.name || '' });
+    return { status: 201, body: { user: u } };
+  });
+
+  /* ---- organizations / websites ---- */
+  route('GET', 'organizations', 'org.read', (ctx) => {
+    const ids = new Set(ctx.memberships.map((m) => m.orgId));
+    const rows = identity.state.orgs.filter((o) => ids.has(o.id));
+    return { rows, total: rows.length };
+  });
+
+  route('POST', 'organizations', 'org.manage', async (ctx) => {
+    const b = await body(ctx.req);
+    const org = await identity.createOrg({ name: b.name, actorId: ctx.user.id });
+    await identity.addMembership({ userId: ctx.user.id, orgId: org.id, role: 'website_admin', actorId: ctx.user.id });
+    return { status: 201, body: { org } };
+  });
+
+  route('GET', 'websites', 'website.read', (ctx) => {
+    const rows = identity.websitesFor(ctx.user.id);
+    return { rows, total: rows.length };
+  });
+
+  route('POST', 'websites', 'website.create', async (ctx) => {
+    const b = await body(ctx.req);
+    const orgId = b.orgId || ctx.memberships[0].orgId;
+    if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
+    const site = await identity.createWebsite({ orgId, name: b.name, baseUrl: b.baseUrl || '', root: b.root || '', actorId: ctx.user.id });
+    return { status: 201, body: { website: site } };
+  });
+
+  /* ---- pages / metadata ---- */
+  route('GET', 'websites/:wid/pages', 'metadata.read', (ctx, p) => {
+    api.websiteScope(ctx, p.wid, 'metadata.read');
+    const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
+    const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
+    return { rows: mine.map(summary), total, websiteId: p.wid };
+  });
+
+  route('GET', 'websites/:wid/pages/:pid', 'metadata.read', (ctx, p) => {
+    api.websiteScope(ctx, p.wid, 'metadata.read');
+    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    ctx.res.setHeader('etag', '"v' + rec.version + '"');
+    return { record: rec, resolved: resolveMetadata(rec, store.getSite(), {}) };
+  });
+
+  route('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
+    api.websiteScope(ctx, p.wid, 'metadata.edit');
+    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    const b = await body(ctx.req);
+    const ifMatch = ctx.req.headers['if-match'];
+    const expected = ifMatch ? Number(String(ifMatch).replace(/\D/g, '')) : null;
+    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase']);
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === 'canonical' && v && !isSafeUrl(v)) throw Object.assign(new Error('unsafe url'), { code: 'EVALID' });
+      if ((k === 'title' || k === 'description') && typeof v === 'string' && v.length > 500) throw Object.assign(new Error('too long'), { code: 'EVALID' });
+    }
+    const states = Object.assign({}, rec.states, Object.fromEntries(Object.keys(fields).map((k) => [k, 'override'])));
+    const r = await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected });
+    ctx.res.setHeader('etag', '"v' + r.record.version + '"');
+    return { record: r.record, revision: r.revision && r.revision.id };
+  });
+
+  route('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', (ctx, p) => {
+    api.websiteScope(ctx, p.wid, 'revision.read');
+    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    return { rows: store.history(rec.id) };
+  });
+
+  route('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
+    api.websiteScope(ctx, p.wid, 'revision.rollback');
+    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    const b = await body(ctx.req);
+    const r = await store.rollback(rec.id, b.revisionId, { actor: ctx.user.id });
+    return { record: r.record, revision: r.revision && r.revision.id };
+  });
+
+  /* ---- users / memberships (admin) ---- */
+  route('GET', 'users', 'user.read', (ctx) => {
+    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
+    const rows = identity.state.users
+      .filter((u) => identity.membershipsOf(u.id).some((m) => orgIds.has(m.orgId)))
+      .map((u) => ({ id: u.id, email: u.email, name: u.name, status: u.status, memberships: identity.membershipsOf(u.id).filter((m) => orgIds.has(m.orgId)) }));
+    return { rows, total: rows.length };
+  });
+
+  route('POST', 'users', 'user.manage', async (ctx) => {
+    const b = await body(ctx.req);
+    const orgId = b.orgId || ctx.memberships[0].orgId;
+    const u = await identity.createUser({ email: b.email, password: b.password || null, name: b.name || '', orgId, websiteId: b.websiteId || null, role: b.role || 'viewer', actorId: ctx.user.id, requestId: ctx.requestId });
+    return { status: 201, body: { user: u } };
+  });
+
+  route('POST', 'users/:id/status', 'user.manage', async (ctx, p) => {
+    const b = await body(ctx.req);
+    const u = await identity.setStatus({ userId: p.id, status: b.status, actorId: ctx.user.id });
+    return { user: u };
+  });
+
+  route('POST', 'memberships', 'role.manage', async (ctx) => {
+    const b = await body(ctx.req);
+    const m = await identity.addMembership({ userId: b.userId, orgId: b.orgId, websiteId: b.websiteId || null, role: b.role, actorId: ctx.user.id });
+    return { status: 201, body: { membership: m } };
+  });
+
+  /* ---- api keys ---- */
+  route('GET', 'api-keys', 'apikey.read', (ctx) => {
+    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
+    const rows = identity.state.apiKeys.filter((k) => orgIds.has(k.orgId)).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.orgId, websiteId: k.websiteId, permissions: k.permissions, createdAt: k.createdAt, expiresAt: k.expiresAt, lastUsedAt: k.lastUsedAt, revokedAt: k.revokedAt }));
+    return { rows, total: rows.length };
+  });
+
+  route('POST', 'api-keys', 'apikey.manage', async (ctx) => {
+    const b = await body(ctx.req);
+    const orgId = b.orgId || ctx.memberships[0].orgId;
+    if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
+    if (b.websiteId) api.websiteScope(ctx, b.websiteId, 'apikey.manage');
+    const k = identity.createApiKey({ orgId, websiteId: b.websiteId || null, name: b.name || 'key', permissions: b.permissions || ['metadata.read'], actorId: ctx.user.id, requestId: ctx.requestId });
+    return { status: 201, body: k };            // plaintext appears exactly once
+  });
+
+  route('DELETE', 'api-keys/:id', 'apikey.manage', (ctx, p) => {
+    identity.revokeApiKey({ id: p.id, actorId: ctx.user.id, requestId: ctx.requestId });
+    return { revoked: p.id };
+  });
+
+  route('POST', 'api-keys/:id/rotate', 'apikey.manage', (ctx, p) => {
+    const k = identity.rotateApiKey({ id: p.id, actorId: ctx.user.id });
+    return { status: 201, body: k };
+  });
+
+  /* ---- audit ---- */
+  route('GET', 'audit', 'audit.read', (ctx) => {
+    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
+    const rows = identity.state.audit
+      .filter((e) => !e.orgId || orgIds.has(e.orgId))
+      .slice(-num(ctx.url.searchParams.get('limit'), 100))
+      .reverse();
+    return { rows, total: rows.length, chain: identity.verifyAuditChain() };
+  });
+
+  /* ---- explicitly unsupported in M2 ---- */
+  for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
+    route(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
+  }
+
+  return api;
+}
+
+/** Exposed for the API-contract test: the routes that actually exist. */
+export function apiRoutes() { return ROUTES.map((r) => ({ method: r.method, path: '/' + r.parts.join('/'), permission: r.permission })); }
+
+function num(v, dflt) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 500) : dflt; }
+function pick(obj, keys) { const out = {}; for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') out[k] = obj[k]; return out; }
+function summary(r) { return { id: r.id, url: r.url, title: r.title, description: r.description, version: r.version, stale: r.analysisStale, websiteId: r.websiteId || 'site' }; }
+
+function body(req, limit = 1024 * 256) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let tooLarge = false;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { tooLarge = true; chunks.length = 0; return; }   // drain, do not kill the socket
+      if (!tooLarge) chunks.push(c);
+    });
+    req.on('end', () => {
+      if (tooLarge) return reject(Object.assign(new Error('payload too large'), { code: 'EVALID' }));
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw) return resolve({});
+      try { resolve(JSON.parse(raw)); } catch { reject(Object.assign(new Error('invalid json'), { code: 'EVALID' })); }
+    });
+    req.on('error', reject);
+  });
+}
+
+export default { createApi, SESSION_COOKIE };

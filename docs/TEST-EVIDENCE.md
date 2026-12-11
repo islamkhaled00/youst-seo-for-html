@@ -18,7 +18,12 @@ npm run verify:next       # Next.js حقيقي (تصدير ثابت)
 
 | الأمر | النتيجة | الدليل |
 |---|---|---|
-| `test:all` | **exit 0** · 19 حزمة + ssrf + store | `reports/test-all.log` |
+| `test:all` | **exit 0** · 24 حزمة | `reports/test-all.log` |
+| `test:m2-auth` | **18/18** | أدناه |
+| `test:m2-security` | **24/24** (خادم HTTP حقيقي) | أدناه |
+| `test:m2-contract` | **3/3** · 38 مساراً مطابقاً لـOpenAPI | أدناه |
+| `accept:m2` | **13/13** (نشر مستقل: مؤسستان، إعادة تشغيل، نسخ/استعادة) | `reports/accept-m2.json` |
+| `verify:pg` | **SKIPPED (exit 3)** — لا DATABASE_URL | أدناه |
 | `test:ssrf` | **10/10** | أدناه |
 | `test:store` | **20/20** | أدناه |
 | `test:cli` | **6/6** | أدناه |
@@ -98,7 +103,6 @@ ALL 16 ACCEPTANCE CHECKS PASSED
 - `scan` كل 10k = 14s؛ التزايدي لـ10 صفحات = 2.2s.
 
 ## 4. أدلة التثبيت المستقل
-
 ```
 npm pack (core/store/cli) → install في مجلد فارغ → 46+ حزمة
 npx youst init/scan/set/apply/verify → 16/16 (أعلاه)
@@ -126,7 +130,89 @@ ALL 10 NEXT CHECKS PASSED
 **وتأكيد القيد الموثّق:** خطاف Webpack `done` يعمل قبل كتابة `out/` — لذلك `withYoust` احتياطي،
 والطريق المدعوم `next build && youst-next --site out` (كما في الاختبار).
 
+## 4.5 أدلة M2 (المصادقة والأمان والنشر)
+
+### وحدات المصادقة — 18/18
+
+```
+✓ passwords are scrypt-hashed, never stored in clear
+✓ password policy rejects weak secrets
+✓ roles are deny-by-default and scoped to the website
+✓ first-run bootstrap creates owner + org + website, and refuses a second run
+✓ no plaintext password is persisted
+✓ login issues a session; wrong password fails and is audited
+✓ session validation returns the user and slides the idle window
+✓ expired, revoked and disabled-user sessions are rejected
+✓ logout-all revokes every session for the user
+✓ lockout after repeated failures, and it clears on success
+✓ invites are single-use and expire
+✓ password reset tokens are single-use and expire
+✓ changing a password requires the current one
+✓ API keys: create shows plaintext once, verify, revoke, rotate
+✓ API keys respect expiry and IP allow-lists
+✓ audit log is hash-chained and tampering is detectable
+✓ rate limiter blocks above the limit and reports retry-after
+✓ dangerous URLs are rejected, JSON-LD cannot close its script tag
+ALL 18 CHECKS PASSED
+```
+
+### أمان HTTP — 24/24 (خادم حقيقي، جلسات حقيقية)
+
+```
+✓ 1. anonymous access refused (401)          ✓ 13. tenant B cannot see/read/edit tenant A (404)
+✓ 2. setup once, 409 afterwards              ✓ 14. tenant A cannot read tenant B page (404)
+✓ 3. login ok / wrong password 401           ✓ 15. API key scoped + revocation kills it
+✓ 4. HttpOnly + SameSite + sec headers       ✓ 16. CORS: unknown origin refused
+✓ 5. mutation without CSRF → 403             ✓ 17. errors carry requestId, no stack/paths
+✓ 6. with CSRF token → 201                   ✓ 18. oversized payload 400 · traversal 404
+✓ 7. metadata write + revision + ETag        ✓ 19. login rate limit 429
+✓ 8. stale If-Match handled                  ✓ 20. audit uses the session actor
+✓ 9. javascript: canonical → 400             ✓ 21. logout revokes immediately
+✓ 10. viewer cannot edit / list users        ✓ 22. unsupported → 501 (not fake success)
+✓ 11. analyst cannot publish                 ✓ 23. production refuses insecure config
+✓ 12. tenant B org + website + user          ✓ 24. health leaks no infrastructure
+ALL 24 CHECKS PASSED
+```
+
+### عقد API — 3/3 · 38 مساراً
+
+```
+✓ every real route is documented
+✓ the spec documents nothing that does not exist
+✓ every protected route names a permission
+ALL 3 CHECKS PASSED · routes 38 · documented 38
+```
+
+### نشر مستقل — 13/13 (`reports/accept-m2.json`)
+
+```
+✓ owner bootstrap creates org + website
+✓ users with distinct roles exist in two orgs
+✓ content editor can edit metadata
+✓ seo manager can publish the approved title
+✓ org A cannot read org B page (404)
+✓ org A cannot write org B page (404)
+✓ org B lists only its own websites
+✓ API key reads its website and is refused elsewhere
+✓ rollback restores an earlier revision as a new one
+✓ audit chain verifies and attributes the session user
+✓ data and sessions survive a restart
+✓ backup → restore returns the approved values
+✓ anonymous access stays refused
+ALL 13 DEPLOYMENT CHECKS PASSED
+```
+
+### PostgreSQL
+
+```
+node scripts/verify-postgres.mjs
+SKIPPED — PostgreSQL not configured.   (exit 3)
+```
+**لم يُشغَّل** — Docker daemon متوقف. لا أرقام أداء ولا ادعاء نجاح.
+
 ## 5. ما لم يُثبت بعد (يجب ألا يُقرأ كـ«تمّ»)
+
+0. **M2:** PostgreSQL لم يُشغَّل (Docker daemon متوقف) · TOTP/SSO/بريد غير منفّذ · RLS وقفل موزّع غير موجودين · واجهة إدارة المصادقة (M4) غير موجودة.
 
 1. **SSR** — غير منفّذ؛ التصدير الثابت فقط.
 2. **تزامن متعدد العمليات** — يُكشف (`ECONFLICT`) لا يُمنع (لا قفل موزّع).

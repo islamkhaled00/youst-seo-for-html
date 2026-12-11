@@ -20,6 +20,18 @@ npx youst verify --site dist --store youst-data         # exit 0 = لا انحر
 التعديلات تُخزَّن في `youst-data/` (JSON أو SQLite) مع **مراجعات وتراجع**،
 فلا يمحوها `rebuild` — مُثبت على موقع مستقل: 16/16 فحص قبول.
 
+## M2 — خادم آمن (مصادقة · صلاحيات · عزل)
+
+```bash
+node server/m2.mjs                       # API v1 على http://127.0.0.1:4757/api/v1
+curl -s localhost:4757/api/v1/health
+curl -s -X POST localhost:4757/api/v1/auth/setup -H 'content-type: application/json' \
+  -d '{"email":"you@example.com","password":"…","orgName":"Org","website":{"name":"Site"}}'
+npm run test:m2-auth && npm run test:m2-security && npm run accept:m2
+```
+
+التفاصيل: [`docs/API.md`](docs/API.md) · [`docs/AUTHENTICATION.md`](docs/AUTHENTICATION.md) · [`docs/TENANT-ISOLATION.md`](docs/TENANT-ISOLATION.md)
+
 ## التركيب على موقع عميل (بدل التشغيل المحلي)
 
 ```bash

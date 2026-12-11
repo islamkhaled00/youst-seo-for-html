@@ -1,0 +1,76 @@
+name: ci
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: unit + integration tests
+        run: npm run test:all
+      - name: M2 auth unit tests
+        run: npm run test:m2-auth
+      - name: M2 security (real HTTP server)
+        run: npm run test:m2-security
+      - name: API contract vs OpenAPI
+        run: npm run test:m2-contract
+      - name: SSRF regression
+        run: npm run test:ssrf
+      - name: parity statistics are generated, not hand-edited
+        run: node scripts/parity-stats.mjs --check
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      pg:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm i pg
+      - run: node scripts/verify-postgres.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-password@127.0.0.1:5432/postgres
+
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: independent install + rebuild acceptance
+        run: npm run accept:m1
+
+  security-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: secret scan (gitleaks, pinned)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: dependency audit (non-blocking report)
+        run: npm audit --omit=dev || true

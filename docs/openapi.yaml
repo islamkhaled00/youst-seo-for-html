@@ -1,0 +1,216 @@
+openapi: 3.0.3
+info:
+  title: Youst SEO API
+  version: 1.0.0-m2
+  description: >
+    Tenant-scoped SEO API. Authentication: session cookie (+ x-csrf-token for
+    writes) or Bearer API key. Every error carries a requestId. Endpoints listed
+    here exist in the running server — nothing is aspirational.
+servers:
+  - url: /api/v1
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: yse_sid
+    apiKey:
+      type: http
+      scheme: bearer
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            requestId: { type: string }
+paths:
+  /health:
+    get:
+      summary: liveness
+      responses: { '200': { description: ok } }
+  /ready:
+    get:
+      summary: readiness (storage kind only)
+      responses: { '200': { description: ready } }
+  /auth/state:
+    get:
+      summary: whether first-run setup is still available
+      responses: { '200': { description: ok } }
+  /auth/setup:
+    post:
+      summary: first-run owner creation (409 when already bootstrapped)
+      responses: { '201': { description: created }, '409': { description: already bootstrapped } }
+  /auth/login:
+    post:
+      summary: session login (10/min per IP)
+      responses: { '200': { description: ok }, '401': { description: bad credentials }, '429': { description: rate limited } }
+  /auth/logout:
+    post:
+      summary: revoke current session
+      responses: { '200': { description: ok } }
+  /auth/logout-all:
+    post:
+      summary: revoke every session of the caller
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+  /auth/me:
+    get:
+      summary: current user, permissions and websites
+      responses: { '200': { description: ok } }
+  /auth/sessions:
+    get:
+      summary: active sessions of the caller
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+  /auth/change-password:
+    post:
+      summary: change own password (current password required)
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok }, '401': { description: wrong current password } }
+  /auth/reset-request:
+    post:
+      summary: request a reset token (always 200; no user enumeration)
+      responses: { '200': { description: accepted } }
+  /auth/reset-consume:
+    post:
+      summary: consume a reset token (single use, 30 min)
+      responses: { '200': { description: ok }, '400': { description: invalid/used }, '401': { description: expired } }
+  /auth/invite:
+    post:
+      summary: invite a user
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: invited }, '403': { description: forbidden } }
+  /auth/accept-invite:
+    post:
+      summary: accept an invitation and set a password
+      responses: { '201': { description: created }, '400': { description: invalid invite } }
+  /organizations:
+    get:
+      summary: organizations the caller belongs to
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+    post:
+      summary: create an organization
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: created } }
+  /websites:
+    get:
+      summary: websites the caller may read
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok }, '401': { description: unauthenticated } }
+    post:
+      summary: create a website inside an organization
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: created } }
+  /websites/{websiteId}/pages:
+    get:
+      summary: list pages of a website
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, maximum: 500 } }
+        - { name: offset, in: query, schema: { type: integer } }
+      responses: { '200': { description: ok }, '403': { description: forbidden }, '404': { description: unknown or other tenant } }
+  /websites/{websiteId}/pages/{pageId}:
+    get:
+      summary: read one page + resolved metadata (ETag)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: ok }, '404': { description: not found } }
+    put:
+      summary: update metadata (If-Match = record version)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: updated }, '403': { description: forbidden }, '409': { description: conflict } }
+  /websites/{websiteId}/pages/{pageId}/revisions:
+    get:
+      summary: immutable revision history
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: ok } }
+  /websites/{websiteId}/pages/{pageId}/rollback:
+    post:
+      summary: restore a revision (creates a new revision)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: ok } }
+  /users:
+    get:
+      summary: users of the caller's organizations
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok }, '403': { description: forbidden } }
+    post:
+      summary: create a user directly
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: created } }
+  /users/{id}/status:
+    post:
+      summary: activate or disable an account
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: ok } }
+  /memberships:
+    post:
+      summary: grant a role on a website or organization
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: created } }
+  /api-keys:
+    get:
+      summary: list API keys (never the secret)
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+    post:
+      summary: create a key — plaintext returned exactly once
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: created } }
+  /api-keys/{id}:
+    delete:
+      summary: revoke a key
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '200': { description: revoked } }
+  /api-keys/{id}/rotate:
+    post:
+      summary: rotate a key (old secret dies immediately)
+      security: [{ sessionCookie: [] }]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses: { '201': { description: new secret } }
+  /audit:
+    get:
+      summary: audit entries for the caller's organizations + chain verification
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+  /jobs:
+    get:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
+    post:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
+  /redirects:
+    get:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
+    post:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
+  /sitemaps:
+    get:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
+  /reports:
+    post:
+      summary: not implemented in M2
+      responses: { '501': { description: NOT_IMPLEMENTED } }
