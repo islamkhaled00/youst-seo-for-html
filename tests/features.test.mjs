@@ -72,7 +72,7 @@ await ok('fetch-page: records 301 chain, x-robots-tag and canonical verdict', as
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   const port = srv.address().port;
-  const r = await fetchPage('http://127.0.0.1:' + port + '/old');
+  const r = await fetchPage('http://127.0.0.1:' + port + '/old', { allowPrivate: true }); // local fixture server: SSRF guard off for this test only
   srv.close();
   assert.equal(r.status, 200);
   assert.equal(r.redirects.length, 1);

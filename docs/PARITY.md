@@ -73,8 +73,8 @@
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 37 | يعمل على HTML ثابت / SSG | ✅ | CLI + next plugin · مثبَّت من tarball خارج المستودع |
-| 38 | SSR / ISR | 🟡 | `withYoust` يعلّق على البناء؛ لا تكامل runtime |
+| 37 | يعمل على HTML ثابت / SSG | ✅ | CLI + `@youst/next` · **10/10 على Next 15 حقيقي** (App Router · nested · dynamic) |
+| 38 | SSR / ISR | ❌ | **غير مدعوم**: التصدير الثابت فقط. خطاف Webpack `done` يسبق كتابة `out/` (مُثبت) |
 | 39 | Headless CMS / قاعدة بيانات | ❌ | لا موصلات |
 | 40 | محولات Nuxt · Astro · Vite · Express · Laravel · Django · ASP.NET | ❌ | Next + CLI فقط |
 | 41 | تخزين دائم للبيانات (يبقى بعد إعادة البناء) | ✅ | `@youst/store` JSON+SQLite · 16/16 فحص قبول · بقاء بعد حذف البناء وإعادته |

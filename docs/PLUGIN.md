@@ -31,8 +31,8 @@ export default withYoust({
 next build
 ```
 
-**ملاحظة صادقة:** خطاف `done` في Webpack قد يعمل قبل اكتمال تصدير الملفات في بعض إصدارات Next.
-الطريقة المضمونة هي تشغيل الأمر بعد البناء:
+**مُثبت على Next 15 (`output:'export'`):** خطاف `done` يعمل **قبل** كتابة `out/`،
+فلا يجد ملفات ولا يطبّق شيئاً. لذلك `withYoust` احتياطي فقط والطريق المدعوم هو الأمر بعد البناء:
 
 ```bash
 npx youst-next --site out --base https://client.example

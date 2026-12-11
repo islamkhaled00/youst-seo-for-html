@@ -24,7 +24,7 @@ npm run verify:next       # Next.js حقيقي (تصدير ثابت)
 | `test:cli` | **6/6** | أدناه |
 | `accept:m1` | **16/16** | `reports/acceptance-m1.json` |
 | `bench:m1` | 3 أحجام | `reports/bench-m1.json` |
-| `verify:next` | انظر `reports/next-verify.json` | `reports/next-verify.log` |
+| `verify:next` | **10/10** على Next 15 حقيقي (`output:'export'`) | `reports/next-verify.json` · `reports/next-verify.log` |
 
 ### SSRF — `tests/ssrf.test.mjs`
 
@@ -103,6 +103,28 @@ ALL 16 ACCEPTANCE CHECKS PASSED
 npm pack (core/store/cli) → install في مجلد فارغ → 46+ حزمة
 npx youst init/scan/set/apply/verify → 16/16 (أعلاه)
 ```
+
+### Next.js — `scripts/verify-next.mjs` (Next 15.1.6 · App Router · static export)
+
+```
+✓ packages installed with a real Next app
+✓ next build (output: export) succeeded
+✓ out/ directory exists
+✓ youst-next post-build ran — pages : 5
+✓ about.html and blog/first rendered        (Next emits .html, not dir/index.html)
+✓ home got a title + description + canonical — الصفحة الرئيسية
+✓ metadata written in the project is preserved   (about kept its own title/description)
+✓ dynamic route (blog/first) generated and filled — مقال first
+✓ sitemap written
+✓ second post-build pass does not duplicate tags — titles before/after: 3/3
+ALL 10 NEXT CHECKS PASSED
+```
+
+**اكتشاف حقيقي من هذا الاختبار:** `walk()` في `@youst/next` كان يلتقط `index.html` فقط،
+فلم يعالج `about.html` ولا `blog/first.html` (تصدير Next الافتراضي). أُصلح، والآن 5 صفحات.
+
+**وتأكيد القيد الموثّق:** خطاف Webpack `done` يعمل قبل كتابة `out/` — لذلك `withYoust` احتياطي،
+والطريق المدعوم `next build && youst-next --site out` (كما في الاختبار).
 
 ## 5. ما لم يُثبت بعد (يجب ألا يُقرأ كـ«تمّ»)
 

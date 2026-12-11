@@ -22,12 +22,16 @@ const decode = (s) => String(s).replace(/&amp;/g, '&').replace(/&quot;/g, '"').r
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.isDirectory()) { if (!SKIP.has(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name), out); continue; }
-    if (/index\.html?$/i.test(e.name)) out.push(path.join(dir, e.name));
+    if (/\.html?$/i.test(e.name)) out.push(path.join(dir, e.name));   // Next emits about.html, not about/index.html
   }
   return out;
 }
 
-const urlOf = (file, dir) => '/' + path.relative(dir, file).split(path.sep).join('/').replace(/(^|\/)index\.html?$/i, '$1');
+const urlOf = (file, dir) => {
+  const rel = '/' + path.relative(dir, file).split(path.sep).join('/');
+  if (/\/index\.html?$/i.test(rel)) return rel.replace(/index\.html?$/i, '');
+  return rel.replace(/\.html?$/i, '');            // /about.html → /about
+};
 
 function headBody(html) {
   const head = (html.match(/<head\b[^>]*>([\s\S]*?)<\/head>/i) || [])[1] || '';
@@ -147,8 +151,15 @@ export function processOutput(dir, opts = {}) {
 }
 
 /**
- * Wrap a Next config. Best-effort: the reliable path is the CLI after `next build`.
- * We hook `done` and run the post-processing on the export directory.
+ * Wrap a Next config.
+ *
+ * VERIFIED LIMITATION (Next 15, output: 'export'): the webpack `done` hook runs
+ * when the compilation finishes — BEFORE `next export` writes out/. So this
+ * wrapper is best-effort and must not be relied on. The supported lifecycle is:
+ *
+ *     "build": "next build && youst-next --site out --base https://site"
+ *
+ * Measured in scripts/verify-next.mjs against a real Next app.
  */
 export function withYoust(nextConfig = {}, opts = {}) {
   const outDir = opts.outDir || 'out';
@@ -161,7 +172,10 @@ export function withYoust(nextConfig = {}, opts = {}) {
           compiler.hooks.done.tapPromise('YoustAfterBuild', async () => {
             try {
               const dir = path.join(compiler.context || process.cwd(), outDir);
-              if (!fs.existsSync(dir)) return;
+              if (!fs.existsSync(dir)) {
+                console.warn('[youst] out/ not written yet — run `youst-next --site ' + outDir + '` after next build');
+                return;
+              }
               const r = processOutput(dir, opts);
               console.log('[youst] pages %d · changed %d · sitemap %s', r.pages, r.changed, r.sitemap ? 'yes' : 'no');
             } catch (e) {

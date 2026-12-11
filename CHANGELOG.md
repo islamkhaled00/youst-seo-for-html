@@ -37,6 +37,11 @@ test:cli        6 checks
 acceptance      16/16 (تثبيت من tarballs · إعادة بناء · URL change · restart)
 ```
 
+### Next.js (تحقق فعلي)
+`scripts/verify-next.mjs`: **10/10** على Next 15.1.6 (App Router · `output:'export'`).
+أُصلح أثناءه: `walk()` في `@youst/next` كان يرى `index.html` فقط ولا يرى `about.html`/`blog/first.html`.
+`withYoust()` يبقى احتياطياً (خطاف `done` يسبق التصدير) — الطريق المدعوم: `next build && youst-next --site out`.
+
 ### القيود (معلنة)
 - Postgres محول واجهة فقط.
 - لا مصادقة/عزل (M2).

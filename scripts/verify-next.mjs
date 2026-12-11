@@ -70,6 +70,13 @@ check('next build (output: export) succeeded', buildOk, buildOk ? 'ok' : buildOu
 const out = path.join(W, 'out');
 check('out/ directory exists', fs.existsSync(out), out);
 
+// The reliable lifecycle: run the CLI after `next build` (documented in docs/PLUGIN.md).
+const cliBin = path.join(W, 'node_modules/@youst/next/bin/youst-next.mjs');
+let cliOut = '';
+try { cliOut = sh(process.execPath, [cliBin, '--site', out, '--base', 'https://next.accept.test']); }
+catch (e) { cliOut = (e.stdout || '') + (e.stderr || ''); }
+check('youst-next post-build ran', /changed\s*:\s*\d+/.test(cliOut), cliOut.split('\n')[0] || 'no output');
+
 // Next emits either dir/index.html or dir.html depending on trailingSlash
 const findPage = (dir, slug) => {
   for (const cand of [path.join(dir, slug, 'index.html'), path.join(dir, slug + '.html'), path.join(dir, slug)]) {
@@ -91,11 +98,11 @@ check('metadata written in the project is preserved', about.includes('عن ال�
 check('dynamic route (blog/first) generated and filled', /<title>[^<]+<\/title>/.test(post1), (post1.match(/<title>([^<]*)/) || [])[1] || 'no title');
 check('sitemap written', fs.existsSync(path.join(out, 'sitemap.xml')), fs.existsSync(path.join(out, 'sitemap.xml')) ? 'yes' : 'missing');
 
-// rebuild idempotency
+// idempotency: a second post-build pass must not duplicate tags
 const before = [home, about, post1].join('');
-try { sh('npm', ['run', 'build'], { cwd: W }); } catch {}
+try { sh(process.execPath, [cliBin, '--site', out, '--base', 'https://next.accept.test']); } catch {}
 const after = [homePath, aboutPath, post1Path].map((f) => fs.readFileSync(f, 'utf8')).join('');
-check('second build does not duplicate tags', (after.match(/<title/g) || []).length === (before.match(/<title/g) || []).length, 'titles before/after: ' + (before.match(/<title/g) || []).length + '/' + (after.match(/<title/g) || []).length);
+check('second post-build pass does not duplicate tags', (after.match(/<title/g) || []).length === (before.match(/<title/g) || []).length, 'titles before/after: ' + (before.match(/<title/g) || []).length + '/' + (after.match(/<title/g) || []).length);
 
 const failed = results.filter((r) => !r.ok);
 console.log('\n' + (failed.length ? 'FAILED ' + failed.length + '/' + results.length : 'ALL ' + results.length + ' NEXT CHECKS PASSED'));
