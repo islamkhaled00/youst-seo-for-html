@@ -16,6 +16,15 @@ import { newToken, hashToken, safeEqual, shortId, newApiKey, parseApiKey, TTL } 
 import { ROLES, authorize, permissionsFor } from './permissions.mjs';
 
 const now = () => new Date().toISOString();
+
+/** PostgreSQL jsonb does not preserve key order, so the audit hash uses a canonical form. */
+function canon(v) {
+  if (Array.isArray(v)) return v.map(canon);
+  if (v && typeof v === 'object') {
+    return Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {});
+  }
+  return v;
+}
 const sha = (s) => hashToken(String(s));
 
 export class SqlIdentityRepository {
@@ -70,7 +79,7 @@ export class SqlIdentityRepository {
       op: entry.op, result: entry.result || 'ok', requestId: entry.requestId || null,
       details: entry.details || null, prevHash: prev,
     };
-    const hash = sha(JSON.stringify(body));
+    const hash = sha(JSON.stringify(canon(body)));
     await client.query(
       `INSERT INTO audit_logs (actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, details, prev_hash, hash)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
@@ -89,7 +98,7 @@ export class SqlIdentityRepository {
         resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result,
         requestId: r.request_id, details: r.details, prevHash: prev,
       };
-      if (r.prev_hash !== prev || sha(JSON.stringify(body)) !== r.hash) return { ok: false, count: rows.length };
+      if (r.prev_hash !== prev || sha(JSON.stringify(canon(body))) !== r.hash) return { ok: false, length: rows.length, brokenAt: rows.indexOf(r) };
       prev = r.hash;
     }
     return { ok: true, length: rows.length };
