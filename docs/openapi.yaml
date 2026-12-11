@@ -36,6 +36,12 @@ paths:
     get:
       summary: readiness (storage kind only)
       responses: { '200': { description: ready } }
+  /readyz:
+    get:
+      summary: readiness with real dependency checks (503 when not ready)
+      responses:
+        '200': { description: ready }
+        '503': { description: not ready }
   /auth/state:
     get:
       summary: whether first-run setup is still available
