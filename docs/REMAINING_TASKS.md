@@ -29,7 +29,9 @@
 3. ✅ **`SqlIdentityRepository`** — `packages/youst-auth/src/sql-identity-repository.mjs` (25KB): لا `state`، لا `mergeIdentity`، كل طفرة في معاملة واحدة، استهلاك ذرّي لمرة واحدة (`UPDATE … WHERE used_at IS NULL … RETURNING`)، سلسلة تدقيق مُهشَّرة **بتسلسل قانوني (canonical JSON)** لأن `jsonb` يعيد ترتيب المفاتيح. **12 فحصاً تكاملياً ناجحاً في CI** (`scripts/verify-sql-identity.mjs`): bootstrap مرة واحدة، كلمة خطأ، جلسة تُتحقَّق من عميل ثانٍ، إلغاء، دعوة/استعادة لمرة واحدة، إبطال جلسات عند تغيير كلمة/تعطيل، مفتاح API يُلغى، عزل مؤسسات، سلسلة تدقيق.
 4. ⬜ **ربط الخادم**: `server/m2.mjs` يختار `openSqlIdentity()` عندما `YOUST_IDENTITY=postgres`، وتعديل `GET organizations|users|api-keys|audit` لتقرأ من `listOrgs/listUsers/listApiKeys/listAudit` بدل `identity.state.*` (الافتراضي JSON يبقى كما هو حتى لا تتعطل الاختبارات).
 5. ⬜ **`scripts/migrate-identity.mjs`**: `--from-json` و`--from-pg-blob` مع `--dry-run`، إبقاء المصدر، وإبطال كل الجلسات (سياسة معلنة).
-6. ⬜ **`npm pack` لـ`@youst-auth`** للتأكد من شحن `migrations/*.sql` فعلياً.
+6. ✅ **`verify-package.mjs`** — `npm pack @youst/auth` → تثبيت في مجلد نظيف خارج المستودع → تشغيل `migrations` على PostgreSQL حقيقي → `bootstrap`+`login`+`validateSession` من **الحزمة المثبَّتة**. CI أخضر (الحزمة كانت ستفشل لو غاب أي ملف).
+7. ⬜ **ربط HTTP (المتبقي الأخير لـWP-A)**: `server/m2.mjs` يستخدم `openSqlIdentity()` عند `YOUST_IDENTITY=postgres` — **يتطلب أولاً** تحويل `api-v1.mjs` إلى async: `_authenticate` (سطر 121/127)، `websiteScope` (139/147/151)، و`organizations/users/api-keys/audit` (347/424/452/478) التي تقرأ `identity.state.*`. أضف `listOrgs/listUsers/listApiKeys/listAudit/getWebsite` إلى مستودع JSON أيضاً حتى يعمل المسارَان بنفس الواجهة.
+8. ⬜ **`scripts/migrate-identity.mjs`**: `--from-json` (يقرأ `youst-identity.json`) و`--from-pg-blob` (يقرأ `youst_identity.doc`)، `--dry-run`، تحقق أعداد/تعارضات، معاملة واحدة، إبطال الجلسات (لا تُنقل)، إبقاء المصدر، ثم دخول تجريبي للتأكيد.
 
    التوقيعات المطلوبة (async كلها) واستعلاماتها:
    ```
