@@ -89,9 +89,13 @@ export class PostgresIdentityStore extends IdentityStore {
       "UPDATE youst_identity SET doc = $1, version = version + 1, updated_at = now() WHERE id = 'default' AND version = $2 RETURNING version",
       [doc, this.version]);
     if (!upd.rows.length) {
-      // another process committed first: adopt its version and re-apply once
-      const cur = await pool.query("SELECT version FROM youst_identity WHERE id = 'default'");
-      this.version = cur.rows[0] ? cur.rows[0].version : 0;
+      // another process committed first: adopt its document, merge append-only
+      // collections (audit, sessions, keys) so no revocation or audit entry is lost
+      const cur = await pool.query("SELECT doc, version FROM youst_identity WHERE id = 'default'");
+      if (cur.rows.length) {
+        this.state = mergeIdentity(cur.rows[0].doc, this.state);
+        this.version = cur.rows[0].version;
+      }
       const retry = await pool.query(
         "UPDATE youst_identity SET doc = $1, version = version + 1, updated_at = now() WHERE id = 'default' AND version = $2 RETURNING version",
         [doc, this.version]);
@@ -111,6 +115,41 @@ export class PostgresIdentityStore extends IdentityStore {
   }
 
   async close() { if (this.pool) { await this.persist(); await this.pool.end(); this.pool = null; } }
+}
+
+/**
+ * Merge two identity documents. Append-only collections are unioned; for mutable
+ * records the most restrictive state wins (a revocation is never undone).
+ */
+export function mergeIdentity(remote, local) {
+  const out = Object.assign({}, remote);
+  const byId = (arr) => new Map((arr || []).map((x) => [x.id, x]));
+
+  const sessions = byId(remote.sessions);
+  for (const s of local.sessions || []) {
+    const r = sessions.get(s.id);
+    if (!r) sessions.set(s.id, s);
+    else if (s.revokedAt && !r.revokedAt) sessions.set(s.id, Object.assign({}, r, { revokedAt: s.revokedAt }));
+  }
+  out.sessions = [...sessions.values()];
+
+  const keys = byId(remote.apiKeys);
+  for (const k of local.apiKeys || []) {
+    const r = keys.get(k.id);
+    if (!r) keys.set(k.id, k);
+    else if (k.revokedAt && !r.revokedAt) keys.set(k.id, Object.assign({}, r, { revokedAt: k.revokedAt }));
+  }
+  out.apiKeys = [...keys.values()];
+
+  const audit = byId(remote.audit);
+  for (const a of local.audit || []) if (!audit.has(a.id || a.hash)) audit.set(a.id || a.hash, a);
+  out.audit = [...audit.values()].sort((x, y) => (x.seq || 0) - (y.seq || 0));
+
+  const users = byId(remote.users);
+  for (const u of local.users || []) if (!users.has(u.id)) users.set(u.id, u);
+  out.users = [...users.values()];
+
+  return out;
 }
 
 export async function openPostgresIdentity(connectionString, opts = {}) {
