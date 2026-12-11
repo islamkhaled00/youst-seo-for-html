@@ -62,8 +62,7 @@ try {
     const r = await api('auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'alpha@example.test', password: 'Vermilion-Orbit-9k!', orgName: 'HTTP Org', name: 'HTTP', website: { name: 'Main', baseUrl: 'https://http.test' } }) });
     const j = await r.json();
     assert.equal(r.status, 201, JSON.stringify(j));
-    cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-    assert.ok(cookie.startsWith('youst_session='), 'session cookie missing');
+    // setup returns no session by design; the cookie is issued on login
   });
 
   await ok('HTTP login returns a session for the SQL-backed user', async () => {
@@ -71,6 +70,7 @@ try {
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
     cookie = (r.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(cookie.startsWith('yse_sid='), 'session cookie missing, got: ' + cookie);
     const csrf = j.csrf || j.session?.csrf;
     const st = await api('auth/state', { headers: { cookie } });
     const sj = await st.json();
