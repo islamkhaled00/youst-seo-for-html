@@ -1,13 +1,34 @@
 {
   "name": "@youst/core",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
+  "version": "1.0.0",
+  "private": false,
   "description": "Youst SEO core: Yoast-equivalent analysis and measurement for pre-built HTML sites",
   "license": "GPL-3.0-or-later",
   "exports": {
-    ".": "./src/index.mjs"
+    ".": "./src/index.mjs",
+    "./engine/*": "./src/engine/*",
+    "./lib/*": "./src/lib/*"
   },
-  "files": ["src"],
-  "keywords": ["seo", "yoast", "static-site", "html", "audit"]
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "keywords": [
+    "seo",
+    "yoast",
+    "static-site",
+    "html",
+    "audit"
+  ],
+  "dependencies": {
+    "yoastseo": "3.7.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/youst-core"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
 }

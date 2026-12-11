@@ -5,26 +5,26 @@
  * the CLI, the admin UI and the tests, so a Next.js plugin, a GitHub App and the
  * local server all answer with the same numbers.
  *
- * Phase 2 (documented in docs/AGENT-BRIEF.md) moves the files under this package
- * physically; until then this is an adapter with the final public shape.
+ * The implementation now lives here (v1.0): the root engine/ and lib/ folders are
+ * thin shims re-exporting from this package, so a single copy is used everywhere.
  */
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 
 // CJS engine (wraps the official yoastseo package)
-const entry = require('../../../engine/entry.js');
-const ar = require('../../../engine/ar.js');
-const patch = require('../../../engine/patch.js');
+const entry = require('./engine/entry.js');
+const ar = require('./engine/ar.js');
+const patch = require('./engine/patch.js');
 
 // ESM libraries
-export { measure, measurePage, htmlToText, countWords, decodeEntities } from '../../../lib/render-text.mjs';
-export { findRegion, regionMetrics } from '../../../lib/content-region.mjs';
-export { loadMap, typeOf, DEFAULT_MAP } from '../../../lib/map.mjs';
-export { crossAudit, indexSite } from '../../../lib/cross.mjs';
-export { validateLd } from '../../../lib/schema-validate.mjs';
-export { loadWidths, widthOf, verdict as widthVerdict } from '../../../lib/title-width.mjs';
-export { pageRow, listSitePages } from '../../../lib/page-row.mjs';
+export { measure, measurePage, htmlToText, countWords, decodeEntities } from './lib/render-text.mjs';
+export { findRegion, regionMetrics } from './lib/content-region.mjs';
+export { loadMap, typeOf, DEFAULT_MAP } from './lib/map.mjs';
+export { crossAudit, indexSite } from './lib/cross.mjs';
+export { validateLd } from './lib/schema-validate.mjs';
+export { loadWidths, widthOf, verdict as widthVerdict } from './lib/title-width.mjs';
+export { pageRow, listSitePages } from './lib/page-row.mjs';
 
 /** Analyse one page (same contract as the admin editor and the CLI). */
 export const analyzePage = (html, options = {}) => entry.analyze(html, options);
@@ -47,7 +47,7 @@ export const arabic = {
 };
 
 /** Site-wide audit (duplicates, orphans, thin content, noindex, sitemap coverage…). */
-export { crossAudit as auditSite } from '../../../lib/cross.mjs';
+export { crossAudit as auditSite } from './lib/cross.mjs';
 
 export const version = '0.1.0';
 

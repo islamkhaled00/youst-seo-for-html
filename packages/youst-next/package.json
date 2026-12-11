@@ -1,14 +1,42 @@
 {
   "name": "@youst/next",
-  "version": "0.1.0",
-  "private": true,
+  "version": "1.0.0",
+  "private": false,
   "type": "module",
   "description": "Youst SEO build plugin for Next.js (and any static export): fills missing SEO tags, JSON-LD and sitemap after build",
   "license": "GPL-3.0-or-later",
   "main": "./src/index.mjs",
-  "bin": { "youst-next": "./bin/youst-next.mjs" },
-  "files": ["src", "bin"],
-  "peerDependencies": { "next": ">=13" },
-  "peerDependenciesMeta": { "next": { "optional": true } },
-  "keywords": ["seo", "nextjs", "static-export", "sitemap", "json-ld"]
+  "bin": {
+    "youst-next": "./bin/youst-next.mjs"
+  },
+  "files": [
+    "src",
+    "bin"
+  ],
+  "peerDependencies": {
+    "next": ">=13"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "seo",
+    "nextjs",
+    "static-export",
+    "sitemap",
+    "json-ld"
+  ],
+  "dependencies": {
+    "@youst/core": "^1.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/youst-next"
+  }
 }

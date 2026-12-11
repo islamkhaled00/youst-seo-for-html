@@ -22,3 +22,6 @@ desktop.ini
 *.youst-tmp
 youst-data/
 cache/
+
+# npm pack artifacts
+*.tgz

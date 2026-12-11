@@ -7,6 +7,7 @@
 - **19 حزمة اختبار** — كلها ناجحة (`npm run test:all`)
 - **8,378 صفحة** جرى عليها التحليل والقياس فعلياً (موقع Made in Egypt Gate)
 - تقرير الحالة الكامل: [`PROJECT.md`](PROJECT.md) · تعليمات الوكلاء: [`AGENTS.md`](AGENTS.md) · التركيب: [`docs/PLUGIN.md`](docs/PLUGIN.md)
+- الفحص والتكافؤ والخطة: [`docs/AUDIT.md`](docs/AUDIT.md) · [`docs/PARITY.md`](docs/PARITY.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
 ## التركيب على موقع عميل (بدل التشغيل المحلي)
 

@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readFields } from '../../youst-core/src/index.mjs';
+import { readFields } from '@youst/core';
 
 const SKIP = new Set(['_next', 'assets', 'img', 'media', 'fonts', 'static', 'node_modules']);
 
