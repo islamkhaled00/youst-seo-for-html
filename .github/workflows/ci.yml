@@ -57,6 +57,14 @@ jobs:
         run: node scripts/verify-postgres.mjs
         env:
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity schema migration (13 tables, recorded)
+        run: node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity migration is idempotent (second run applies 0)
+        run: node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL" | tee /tmp/mig2.log && grep -q 'applied 0' /tmp/mig2.log
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: verify postgres identity (shared sessions + API keys)
         run: node scripts/verify-identity-pg.mjs
         env:
