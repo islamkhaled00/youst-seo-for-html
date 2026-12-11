@@ -6,6 +6,7 @@
  */
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 const { translateText, coverage } = require('../engine/i18n.js');
 
@@ -17,6 +18,10 @@ const ok = (name, cond, extra) => {
 };
 
 console.log('\n[1] every real string has a rule');
+// the corpus is a generated artifact (reports/ is gitignored) → generate it on demand
+if (!fs.existsSync('reports/strings.json')) {
+  execFileSync(process.execPath, ['cli/collect-strings.mjs'], { stdio: 'inherit' });
+}
 const corpus = JSON.parse(fs.readFileSync('reports/strings.json', 'utf8'));
 const texts = corpus.map((c) => c.text);
 const missed = coverage(texts, 'ar');
