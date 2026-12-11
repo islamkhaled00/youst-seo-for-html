@@ -59,7 +59,7 @@ try {
   });
 
   await ok('HTTP setup creates the owner through SQL', async () => {
-    const r = await api('auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'http@test.local', password: 'Http-Pass-9k!z', orgName: 'HTTP Org', name: 'HTTP', website: { name: 'Main', baseUrl: 'https://http.test' } }) });
+    const r = await api('auth/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'alpha@example.test', password: 'Vermilion-Orbit-9k!', orgName: 'HTTP Org', name: 'HTTP', website: { name: 'Main', baseUrl: 'https://http.test' } }) });
     const j = await r.json();
     assert.equal(r.status, 201, JSON.stringify(j));
     cookie = (r.headers.get('set-cookie') || '').split(';')[0];
@@ -67,7 +67,7 @@ try {
   });
 
   await ok('HTTP login returns a session for the SQL-backed user', async () => {
-    const r = await api('auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'http@test.local', password: 'Http-Pass-9k!z' }) });
+    const r = await api('auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'alpha@example.test', password: 'Vermilion-Orbit-9k!' }) });
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
     cookie = (r.headers.get('set-cookie') || '').split(';')[0];
@@ -89,7 +89,7 @@ try {
     const r = await api('users', { headers: { cookie } });
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
-    assert.ok(j.rows.some((u) => u.email === 'http@test.local'));
+    assert.ok(j.rows.some((u) => u.email === 'alpha@example.test'));
     assert.ok(j.rows[0].memberships.length >= 1);
   });
 
@@ -107,7 +107,7 @@ try {
 
   await ok('failed login over HTTP is counted in PostgreSQL', async () => {
     for (let i = 0; i < 3; i++) {
-      await api('auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'http@test.local', password: 'wrong-' + i }) });
+      await api('auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'alpha@example.test', password: 'wrong-' + i }) });
     }
     const p2 = new Pool({ connectionString: url, max: 1 });
     const c = await p2.query("SELECT count(*)::int AS c FROM login_attempts WHERE ok = false");
