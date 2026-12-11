@@ -391,6 +391,32 @@ export class IdentityStore {
   }
 
   permissionsFor(userId, websiteId = null) { return permissionsFor(this.membershipsOf(userId), websiteId); }
+
+  /* read helpers shared with the normalized SQL repository (same shapes) */
+  getWebsite(id) { return this.state.websites.find((w) => w.id === id) || null; }
+
+  async listOrgs({ orgIds = null } = {}) {
+    return this.state.orgs.filter((o) => !orgIds || orgIds.includes(o.id));
+  }
+
+  async listUsers({ orgIds = null } = {}) {
+    return this.state.users.map((u) => ({
+      id: u.id, email: u.email, name: u.name, status: u.status,
+      memberships: this.membershipsOf(u.id).filter((m) => !orgIds || orgIds.includes(m.orgId)),
+    })).filter((u) => u.memberships.length > 0 || !orgIds);
+  }
+
+  async listApiKeys({ orgIds = null } = {}) {
+    return this.state.apiKeys.filter((k) => !orgIds || orgIds.includes(k.orgId));
+  }
+
+  async listAudit({ orgIds = null, limit = 100 } = {}) {
+    return this.state.audit
+      .filter((e) => !orgIds || !e.orgId || orgIds.includes(e.orgId))
+      .slice(-limit)
+      .reverse()
+      .map((e, i) => ({ seq: this.state.audit.length - i, ...e }));
+  }
 }
 
 export const publicUser = (u) => ({

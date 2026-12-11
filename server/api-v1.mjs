@@ -66,7 +66,7 @@ class Api {
           if (!ctx.apiKey.permissions.includes(perm)) return this._json(res, 403, { error: { code: 'FORBIDDEN', message: 'permission required: ' + perm, requestId } }, requestId);
         } else if (!ctx.user) {
           return this._json(res, 401, { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId } }, requestId);
-        } else if (!this.identity.permissionsFor(ctx.user.id).includes(perm)) {
+        } else if (!(await this.identity.permissionsFor(ctx.user.id)).includes(perm)) {
           // route-level check for humans; the handler still re-checks per website
           return this._json(res, 403, { error: { code: 'FORBIDDEN', message: 'permission required: ' + perm, requestId } }, requestId);
         }
@@ -118,13 +118,13 @@ class Api {
     const ctx = { user: null, session: null, memberships: [], apiKey: null };
     const auth = String(req.headers.authorization || '');
     if (auth.startsWith('Bearer ')) {
-      const key = this.identity.verifyApiKey(auth.slice(7), { ip: this._ip(req) });
+      const key = await this.identity.verifyApiKey(auth.slice(7), { ip: this._ip(req) });
       if (key) { ctx.apiKey = key.key; return ctx; }
       throw Object.assign(new Error('invalid api key'), { code: 'EUNKNOWN' });
     }
     const token = parseCookies(req.headers.cookie || '')[SESSION_COOKIE];
     if (token) {
-      const s = this.identity.validateSession(token);
+      const s = await this.identity.validateSession(token);
       if (s) {
         ctx.user = s.user;
         ctx.session = s.session;
@@ -135,8 +135,8 @@ class Api {
   }
 
   /** Resolve a website the caller may touch; throws on cross-tenant access. */
-  websiteScope(ctx, websiteId, permission) {
-    const site = this.identity.state.websites.find((w) => w.id === websiteId);
+  async websiteScope(ctx, websiteId, permission) {
+    const site = await this.identity.getWebsite(websiteId);
     // 404 rather than 403 for unknown ids: do not reveal other tenants' ids.
     if (!site) throw Object.assign(new Error('website not found'), { code: 'ENOTFOUND' });
     if (ctx.apiKey) {
@@ -144,11 +144,12 @@ class Api {
       return site;
     }
     // not a member of that organization at all → pretend the website does not exist
-    if (!this.identity.membershipsOf(ctx.user.id).some((m) => m.orgId === site.orgId)) {
+    const memberships = await this.identity.membershipsOf(ctx.user.id);
+    if (!memberships.some((m) => m.orgId === site.orgId)) {
       throw Object.assign(new Error('website not found'), { code: 'ENOTFOUND' });
     }
     // only memberships of THIS organization may authorize THIS website
-    const ms = this.identity.membershipsOf(ctx.user.id)
+    const ms = memberships
       .filter((m) => m.orgId === site.orgId && (!m.websiteId || m.websiteId === websiteId));
     const { authorize } = awaitImportPermissions();
     const res = authorize({ memberships: ms, websiteId, permission });
@@ -329,7 +330,7 @@ export async function createApi({ identity, store, config = {} }) {
 
   add('POST', 'auth/invite', 'user.invite', async (ctx) => {
     const b = await body(ctx.req);
-    const orgId = b.orgId || identity.membershipsOf(ctx.user.id)[0].orgId;
+    const orgId = b.orgId || (await identity.membershipsOf(ctx.user.id))[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
     const r = await identity.invite({ email: b.email, orgId, websiteId: b.websiteId || null, role: b.role || 'content_editor', actorId: ctx.user.id, requestId: ctx.requestId });
     return { status: 201, body: { invited: b.email, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' } };
@@ -342,9 +343,8 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- organizations / websites ---- */
-  add('GET', 'organizations', 'org.read', (ctx) => {
-    const ids = new Set(ctx.memberships.map((m) => m.orgId));
-    const rows = identity.state.orgs.filter((o) => ids.has(o.id));
+  add('GET', 'organizations', 'org.read', async (ctx) => {
+    const rows = await identity.listOrgs({ orgIds: [...new Set(ctx.memberships.map((m) => m.orgId))] });
     return { rows, total: rows.length };
   });
 
@@ -369,15 +369,15 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- pages / metadata ---- */
-  add('GET', 'websites/:wid/pages', 'metadata.read', (ctx, p) => {
-    api.websiteScope(ctx, p.wid, 'metadata.read');
+  add('GET', 'websites/:wid/pages', 'metadata.read', async (ctx, p) => {
+    await api.websiteScope(ctx, p.wid, 'metadata.read');
     const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
     const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
     return { rows: mine.map(summary), total, websiteId: p.wid };
   });
 
-  add('GET', 'websites/:wid/pages/:pid', 'metadata.read', (ctx, p) => {
-    api.websiteScope(ctx, p.wid, 'metadata.read');
+  add('GET', 'websites/:wid/pages/:pid', 'metadata.read', async (ctx, p) => {
+    await api.websiteScope(ctx, p.wid, 'metadata.read');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     ctx.res.setHeader('etag', '"v' + rec.version + '"');
@@ -385,7 +385,7 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   add('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
-    api.websiteScope(ctx, p.wid, 'metadata.edit');
+    await api.websiteScope(ctx, p.wid, 'metadata.edit');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     const b = await body(ctx.req);
@@ -402,15 +402,15 @@ export async function createApi({ identity, store, config = {} }) {
     return { record: r.record, revision: r.revision && r.revision.id };
   });
 
-  add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', (ctx, p) => {
-    api.websiteScope(ctx, p.wid, 'revision.read');
+  add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {
+    await api.websiteScope(ctx, p.wid, 'revision.read');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     return { rows: store.history(rec.id) };
   });
 
   add('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
-    api.websiteScope(ctx, p.wid, 'revision.rollback');
+    await api.websiteScope(ctx, p.wid, 'revision.rollback');
     const rec = store.get(p.pid) || store.byUrl(p.pid);
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     const b = await body(ctx.req);
@@ -419,11 +419,10 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- users / memberships (admin) ---- */
-  add('GET', 'users', 'user.read', (ctx) => {
-    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
-    const rows = identity.state.users
-      .filter((u) => identity.membershipsOf(u.id).some((m) => orgIds.has(m.orgId)))
-      .map((u) => ({ id: u.id, email: u.email, name: u.name, status: u.status, memberships: identity.membershipsOf(u.id).filter((m) => orgIds.has(m.orgId)) }));
+  add('GET', 'users', 'user.read', async (ctx) => {
+    const orgIds = [...new Set(ctx.memberships.map((m) => m.orgId))];
+    const rows = (await identity.listUsers({ orgIds }))
+      .filter((u) => u.memberships.some((m) => orgIds.includes(m.orgId)));
     return { rows, total: rows.length };
   });
 
@@ -447,9 +446,8 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- api keys ---- */
-  add('GET', 'api-keys', 'apikey.read', (ctx) => {
-    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
-    const rows = identity.state.apiKeys.filter((k) => orgIds.has(k.orgId)).map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.orgId, websiteId: k.websiteId, permissions: k.permissions, createdAt: k.createdAt, expiresAt: k.expiresAt, lastUsedAt: k.lastUsedAt, revokedAt: k.revokedAt }));
+  add('GET', 'api-keys', 'apikey.read', async (ctx) => {
+    const rows = await identity.listApiKeys({ orgIds: [...new Set(ctx.memberships.map((m) => m.orgId))] });
     return { rows, total: rows.length };
   });
 
@@ -457,7 +455,7 @@ export async function createApi({ identity, store, config = {} }) {
     const b = await body(ctx.req);
     const orgId = b.orgId || ctx.memberships[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
-    if (b.websiteId) api.websiteScope(ctx, b.websiteId, 'apikey.manage');
+    if (b.websiteId) await api.websiteScope(ctx, b.websiteId, 'apikey.manage');
     const k = await identity.createApiKey({ orgId, websiteId: b.websiteId || null, name: b.name || 'key', permissions: b.permissions || ['metadata.read'], actorId: ctx.user.id, requestId: ctx.requestId });
     return { status: 201, body: k };            // plaintext appears exactly once
   });
@@ -473,13 +471,11 @@ export async function createApi({ identity, store, config = {} }) {
   });
 
   /* ---- audit ---- */
-  add('GET', 'audit', 'audit.read', (ctx) => {
-    const orgIds = new Set(ctx.memberships.map((m) => m.orgId));
-    const rows = identity.state.audit
-      .filter((e) => !e.orgId || orgIds.has(e.orgId))
-      .slice(-num(ctx.url.searchParams.get('limit'), 100))
-      .reverse();
-    return { rows, total: rows.length, chain: identity.verifyAuditChain() };
+  add('GET', 'audit', 'audit.read', async (ctx) => {
+    const orgIds = [...new Set(ctx.memberships.map((m) => m.orgId))];
+    const rows = (await identity.listAudit({ orgIds, limit: num(ctx.url.searchParams.get('limit'), 100) }))
+      .filter((e) => !e.orgId || orgIds.includes(e.orgId));
+    return { rows, total: rows.length, chain: await identity.verifyAuditChain() };
   });
 
   /* ---- explicitly unsupported in M2 ---- */

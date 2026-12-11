@@ -233,6 +233,11 @@ export class SqlIdentityRepository {
     return r.rows.map((m) => ({ id: m.id, userId: m.user_id, orgId: m.org_id, websiteId: m.website_id, role: m.role }));
   }
 
+  async getWebsite(id) {
+    const r = await this.q('SELECT id, org_id, name, base_url, root FROM websites WHERE id = $1', [id]);
+    return r.rows[0] ? { id: r.rows[0].id, orgId: r.rows[0].org_id, name: r.rows[0].name, baseUrl: r.rows[0].base_url, root: r.rows[0].root } : null;
+  }
+
   async websitesFor(userId) {
     const r = await this.q(
       `SELECT DISTINCT w.* FROM websites w

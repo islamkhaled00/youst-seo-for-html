@@ -11,7 +11,7 @@ import path from 'node:path';
 import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
 import { openIdentity } from '../packages/youst-auth/src/index.mjs';
-import { openPostgresIdentity } from '../packages/youst-auth/src/postgres-identity-store.mjs';
+import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
 import { openStore } from '@youst/store';
 
 export async function startServer({ env = process.env } = {}) {
@@ -25,8 +25,10 @@ export async function startServer({ env = process.env } = {}) {
 
   const identityDir = path.resolve(cfg.dataDir, 'identity');
   // PostgreSQL identity is authoritative when selected; JSON stays for local dev
+  // PostgreSQL mode uses the normalized tables — no authoritative JSON document.
+  // The legacy JSONB store stays available for migration only.
   const identity = cfg.identityKind === 'postgres'
-    ? await openPostgresIdentity(cfg.storage)
+    ? await openSqlIdentity(cfg.storage)
     : await openIdentity(identityDir);
   const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
 
