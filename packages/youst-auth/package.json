@@ -6,9 +6,24 @@
   "description": "Youst authentication, RBAC, tenant-aware memberships, API keys and audit log",
   "license": "GPL-3.0-or-later",
   "main": "./src/index.mjs",
-  "exports": { ".": "./src/index.mjs", "./permissions": "./src/permissions.mjs", "./password": "./src/password.mjs" },
-  "files": ["src"],
-  "publishConfig": { "access": "public" },
-  "repository": { "type": "git", "url": "https://github.com/islamkhaled00/youst-seo-for-html.git", "directory": "packages/youst-auth" },
-  "engines": { "node": ">=20.11" }
+  "exports": {
+    ".": "./src/index.mjs",
+    "./permissions": "./src/permissions.mjs",
+    "./password": "./src/password.mjs"
+  },
+  "files": [
+    "migrations",
+    "src"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/youst-auth"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
 }

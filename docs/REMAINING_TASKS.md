@@ -26,9 +26,34 @@
 ### WP-A — تطبيع الهوية (جارية)
 1. ✅ `migrations/001_identity.sql` (13 جدولاً) + `migrate.mjs` (معاملات + idempotent) — CI يطبّقها ويعيد التشغيل (0).
 2. ✅ `migrations/002_identity_constraints.sql`: مفاتيح أجنبية مركّبة `(website_id, org_id) → websites(id, org_id)` لـ memberships/api_keys/invitations، و`UNIQUE NULLS NOT DISTINCT` للعضويات المؤسسية. **6 اختبارات سلبية** تُثبت أن القاعدة ترفض التعارض — ناجحة في CI.
-3. ⬜ تحويل `PostgresIdentityStore` إلى SQL على هذه الجداول (بدون تحميل كامل/merge).
-4. ⬜ ترحيل `--from-json` و`--from-pg-blob`.
-5. ⬜ توسيع `verify-identity-pg.mjs` للجداول المطبيعية.
+3. ⬜ **التالي فوراً — `SqlIdentityRepository`**: ملف جديد `packages/youst-auth/src/sql-identity-repository.mjs` (لا تعديل الـblob). يُختار في `server/m2.mjs` عندما `YOUST_IDENTITY=postgres`. لا `mergeIdentity`، لا تحميل كامل، لا `state`.
+
+   التوقيعات المطلوبة (async كلها) واستعلاماتها:
+   ```
+   health()                 → SELECT 1
+   bootstrap({email,password,orgName,website})   → BEGIN; INSERT org; INSERT website; INSERT user; INSERT membership; COMMIT  (صلاحية التهيئة تُفحص بصفّ security_settings واحد عبر INSERT ... ON CONFLICT DO NOTHING RETURNING للقفل الذرّي)
+   userByEmail(email)       → SELECT * FROM users WHERE lower(email)=lower($1)
+   userById(id)
+   login({email,password,ip,ua}) → SELECT ... FOR UPDATE; تحقق scrypt; UPDATE failed_count/locked_until; INSERT session; INSERT audit; COMMIT
+   validateSession(token)    → UPDATE sessions SET last_seen_at=now(), idle_expires_at=now()+interval WHERE token_hash=$1 AND revoked_at IS NULL AND absolute_expires_at>now() AND idle_expires_at>now() RETURNING *
+   logout(token)             → UPDATE sessions SET revoked_at=now() WHERE token_hash=$1
+   revokeAllSessions(userId) → UPDATE ... WHERE user_id=$1 AND revoked_at IS NULL
+   listSessions(userId)      → SELECT ... revoked_at IS NULL
+   membershipsOf(userId)     → SELECT * FROM memberships WHERE user_id=$1
+   permissionsFor(userId, websiteId) → from memberships
+   websitesFor(userId)       → JOIN memberships/websites
+   setStatus({userId,status}) → UPDATE users; revoke sessions في نفس المعاملة
+   setPassword/changePassword → UPDATE password_hash داخل معاملة + إبطال الجلسات
+   invite / acceptInvite     → INSERT invitations; accept: UPDATE invitations SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING  (ذرّي لمرة واحدة)
+   requestPasswordReset/consumeReset → نفس النمط على password_resets
+   createApiKey/verifyApiKey/revokeApiKey/rotateApiKey → INSERT/SELECT/UPDATE على api_keys (تجزئة فقط)
+   audit(entry)              → INSERT audit_logs (seq = BIGSERIAL)؛ hash = sha256(prev_hash||row) عبر SELECT ... FOR UPDATE على آخر صف أو تسلسل جدولي
+   verifyAuditChain()        → اجتياز مرتّب والتحقق
+   refresh()                 → no-op (لا شيء محلي)
+   ```
+4. ⬜ **تعديل API**: `GET organizations|users|api-keys|audit` تقرأ عبر دوال المستودع (`listOrgs`, `listUsers`, `listApiKeys`, `listAudit`) بدل `identity.state.*`.
+5. ⬜ **الترحيل**: `scripts/migrate-identity.mjs --from-json|--from-pg-blob [--dry-run]` — نسخة، تحقق أعداد، تعارضات، معاملات، إبطال كل الجلسات القديمة (سياسة معلنة)، إبقاء المصدر للقراءة.
+6. ⬜ **الاختبارات**: توسيع `verify-identity-pg.mjs` ليضرب `SqlIdentityRepository` (تسجيل دخول/جلسة/إلغاء عبر عميلين)، + فحص أن حزمة `@youst-auth` تتضمن `migrations/*.sql` (`npm pack` ثم فحص المحتوى).
 
 ### WP-B — أمان القاعدة
 أدوار `youst_migrator` / `youst_runtime` (لا SUPERUSER/BYPASSRLS) · RLS + `SET LOCAL app.tenant` · حدود/أقفال موزّعة · إلغاء جلسات/مفاتيح عبر النسخ · تزامن SEO ثنائي العملية.
