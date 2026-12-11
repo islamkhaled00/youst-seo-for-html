@@ -35,8 +35,9 @@ const reset = async () => {
   await pool.query('TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE');
   await pool.query('DELETE FROM security_settings');
 };
-await reset();
+// schema first — the tables must exist before anything is truncated
 execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+await reset();
 
 /* ---- build a legacy JSON identity with the real JSON store ---- */
 const { openIdentity } = await import(path.join(root, 'packages/youst-auth/src/index.mjs'));
