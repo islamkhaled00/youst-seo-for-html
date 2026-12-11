@@ -9,6 +9,17 @@
 - تقرير الحالة الكامل: [`PROJECT.md`](PROJECT.md) · تعليمات الوكلاء: [`AGENTS.md`](AGENTS.md) · التركيب: [`docs/PLUGIN.md`](docs/PLUGIN.md)
 - الفحص والتكافؤ والخطة: [`docs/AUDIT.md`](docs/AUDIT.md) · [`docs/PARITY.md`](docs/PARITY.md) · [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
+## M1 — تعديلات تبقى بعد إعادة البناء
+
+```bash
+npx youst init  --site dist --store youst-data --base https://client.example
+npx youst apply --site dist --store youst-data          # أو --dry-run
+npx youst verify --site dist --store youst-data         # exit 0 = لا انحراف
+```
+
+التعديلات تُخزَّن في `youst-data/` (JSON أو SQLite) مع **مراجعات وتراجع**،
+فلا يمحوها `rebuild` — مُثبت على موقع مستقل: 16/16 فحص قبول.
+
 ## التركيب على موقع عميل (بدل التشغيل المحلي)
 
 ```bash

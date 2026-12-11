@@ -512,7 +512,7 @@ async function api(req, res, url) {
     if (route === 'api/changes') return json(res, 200, { changes: readList('changes.json').slice(-200).reverse() });
     if (route === 'api/link-suggest') return json(res, 200, linkSuggest(url.searchParams.get('path') || '/', Number(url.searchParams.get('limit')) || 8));
     if (route === 'api/fetch') {
-      try { const r = await fetchPage(url.searchParams.get('url') || '', { timeout: 12000 }); return json(res, 200, r); }
+      try { const r = await fetchPage(url.searchParams.get('url') || '', { timeout: 12000, allowPrivate: process.env.YOUST_ALLOW_PRIVATE === '1' }); return json(res, 200, r); }
       catch (e) { return json(res, 502, { error: e.message }); }
     }
     if (route === 'api/psi') {

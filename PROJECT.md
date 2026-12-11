@@ -77,13 +77,25 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 | **build plugin** `@youst/next` | `npm i -D` في مشروع العميل، يعمل أثناء البناء | Next.js/Nuxt/Astro/Vite |
 | **CI step** | `npx youst build --site dist` في GitHub Actions | أي مولّد |
 
+### M1 منفَّذ: التخزين الدائم (2026-12-11)
+
+| القدرة | الدليل |
+|---|---|
+| `@youst/store` JSON + SQLite + واجهة Postgres | 20 اختباراً على المحوّلين |
+| مراجعات + تراجع + كشف تعارض | `youst history/rollback` · `ECONFLICT` |
+| أولوية صريحة (override→source→template→site→generated→disabled) | اختبار الأولوية |
+| `youst apply` بلا تكرار · idempotent · ذرّي | 16/16 فحص قبول من tarballs |
+| بقاء بعد rebuild · هوية ثابتة بعد تغيير URL · كشف يتيم + تحويلات | نفس الفحوص 9–15 |
+| إصلاح SSRF | 10 فحوص أمنية |
+| قياس 100/1k/10k | `reports/bench-m1.json` |
+
 ### الناقص للتحول إلى منصة
 
 > **منفَّذ بالفعل (v29):** `packages/youst-core` (واجهة المحرك والقياس) و`packages/youst-next`
 > (`withYoust()` + `processOutput()` + CLI `youst-next`) — بتسع اختبارات: 60 صفحة مجرَّدة الوسوم
 > غُيّرت كلها في 4.0s، والتشغيل الثاني غيّر **0** (idempotent). التفاصيل: [`docs/PLUGIN.md`](docs/PLUGIN.md).
 
-1. `packages/youst-core` — نفس المحرك كحزمة npm (مصدر واحد للواجهة/CI/الإضافة). ✅ (مُغلِّف الآن، نقل فيزيائي لاحقاً)
+1. `packages/youst-core` — نسخة npm مستقلة. ✅ (التنفيذ انتقل فعلياً؛ الجذر shims)
 2. API + مصادقة + أدوار (محرر/مدقق) + عزل مستأجرين.
 3. GitHub App: تثبيت، فرع، PR، webhook لإعادة الفحص بعد النشر.
 4. Queue + Docker worker لـChrome (لا يعمل في serverless).

@@ -14,9 +14,21 @@
 
 **قبول:** `npm run test:all` = 0 · تثبيت خارج المستودع succeeds · CLI يعمل من tarball.
 
-## M1 — البقاء: تخزين دائم للتعديلات (الأولوية القصوى · الفجوة #1)
+## M1 — البقاء: تخزين دائم للتعديلات ✅ (منجَز · M1.0)
 
-**المشكلة:** إعادة البناء تمحو كل تعديل لأن الحفظ في HTML مباشرةً.
+| ما نُفِّذ | إثبات |
+|---|---|
+| `@youst/store`: JSON + SQLite + واجهة Postgres | 20 فحصاً (نفس السلوك على المحوّلين) |
+| مراجعات append-only + rollback + كشف تعارض | اختبارات التخزين + `youst history/rollback` |
+| محرك أولوية صريح (6 حالات) | `resolve.test` داخل حزمة التخزين |
+| `youst apply` idempotent بلا تكرار وسوم | 16/16 فحص قبول من tarballs |
+| بقاء البيانات بعد حذف البناء وإعادة بنائه | `restored output is byte-identical` |
+| هوية ثابتة عبر تغيير الرابط + كشف يتيم + تحويلات | `stable id survived` · `obsolete detected` |
+| إصلاح SSRF | `tests/ssrf.test.mjs` — 10 فحوص |
+| قياس 100/1,000/10,000 صفحة | `reports/bench-m1.json` |
+
+**المشكلة الأصلية:** إعادة البناء تمحو كل تعديل لأن الحفظ كان في HTML.
+**الآن:** التعديلات في `youst-data/`؛ `apply` يعيدها بعد كل بناء — مُثبت على موقع مستقل.
 
 **الحل:** مصدر حقيقة واحد `youst-data/store.json` (+ SQLite لاحقاً) يُقرأ منه **قبل** البناء:
 - `meta[path] = { title, description, canonical, robots, og… }`

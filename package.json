@@ -25,7 +25,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -46,7 +46,13 @@
     "test:psi": "node tests/psi.test.mjs",
     "test:core": "node packages/youst-core/test/core.test.mjs",
     "test:next": "node packages/youst-next/test/process.test.mjs",
-    "youst-next": "node packages/youst-next/bin/youst-next.mjs"
+    "youst-next": "node packages/youst-next/bin/youst-next.mjs",
+    "test:ssrf": "node tests/ssrf.test.mjs",
+    "test:store": "node packages/youst-store/test/store.test.mjs",
+    "test:cli": "node packages/youst-cli/test/cli.test.mjs",
+    "accept:m1": "node scripts/acceptance-m1.mjs .",
+    "bench:m1": "node scripts/bench-m1.mjs 100,1000,10000",
+    "verify:next": "node scripts/verify-next.mjs ."
   },
   "dependencies": {
     "buffer": "^6.0.3",

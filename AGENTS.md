@@ -16,6 +16,12 @@ npm install
 npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
 ```
 
+## 2.5 أين يوجد التنفيذ الآن (مهم)
+
+`engine/` و`lib/` في الجذر صارت **shims** تعيد التصدير من `packages/youst-core/src/`.
+عدّل **دائماً** في `packages/youst-core/src/...`. أي تعديل في الجذر سيُمحى أو ينفصل.
+`packages/youst-store` (السجلات) و`packages/youst-cli` (الأوامر) مستقلتان بنفس المنطق.
+
 ## 3. قواعد إلزامية
 
 1. **لا تكتب على صفحة إلا مع `.bak`** وقراءة كاملة أولاً. أي أداة تعديل جديدة تتبع نفس النمط (`writeWithBackup`).
@@ -39,6 +45,8 @@ npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
 | قياس بالبكسل/المتصفح | `lib/cdp.mjs` (WebSocket مدمج، بلا مكتبات) |
 | جوجل (فهرسة/أداء) | `lib/gsc.mjs` · `lib/psi.mjs` |
 | إصلاح آلي | `cli/fix-issues.mjs` (قاعدة + معاينة + `--apply`) |
+| سجلات/مراجعات | `packages/youst-store/src/base-store.mjs` |
+| أمر بناء جديد | `packages/youst-cli/src/index.mjs` |
 | API جديد | `server/serve.mjs` (أضف توكن للكتابة، وكاش للقراءة الثقيلة) |
 
 ## 5. نمط الاختبارات
