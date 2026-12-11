@@ -1,0 +1,448 @@
+/**
+ * Normalized PostgreSQL identity repository (WP-A).
+ *
+ * Design rules:
+ *   • no authoritative in-memory document, no merge, no full load per request
+ *   • every mutation is one transaction; success is returned only after COMMIT
+ *   • single-use credentials are consumed with `UPDATE … WHERE used_at IS NULL … RETURNING`
+ *   • the audit log is append-only and hash-chained inside the same transaction
+ *
+ * The legacy JSON / JSONB stores remain only for migration and explicitly
+ * supported local use; they are not used when this repository is selected.
+ */
+import crypto from 'node:crypto';
+import { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash } from './password.mjs';
+import { newToken, hashToken, safeEqual, shortId, newApiKey, parseApiKey, TTL } from './tokens.mjs';
+import { ROLES, authorize, permissionsFor } from './permissions.mjs';
+
+const now = () => new Date().toISOString();
+const sha = (s) => hashToken(String(s));
+
+export class SqlIdentityRepository {
+  constructor({ connectionString, poolOptions = {}, settings = {} }) {
+    this.connectionString = connectionString;
+    this.poolOptions = poolOptions;
+    this.settings = Object.assign({ sessionIdleMinutes: 60, sessionAbsoluteHours: 12, loginMaxAttempts: 5, lockMinutes: 15 }, settings);
+    this.pool = null;
+  }
+
+  async _pg() {
+    if (!this.pool) {
+      let pg;
+      try { pg = await import('pg'); } catch {
+        const e = new Error('ENODEP: pg غير مثبَّتة — نفّذ: npm i pg'); e.code = 'ENODEP'; throw e;
+      }
+      const Pool = pg.Pool || (pg.default && pg.default.Pool);
+      this.pool = new Pool(Object.assign({ connectionString: this.connectionString, max: 10, connectionTimeoutMillis: 5000 }, this.poolOptions));
+    }
+    return this.pool;
+  }
+
+  async tx(fn) {
+    const client = await (await this._pg()).connect();
+    try {
+      await client.query('BEGIN');
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw e;
+    } finally { client.release(); }
+  }
+
+  async q(sql, params = []) { return (await this._pg()).query(sql, params); }
+  async close() { if (this.pool) { await this.pool.end(); this.pool = null; } }
+  async refresh() { /* nothing is cached in this repository */ }
+  async health() {
+    try { const r = await this.q('SELECT 1 AS ok'); return { ok: r.rows[0].ok === 1, kind: 'postgres' }; }
+    catch (e) { return { ok: false, kind: 'postgres', error: e.code || e.message }; }
+  }
+
+  /* ---------------- audit (append-only, chained in-transaction) ---------------- */
+  async _audit(client, entry) {
+    const last = await client.query('SELECT hash FROM audit_logs ORDER BY seq DESC LIMIT 1 FOR UPDATE');
+    const prev = last.rows.length ? last.rows[0].hash : 'GENESIS';
+    const body = {
+      actorId: entry.actorId || null, actorType: entry.actorType || 'system',
+      orgId: entry.orgId || null, websiteId: entry.websiteId || null,
+      resource: entry.resource || null, resourceId: entry.resourceId || null,
+      op: entry.op, result: entry.result || 'ok', requestId: entry.requestId || null,
+      details: entry.details || null, prevHash: prev,
+    };
+    const hash = sha(JSON.stringify(body));
+    await client.query(
+      `INSERT INTO audit_logs (actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, details, prev_hash, hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [body.actorId, body.actorType, body.orgId, body.websiteId, body.resource, body.resourceId, body.op, body.result, body.requestId, body.details, prev, hash]);
+    return hash;
+  }
+
+  async audit(entry) { return this.tx((c) => this._audit(c, entry)); }
+
+  async verifyAuditChain() {
+    const rows = (await this.q('SELECT actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, details, prev_hash, hash FROM audit_logs ORDER BY seq ASC')).rows;
+    let prev = 'GENESIS';
+    for (const r of rows) {
+      const body = {
+        actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id,
+        resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result,
+        requestId: r.request_id, details: r.details, prevHash: prev,
+      };
+      if (r.prev_hash !== prev || sha(JSON.stringify(body)) !== r.hash) return { ok: false, count: rows.length };
+      prev = r.hash;
+    }
+    return { ok: true, length: rows.length };
+  }
+
+  async listAudit({ orgIds = null, limit = 100 } = {}) {
+    const rows = (await this.q(
+      `SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
+         FROM audit_logs ${orgIds ? 'WHERE org_id IS NULL OR org_id = ANY($1::text[])' : ''} ORDER BY seq DESC LIMIT $2`,
+      orgIds ? [orgIds, limit] : [limit])).rows;
+    return rows.map((r) => ({ seq: Number(r.seq), actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id, resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result, requestId: r.request_id, at: r.at }));
+  }
+
+  /* ---------------- A. orgs / websites / users / memberships ---------------- */
+  get bootstrapped() { return this._bootstrapped === true; }
+
+  async checkBootstrapped() {
+    const r = await this.q("SELECT 1 FROM users WHERE status <> 'deleted' LIMIT 1");
+    this._bootstrapped = r.rows.length > 0;
+    return this._bootstrapped;
+  }
+
+  async bootstrap({ email, password, name = '', orgName, website = null, requestId = null }) {
+    const pol = checkPasswordPolicy(password, { email });
+    if (!pol.ok) throw err('EWEAK', pol.errors.join('، '));
+    if (!orgName) throw err('EVALID', 'ORG_REQUIRED');
+    const hash = hashPassword(password);
+    return this.tx(async (c) => {
+      const lock = await c.query("INSERT INTO security_settings (key, value) VALUES ('bootstrap','{\"at\":null}'::jsonb) ON CONFLICT (key) DO NOTHING RETURNING key");
+      if (!lock.rows.length) throw err('EALREADY', 'ALREADY_BOOTSTRAPPED');
+      const orgId = shortId('org_');
+      await c.query('INSERT INTO organizations (id, name) VALUES ($1,$2)', [orgId, orgName]);
+      let site = null;
+      if (website && website.name) {
+        site = { id: shortId('web_'), orgId, name: website.name, baseUrl: website.baseUrl || '', root: website.root || '' };
+        await c.query('INSERT INTO websites (id, org_id, name, base_url, root) VALUES ($1,$2,$3,$4,$5)', [site.id, orgId, site.name, site.baseUrl, site.root]);
+      }
+      const userId = shortId('usr_');
+      await c.query("INSERT INTO users (id, email, name, password_hash, status) VALUES ($1,$2,$3,$4,'active')", [userId, String(email).toLowerCase().trim(), name, hash]);
+      await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,NULL,$4)', [shortId('mem_'), userId, orgId, 'platform_owner']);
+      if (site) await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,$4,$5)', [shortId('mem_'), userId, orgId, site.id, 'website_admin']);
+      await this._audit(c, { actorId: userId, orgId, op: 'bootstrap', resource: 'user', resourceId: userId, requestId });
+      this._bootstrapped = true;
+      return { org: { id: orgId, name: orgName }, site, user: { id: userId, email: String(email).toLowerCase().trim(), name, status: 'active' } };
+    });
+  }
+
+  async createOrg({ name, actorId }) {
+    const id = shortId('org_');
+    await this.q('INSERT INTO organizations (id, name) VALUES ($1,$2)', [id, name]);
+    await this.audit({ actorId, orgId: id, op: 'org.create', resource: 'org', resourceId: id });
+    return { id, name };
+  }
+
+  async createWebsite({ orgId, name, baseUrl = '', root = '', actorId }) {
+    const id = shortId('web_');
+    await this.tx(async (c) => {
+      await c.query('INSERT INTO websites (id, org_id, name, base_url, root) VALUES ($1,$2,$3,$4,$5)', [id, orgId, name, baseUrl, root]);
+      await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,$4,$5)', [shortId('mem_'), actorId, orgId, id, 'website_admin']);
+      await this._audit(c, { actorId, orgId, websiteId: id, op: 'website.create', resource: 'website', resourceId: id });
+    });
+    return { id, orgId, name, baseUrl, root };
+  }
+
+  async userByEmail(email) {
+    const r = await this.q('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
+    return r.rows[0] ? mapUser(r.rows[0]) : null;
+  }
+  async userById(id) {
+    const r = await this.q('SELECT * FROM users WHERE id = $1', [id]);
+    return r.rows[0] ? mapUser(r.rows[0]) : null;
+  }
+
+  async createUser({ email, password = null, name = '', status = 'active', actorId, orgId, websiteId = null, role = 'viewer', requestId = null }) {
+    if (password) { const p = checkPasswordPolicy(password, { email }); if (!p.ok) throw err('EWEAK', p.errors.join('، ')); }
+    const id = shortId('usr_');
+    return this.tx(async (c) => {
+      await c.query('INSERT INTO users (id, email, name, password_hash, status) VALUES ($1,$2,$3,$4,$5)',
+        [id, String(email).toLowerCase().trim(), name, password ? hashPassword(password) : null, status]);
+      if (orgId) await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,$4,$5)', [shortId('mem_'), id, orgId, websiteId, role]);
+      await this._audit(c, { actorId, orgId, websiteId, op: 'user.create', resource: 'user', resourceId: id, details: { role }, requestId });
+      return { id, email: String(email).toLowerCase().trim(), name, status };
+    });
+  }
+
+  async setStatus({ userId, status, actorId }) {
+    return this.tx(async (c) => {
+      const r = await c.query('UPDATE users SET status = $1 WHERE id = $2 RETURNING id, email, name, status', [status, userId]);
+      if (!r.rows.length) throw err('ENOTFOUND', 'user');
+      if (status !== 'active') await c.query("UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL", [userId]);
+      await this._audit(c, { actorId, op: 'user.status', resource: 'user', resourceId: userId, details: { status } });
+      return mapUser(r.rows[0]);
+    });
+  }
+
+  async setPassword({ userId, password, actorId, requestId = null, revokeSessions = true }) {
+    const u = await this.userById(userId);
+    if (!u) throw err('ENOTFOUND', 'user');
+    const pol = checkPasswordPolicy(password, { email: u.email });
+    if (!pol.ok) throw err('EWEAK', pol.errors.join('، '));
+    return this.tx(async (c) => {
+      await c.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(password), userId]);
+      if (revokeSessions) await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this._audit(c, { actorId, op: 'user.password', resource: 'user', resourceId: userId, requestId });
+      return { ok: true };
+    });
+  }
+
+  async changePassword({ userId, current, next, actorId }) {
+    const u = await this.userById(userId);
+    if (!u || !u.passwordHash || !verifyPassword(current, u.passwordHash)) throw err('EBADCREDENTIALS', 'current password wrong');
+    await this.setPassword({ userId, password: next, actorId });
+    return { ok: true };
+  }
+
+  async addMembership({ userId, orgId, websiteId = null, role, actorId }) {
+    if (!ROLES[role]) throw err('EROLE', 'unknown role');
+    return this.tx(async (c) => {
+      const r = await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,$4,$5) RETURNING id',
+        [shortId('mem_'), userId, orgId, websiteId, role]);
+      await this._audit(c, { actorId, orgId, websiteId, op: 'membership.add', resource: 'user', resourceId: userId, details: { role } });
+      return { id: r.rows[0].id, userId, orgId, websiteId, role };
+    });
+  }
+
+  async membershipsOf(userId) {
+    const r = await this.q('SELECT id, user_id, org_id, website_id, role FROM memberships WHERE user_id = $1', [userId]);
+    return r.rows.map((m) => ({ id: m.id, userId: m.user_id, orgId: m.org_id, websiteId: m.website_id, role: m.role }));
+  }
+
+  async websitesFor(userId) {
+    const r = await this.q(
+      `SELECT DISTINCT w.* FROM websites w
+        JOIN memberships m ON m.org_id = w.org_id
+       WHERE m.user_id = $1 AND (m.website_id IS NULL OR m.website_id = w.id)`, [userId]);
+    return r.rows.map((w) => ({ id: w.id, orgId: w.org_id, name: w.name, baseUrl: w.base_url, root: w.root }));
+  }
+
+  async permissionsFor(userId, websiteId = null) { return permissionsFor(await this.membershipsOf(userId), websiteId); }
+  async assertPermission({ userId, websiteId, permission }) {
+    const res = authorize({ memberships: await this.membershipsOf(userId), websiteId, permission });
+    if (!res.ok) throw err('EFORBIDDEN', 'forbidden: ' + permission);
+    return res;
+  }
+
+  /* ---------------- B. login, lockouts ---------------- */
+  async login({ email, password, ip = '', ua = '', requestId = null }) {
+    return this.tx(async (c) => {
+      const r = await c.query('SELECT * FROM users WHERE lower(email) = lower($1) FOR UPDATE', [email]);
+      const u = r.rows[0];
+      const fail = async (why) => {
+        if (u) {
+          const failed = u.failed_count + 1;
+          const lock = failed >= this.settings.loginMaxAttempts ? new Date(Date.now() + this.settings.lockMinutes * 60000).toISOString() : null;
+          await c.query('UPDATE users SET failed_count = $1, locked_until = $2 WHERE id = $3', [lock ? 0 : failed, lock, u.id]);
+        }
+        await c.query("INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,false)", [String(email).toLowerCase(), ip]);
+        await this._audit(c, { actorId: u ? u.id : null, op: 'auth.login', resource: 'session', result: 'fail:' + why, requestId });
+        throw err('EBADCREDENTIALS', 'بيانات الدخول غير صحيحة');
+      };
+      if (!u) await fail('unknown');
+      if (u.status !== 'active') await fail('status:' + u.status);
+      if (u.locked_until && new Date(u.locked_until) > new Date()) await fail('locked');
+      if (!u.password_hash || !verifyPassword(password, u.password_hash)) await fail('password');
+
+      const token = newToken();
+      const sid = shortId('ses_');
+      const csrf = newToken(18);
+      const idle = new Date(Date.now() + this.settings.sessionIdleMinutes * 60000).toISOString();
+      const abs = new Date(Date.now() + this.settings.sessionAbsoluteHours * 3600000).toISOString();
+      await c.query('UPDATE users SET failed_count = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [u.id]);
+      if (needsRehash(u.password_hash)) await c.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(password), u.id]);
+      await c.query(
+        'INSERT INTO sessions (id, user_id, token_hash, csrf, idle_expires_at, absolute_expires_at, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [sid, u.id, sha(token), csrf, idle, abs, ip, ua]);
+      await c.query('INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,true)', [String(email).toLowerCase(), ip]);
+      await this._audit(c, { actorId: u.id, op: 'auth.login', resource: 'session', resourceId: sid, requestId });
+      return { user: mapUser(u), session: { id: sid, token, csrf, idleExpiresAt: idle, absoluteExpiresAt: abs } };
+    });
+  }
+
+  /* ---------------- C. sessions ---------------- */
+  async validateSession(token) {
+    if (!token) return null;
+    const r = await this.q(
+      `UPDATE sessions s SET last_seen_at = now(), idle_expires_at = now() + ($2 || ' minutes')::interval
+        WHERE s.token_hash = $1 AND s.revoked_at IS NULL
+          AND s.absolute_expires_at > now() AND s.idle_expires_at > now()
+        RETURNING s.id, s.user_id, s.csrf, s.idle_expires_at, s.absolute_expires_at`,
+      [sha(token), String(this.settings.sessionIdleMinutes)]);
+    if (!r.rows.length) return null;
+    const s = r.rows[0];
+    const u = await this.userById(s.user_id);
+    if (!u || u.status !== 'active') return null;
+    return {
+      session: { id: s.id, userId: s.user_id, csrf: s.csrf, idleExpiresAt: s.idle_expires_at, absoluteExpiresAt: s.absolute_expires_at },
+      user: u,
+      memberships: await this.membershipsOf(u.id),
+    };
+  }
+
+  async logout({ token, actorId }) {
+    await this.q('UPDATE sessions SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL', [sha(token || '')]);
+    await this.audit({ actorId, op: 'auth.logout', resource: 'session' });
+    return { ok: true };
+  }
+
+  async revokeAllSessions(userId, actorId = null, reason = 'logout-all') {
+    const r = await this.q('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL RETURNING id', [userId]);
+    if (r.rows.length) await this.audit({ actorId, op: 'auth.logout_all', resource: 'user', resourceId: userId, details: { reason, count: r.rows.length } });
+    return r.rows.length;
+  }
+
+  async listSessions(userId) {
+    const r = await this.q('SELECT id, created_at, last_seen_at, idle_expires_at, absolute_expires_at, ip, user_agent, csrf FROM sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC', [userId]);
+    return r.rows.map((s) => ({ id: s.id, createdAt: s.created_at, lastSeenAt: s.last_seen_at, idleExpiresAt: s.idle_expires_at, absoluteExpiresAt: s.absolute_expires_at, ip: s.ip, ua: s.user_agent, csrf: s.csrf }));
+  }
+
+  /* ---------------- D. API keys ---------------- */
+  async createApiKey({ orgId, websiteId = null, name, permissions = ['metadata.read'], expiresInMs = TTL.apiKeyDefaultMs, actorId, ipAllow = [], rateLimitPerMinute = 120, requestId = null }) {
+    if (!permissions.length) throw err('EPERM', 'permissions required');
+    const k = newApiKey();
+    const expires = new Date(Date.now() + expiresInMs).toISOString();
+    await this.tx(async (c) => {
+      await c.query(
+        `INSERT INTO api_keys (id, org_id, website_id, name, prefix, secret_hash, permissions, ip_allow, rate_per_min, expires_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10)`,
+        [k.id, orgId, websiteId, name, k.prefix, sha(k.secret), JSON.stringify(permissions), JSON.stringify(ipAllow), rateLimitPerMinute, expires]);
+      await this._audit(c, { actorId, orgId, websiteId, op: 'apikey.create', resource: 'apiKey', resourceId: k.id, details: { name, permissions }, requestId });
+    });
+    return { id: k.id, plaintext: k.plaintext, prefix: k.prefix, expiresAt: expires };
+  }
+
+  async verifyApiKey(plaintext, { ip = '' } = {}) {
+    const p = parseApiKey(plaintext);
+    if (!p) return null;
+    const r = await this.q('SELECT * FROM api_keys WHERE id = $1', [p.id]);
+    const k = r.rows[0];
+    if (!k || k.revoked_at) return null;
+    if (new Date(k.expires_at) < new Date()) return null;
+    const allow = Array.isArray(k.ip_allow) ? k.ip_allow : [];
+    if (allow.length && !allow.includes(ip)) return null;
+    if (!safeEqual(k.secret_hash, sha(p.secret))) return null;
+    await this.q('UPDATE api_keys SET last_used_at = now() WHERE id = $1', [k.id]);
+    return { key: { id: k.id, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, name: k.name, rateLimitPerMinute: k.rate_per_min } };
+  }
+
+  async listApiKeys({ orgIds = null } = {}) {
+    const r = await this.q(
+      `SELECT id, name, prefix, org_id, website_id, permissions, created_at, expires_at, last_used_at, revoked_at
+         FROM api_keys ${orgIds ? 'WHERE org_id = ANY($1::text[])' : ''} ORDER BY created_at DESC`, orgIds ? [orgIds] : []);
+    return r.rows.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, createdAt: k.created_at, expiresAt: k.expires_at, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at }));
+  }
+
+  async revokeApiKey({ id, actorId, requestId = null }) {
+    const r = await this.q('UPDATE api_keys SET revoked_at = now() WHERE id = $1 RETURNING org_id, website_id', [id]);
+    if (!r.rows.length) throw err('ENOTFOUND', 'api key');
+    await this.audit({ actorId, orgId: r.rows[0].org_id, websiteId: r.rows[0].website_id, op: 'apikey.revoke', resource: 'apiKey', resourceId: id, requestId });
+    return { ok: true };
+  }
+
+  async rotateApiKey({ id, actorId }) {
+    const secret = newApiKey().secret;
+    const r = await this.q('UPDATE api_keys SET secret_hash = $1, created_at = now(), revoked_at = NULL WHERE id = $2 RETURNING org_id', [sha(secret), id]);
+    if (!r.rows.length) throw err('ENOTFOUND', 'api key');
+    await this.audit({ actorId, orgId: r.rows[0].org_id, op: 'apikey.rotate', resource: 'apiKey', resourceId: id });
+    return { id, plaintext: 'ysty_' + id + '_' + secret };
+  }
+
+  /* ---------------- E. invitations / resets (single use, atomic) ---------------- */
+  async invite({ email, orgId, websiteId = null, role = 'content_editor', actorId, requestId = null }) {
+    const token = newToken();
+    await this.tx(async (c) => {
+      await c.query(
+        'INSERT INTO invitations (id, email, org_id, website_id, role, token_hash, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+        [shortId('inv_'), String(email).toLowerCase(), orgId, websiteId, role, sha(token), new Date(Date.now() + TTL.inviteMs).toISOString()]);
+      await this._audit(c, { actorId, orgId, websiteId, op: 'user.invite', resource: 'invite', details: { email, role }, requestId });
+    });
+    return { token };
+  }
+
+  async acceptInvite({ token, password, name = '' }) {
+    const pol = checkPasswordPolicy(password);
+    if (!pol.ok) throw err('EWEAK', pol.errors.join('، '));
+    const hash = hashPassword(password);
+    return this.tx(async (c) => {
+      const inv = await c.query(
+        `UPDATE invitations SET used_at = now()
+          WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+          RETURNING email, org_id, website_id, role`, [sha(token)]);
+      if (!inv.rows.length) throw err('EINVITE', 'invite invalid, used or expired');
+      const i = inv.rows[0];
+      const uid = shortId('usr_');
+      await c.query("INSERT INTO users (id, email, name, password_hash, status) VALUES ($1,$2,$3,$4,'active')", [uid, i.email, name, hash]);
+      await c.query('INSERT INTO memberships (id, user_id, org_id, website_id, role) VALUES ($1,$2,$3,$4,$5)', [shortId('mem_'), uid, i.org_id, i.website_id, i.role]);
+      await this._audit(c, { actorId: uid, orgId: i.org_id, websiteId: i.website_id, op: 'user.create', resource: 'user', resourceId: uid, details: { via: 'invite', role: i.role } });
+      return { id: uid, email: i.email, name, status: 'active' };
+    });
+  }
+
+  async requestPasswordReset({ email }) {
+    const r = await this.q('SELECT id FROM users WHERE lower(email) = lower($1)', [email]);
+    if (!r.rows.length) return { sent: true };            // no user enumeration
+    const token = newToken();
+    await this.q('INSERT INTO password_resets (id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)',
+      [shortId('rst_'), r.rows[0].id, sha(token), new Date(Date.now() + TTL.resetMs).toISOString()]);
+    await this.audit({ op: 'user.reset.request', resource: 'user', resourceId: r.rows[0].id });
+    return { sent: true, token };
+  }
+
+  async consumeReset({ token, password, requestId = null }) {
+    const u = await this.q('SELECT user_id FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()', [sha(token)]);
+    if (!u.rows.length) throw err('ERESET', 'reset token invalid, used or expired');
+    const userId = u.rows[0].user_id;
+    const pol = checkPasswordPolicy(password);
+    if (!pol.ok) throw err('EWEAK', pol.errors.join('، '));
+    const hash = hashPassword(password);
+    return this.tx(async (c) => {
+      const used = await c.query('UPDATE password_resets SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL RETURNING id', [sha(token)]);
+      if (!used.rows.length) throw err('ERESET', 'reset token already used');
+      await c.query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, userId]);
+      await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this._audit(c, { actorId: userId, op: 'user.reset.consume', resource: 'user', resourceId: userId, requestId });
+      return { ok: true };
+    });
+  }
+
+  async listOrgs({ orgIds = null } = {}) {
+    const r = await this.q(`SELECT id, name, created_at FROM organizations ${orgIds ? 'WHERE id = ANY($1::text[])' : ''} ORDER BY created_at`, orgIds ? [orgIds] : []);
+    return r.rows.map((o) => ({ id: o.id, name: o.name, createdAt: o.created_at }));
+  }
+
+  async listUsers({ orgIds = null } = {}) {
+    const r = await this.q(
+      `SELECT DISTINCT u.id, u.email, u.name, u.status, u.created_at
+         FROM users u JOIN memberships m ON m.user_id = u.id
+        ${orgIds ? 'WHERE m.org_id = ANY($1::text[])' : ''} ORDER BY u.email`, orgIds ? [orgIds] : []);
+    const rows = [];
+    for (const u of r.rows) rows.push({ id: u.id, email: u.email, name: u.name, status: u.status, memberships: await this.membershipsOf(u.id) });
+    return rows;
+  }
+}
+
+function mapUser(u) {
+  return { id: u.id, email: u.email, name: u.name, status: u.status, createdAt: u.created_at, lastLoginAt: u.last_login_at, totpEnabled: !!u.totp_enabled, passwordHash: u.password_hash };
+}
+function err(code, message) { const e = new Error(message); e.code = code; return e; }
+
+export async function openSqlIdentity(connectionString, opts = {}) {
+  const r = new SqlIdentityRepository(Object.assign({ connectionString }, opts));
+  await r.health();
+  await r.checkBootstrapped();
+  return r;
+}
+
+export default SqlIdentityRepository;

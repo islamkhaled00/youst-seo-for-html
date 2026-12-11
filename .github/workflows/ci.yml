@@ -69,6 +69,14 @@ jobs:
         run: node scripts/verify-identity-schema.mjs
         env:
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: normalized SQL identity repository (atomic ops, single-use tokens, cross-client)
+        run: node scripts/verify-sql-identity.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: reset identity tables between suites
+        run: psql "$DATABASE_URL" -c 'TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE' -c "DELETE FROM security_settings"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: verify postgres identity (shared sessions + API keys)
         run: node scripts/verify-identity-pg.mjs
         env:
