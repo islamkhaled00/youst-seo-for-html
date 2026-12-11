@@ -26,7 +26,10 @@
 ### WP-A — تطبيع الهوية (جارية)
 1. ✅ `migrations/001_identity.sql` (13 جدولاً) + `migrate.mjs` (معاملات + idempotent) — CI يطبّقها ويعيد التشغيل (0).
 2. ✅ `migrations/002_identity_constraints.sql`: مفاتيح أجنبية مركّبة `(website_id, org_id) → websites(id, org_id)` لـ memberships/api_keys/invitations، و`UNIQUE NULLS NOT DISTINCT` للعضويات المؤسسية. **6 اختبارات سلبية** تُثبت أن القاعدة ترفض التعارض — ناجحة في CI.
-3. ⬜ **التالي فوراً — `SqlIdentityRepository`**: ملف جديد `packages/youst-auth/src/sql-identity-repository.mjs` (لا تعديل الـblob). يُختار في `server/m2.mjs` عندما `YOUST_IDENTITY=postgres`. لا `mergeIdentity`، لا تحميل كامل، لا `state`.
+3. ✅ **`SqlIdentityRepository`** — `packages/youst-auth/src/sql-identity-repository.mjs` (25KB): لا `state`، لا `mergeIdentity`، كل طفرة في معاملة واحدة، استهلاك ذرّي لمرة واحدة (`UPDATE … WHERE used_at IS NULL … RETURNING`)، سلسلة تدقيق مُهشَّرة **بتسلسل قانوني (canonical JSON)** لأن `jsonb` يعيد ترتيب المفاتيح. **12 فحصاً تكاملياً ناجحاً في CI** (`scripts/verify-sql-identity.mjs`): bootstrap مرة واحدة، كلمة خطأ، جلسة تُتحقَّق من عميل ثانٍ، إلغاء، دعوة/استعادة لمرة واحدة، إبطال جلسات عند تغيير كلمة/تعطيل، مفتاح API يُلغى، عزل مؤسسات، سلسلة تدقيق.
+4. ⬜ **ربط الخادم**: `server/m2.mjs` يختار `openSqlIdentity()` عندما `YOUST_IDENTITY=postgres`، وتعديل `GET organizations|users|api-keys|audit` لتقرأ من `listOrgs/listUsers/listApiKeys/listAudit` بدل `identity.state.*` (الافتراضي JSON يبقى كما هو حتى لا تتعطل الاختبارات).
+5. ⬜ **`scripts/migrate-identity.mjs`**: `--from-json` و`--from-pg-blob` مع `--dry-run`، إبقاء المصدر، وإبطال كل الجلسات (سياسة معلنة).
+6. ⬜ **`npm pack` لـ`@youst-auth`** للتأكد من شحن `migrations/*.sql` فعلياً.
 
    التوقيعات المطلوبة (async كلها) واستعلاماتها:
    ```
