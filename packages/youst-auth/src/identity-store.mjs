@@ -326,7 +326,7 @@ export class IdentityStore {
   }
 
   /* ---------------- API keys ---------------- */
-  createApiKey({ orgId, websiteId = null, name, permissions = ['metadata.read'], expiresInMs = TTL.apiKeyDefaultMs, actorId, ipAllow = [], rateLimitPerMinute = 120, requestId = null }) {
+  async createApiKey({ orgId, websiteId = null, name, permissions = ['metadata.read'], expiresInMs = TTL.apiKeyDefaultMs, actorId, ipAllow = [], rateLimitPerMinute = 120, requestId = null }) {
     if (!permissions.length) throw err('EPERM', 'permissions required');
     const k = newApiKey();
     const rec = {
@@ -336,7 +336,7 @@ export class IdentityStore {
     };
     this.state.apiKeys.push(rec);
     this.audit({ actorId, actorType: 'user', orgId, websiteId, op: 'apikey.create', resource: 'apiKey', resourceId: k.id, details: { name, permissions }, requestId });
-    this.persist().catch(() => {});   // sync API-key path; JSON adapter is sync, PG adapter overrides
+    await this.persist();
     return { id: k.id, plaintext: k.plaintext, prefix: k.prefix, expiresAt: rec.expiresAt };   // shown once
   }
 
@@ -352,16 +352,16 @@ export class IdentityStore {
     return { key: { id: rec.id, orgId: rec.orgId, websiteId: rec.websiteId, permissions: rec.permissions, name: rec.name, rateLimitPerMinute: rec.rateLimitPerMinute } };
   }
 
-  revokeApiKey({ id, actorId, requestId = null }) {
+  async revokeApiKey({ id, actorId, requestId = null }) {
     const k = this.state.apiKeys.find((x) => x.id === id);
     if (!k) throw err('ENOTFOUND', 'api key');
     k.revokedAt = now();
     this.audit({ actorId, actorType: 'user', orgId: k.orgId, websiteId: k.websiteId, op: 'apikey.revoke', resource: 'apiKey', resourceId: id, requestId });
-    this.persist().catch(() => {});   // sync API-key path; JSON adapter is sync, PG adapter overrides
+    await this.persist();
     return { ok: true };
   }
 
-  rotateApiKey({ id, actorId }) {
+  async rotateApiKey({ id, actorId }) {
     const k = this.state.apiKeys.find((x) => x.id === id);
     if (!k) throw err('ENOTFOUND', 'api key');
     const secret = newApiKey().secret;
@@ -369,7 +369,7 @@ export class IdentityStore {
     k.createdAt = now();
     k.revokedAt = null;
     this.audit({ actorId, actorType: 'user', orgId: k.orgId, websiteId: k.websiteId, op: 'apikey.rotate', resource: 'apiKey', resourceId: id });
-    this.persist().catch(() => {});   // sync API-key path; JSON adapter is sync, PG adapter overrides
+    await this.persist();
     return { id: k.id, plaintext: 'ysty_' + k.id + '_' + secret };
   }
 

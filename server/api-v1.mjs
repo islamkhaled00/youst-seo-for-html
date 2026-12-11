@@ -458,17 +458,17 @@ export async function createApi({ identity, store, config = {} }) {
     const orgId = b.orgId || ctx.memberships[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
     if (b.websiteId) api.websiteScope(ctx, b.websiteId, 'apikey.manage');
-    const k = identity.createApiKey({ orgId, websiteId: b.websiteId || null, name: b.name || 'key', permissions: b.permissions || ['metadata.read'], actorId: ctx.user.id, requestId: ctx.requestId });
+    const k = await identity.createApiKey({ orgId, websiteId: b.websiteId || null, name: b.name || 'key', permissions: b.permissions || ['metadata.read'], actorId: ctx.user.id, requestId: ctx.requestId });
     return { status: 201, body: k };            // plaintext appears exactly once
   });
 
-  add('DELETE', 'api-keys/:id', 'apikey.manage', (ctx, p) => {
-    identity.revokeApiKey({ id: p.id, actorId: ctx.user.id, requestId: ctx.requestId });
+  add('DELETE', 'api-keys/:id', 'apikey.manage', async (ctx, p) => {
+    await identity.revokeApiKey({ id: p.id, actorId: ctx.user.id, requestId: ctx.requestId });
     return { revoked: p.id };
   });
 
-  add('POST', 'api-keys/:id/rotate', 'apikey.manage', (ctx, p) => {
-    const k = identity.rotateApiKey({ id: p.id, actorId: ctx.user.id });
+  add('POST', 'api-keys/:id/rotate', 'apikey.manage', async (ctx, p) => {
+    const k = await identity.rotateApiKey({ id: p.id, actorId: ctx.user.id });
     return { status: 201, body: k };
   });
 

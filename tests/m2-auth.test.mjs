@@ -169,26 +169,26 @@ await ok('changing a password requires the current one', async () => {
 /* ---------------- API keys ---------------- */
 let keyId, keyPlain;
 await ok('API keys: create shows plaintext once, verify, revoke, rotate', async () => {
-  const k = store.createApiKey({ orgId: org.id, websiteId: site.id, name: 'CI', permissions: ['metadata.read'], actorId: owner.id });
+  const k = await store.createApiKey({ orgId: org.id, websiteId: site.id, name: 'CI', permissions: ['metadata.read'], actorId: owner.id });
   keyId = k.id; keyPlain = k.plaintext;
   assert.ok(keyPlain.startsWith('ysty_'));
   assert.ok(parseApiKey(keyPlain));
   assert.ok(store.verifyApiKey(keyPlain).key.permissions.includes('metadata.read'));
   assert.equal(store.verifyApiKey('ysty_000000000000_abc'), null);
 
-  const rotated = store.rotateApiKey({ id: keyId, actorId: owner.id });
+  const rotated = await store.rotateApiKey({ id: keyId, actorId: owner.id });
   assert.notEqual(rotated.plaintext, keyPlain);
   assert.equal(store.verifyApiKey(keyPlain), null, 'old secret must die on rotation');
   assert.ok(store.verifyApiKey(rotated.plaintext));
 
-  store.revokeApiKey({ id: keyId, actorId: owner.id });
+  await store.revokeApiKey({ id: keyId, actorId: owner.id });
   assert.equal(store.verifyApiKey(rotated.plaintext), null, 'revoked key must be invalid');
 });
 
 await ok('API keys respect expiry and IP allow-lists', async () => {
-  const k = store.createApiKey({ orgId: org.id, name: 'exp', permissions: ['metadata.read'], expiresInMs: -1000, actorId: owner.id });
+  const k = await store.createApiKey({ orgId: org.id, name: 'exp', permissions: ['metadata.read'], expiresInMs: -1000, actorId: owner.id });
   assert.equal(store.verifyApiKey(k.plaintext), null, 'expired key');
-  const k2 = store.createApiKey({ orgId: org.id, name: 'ip', permissions: ['metadata.read'], ipAllow: ['10.0.0.1'], actorId: owner.id });
+  const k2 = await store.createApiKey({ orgId: org.id, name: 'ip', permissions: ['metadata.read'], ipAllow: ['10.0.0.1'], actorId: owner.id });
   assert.equal(store.verifyApiKey(k2.plaintext, { ip: '10.0.0.2' }), null, 'wrong ip');
   assert.ok(store.verifyApiKey(k2.plaintext, { ip: '10.0.0.1' }));
 });

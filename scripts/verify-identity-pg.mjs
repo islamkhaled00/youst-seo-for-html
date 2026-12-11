@@ -50,10 +50,10 @@ await ok('logout on B invalidates the session on A', async () => {
 
 await ok('API key issued on A verifies on B and dies on revocation', async () => {
   const org = a.state.orgs[0].id;
-  const k = a.createApiKey({ orgId: org, name: 'pg-ci', permissions: ['metadata.read'], actorId: a.userByEmail('pgm@test.local').id });
+  const k = await a.createApiKey({ orgId: org, name: 'pg-ci', permissions: ['metadata.read'], actorId: a.userByEmail('pgm@test.local').id });
   await b.refresh();
   assert.ok(b.verifyApiKey(k.plaintext), 'key must verify on the other client');
-  b.revokeApiKey({ id: k.id, actorId: b.userByEmail('pgm@test.local').id });
+  await b.revokeApiKey({ id: k.id, actorId: b.userByEmail('pgm@test.local').id });
   await a.refresh();
   assert.equal(a.verifyApiKey(k.plaintext), null, 'revocation must propagate');
 });
