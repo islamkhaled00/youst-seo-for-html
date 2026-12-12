@@ -36,7 +36,7 @@ for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 
 await admin.query('DELETE FROM security_settings');
 
 const runtime = process.env.DATABASE_URL_RUNTIME || url;
-const boot = { YOUST_DATA: work, YOUST_STORAGE: runtime, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0' };
+const boot = { YOUST_DATA: work, YOUST_STORAGE: runtime, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0', YOUST_MFA_KEY: process.env.YOUST_MFA_KEY || '' };
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -102,6 +102,34 @@ try {
     assert.equal(del.status, 200, await del.text());
     const after = await call(A, 'organizations', { headers: { authorization: 'Bearer ' + key.plaintext } });
     assert.equal(after.status, 401);
+  });
+
+  await ok('concurrent TOTP replay across both servers: exactly one wins', async () => {
+    const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+    const l = await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const j = await l.json();
+    const cookie = (l.headers.get('set-cookie') || '').split(';')[0];
+    const en = await post(A, 'auth/mfa/enroll', {}, { cookie, 'x-csrf-token': j.csrf });
+    const { secret } = await en.json();
+    assert.ok(secret, 'enrollment must return a secret');
+    const cf = await post(A, 'auth/mfa/confirm', { code: totpAt(secret) }, { cookie, 'x-csrf-token': j.csrf });
+    assert.equal(cf.status, 201, await cf.text());
+
+    const chA = (await (await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' })).json()).challenge;
+    const chB = (await (await post(B, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' })).json()).challenge;
+    assert.ok(chA && chB, 'both servers must issue an MFA challenge');
+
+    const code = totpAt(secret, Date.now() + 30000);
+    const [r1, r2] = await Promise.all([
+      post(A, 'auth/mfa/verify', { challenge: chA, code }),
+      post(B, 'auth/mfa/verify', { challenge: chB, code }),
+    ]);
+    const okCount = [r1, r2].filter((r) => r.status === 200).length;
+    const badCount = [r1, r2].filter((r) => r.status === 400).length;
+    assert.deepEqual([okCount, badCount], [1, 1], 'got ' + r1.status + '/' + r2.status);
+    const winner = r1.status === 200 ? r1 : r2;
+    const wc = (winner.headers.get('set-cookie') || '').split(';')[0];
+    assert.ok(wc.startsWith('yse_sid='), 'the winner must receive a session');
   });
 
   await ok('a lockout created on A blocks login on B', async () => {
