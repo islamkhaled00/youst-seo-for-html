@@ -435,18 +435,32 @@ export class SqlIdentityRepository {
     return r.rows.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, createdAt: k.created_at, expiresAt: k.expires_at, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at }));
   }
 
+  async _apiKeyOwner(id) {
+    const r = await this.tx(async (c) => {
+      await c.query("SELECT set_config('app.api_key_id', $1, true)", [id]);
+      return c.query('SELECT org_id, website_id FROM api_keys WHERE id = $1', [id]);
+    });
+    return r.rows[0] || null;
+  }
+
   async revokeApiKey({ id, actorId, requestId = null }) {
-    const r = await this.q('UPDATE api_keys SET revoked_at = now() WHERE id = $1 RETURNING org_id, website_id', [id]);
-    if (!r.rows.length) throw err('ENOTFOUND', 'api key');
-    await this.audit({ actorId, orgId: r.rows[0].org_id, websiteId: r.rows[0].website_id, op: 'apikey.revoke', resource: 'apiKey', resourceId: id, requestId });
+    const owner = await this._apiKeyOwner(id);
+    if (!owner) throw err('ENOTFOUND', 'api key');
+    await this.withTenant([owner.org_id], async (c) => {
+      await c.query('UPDATE api_keys SET revoked_at = now() WHERE id = $1', [id]);
+      await this._audit(c, { actorId, orgId: owner.org_id, websiteId: owner.website_id, op: 'apikey.revoke', resource: 'apiKey', resourceId: id, requestId });
+    });
     return { ok: true };
   }
 
   async rotateApiKey({ id, actorId }) {
+    const owner = await this._apiKeyOwner(id);
+    if (!owner) throw err('ENOTFOUND', 'api key');
     const secret = newApiKey().secret;
-    const r = await this.q('UPDATE api_keys SET secret_hash = $1, created_at = now(), revoked_at = NULL WHERE id = $2 RETURNING org_id', [sha(secret), id]);
-    if (!r.rows.length) throw err('ENOTFOUND', 'api key');
-    await this.audit({ actorId, orgId: r.rows[0].org_id, op: 'apikey.rotate', resource: 'apiKey', resourceId: id });
+    await this.withTenant([owner.org_id], async (c) => {
+      await c.query('UPDATE api_keys SET secret_hash = $1, created_at = now(), revoked_at = NULL WHERE id = $2', [sha(secret), id]);
+      await this._audit(c, { actorId, orgId: owner.org_id, op: 'apikey.rotate', resource: 'apiKey', resourceId: id });
+    });
     return { id, plaintext: 'ysty_' + id + '_' + secret };
   }
 
