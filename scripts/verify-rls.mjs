@@ -131,6 +131,34 @@ await ok('a rolled-back transaction also clears the context', async () => {
   assert.equal(r.rows[0].c, 0);
 });
 
+await ok('api_key_self exposes exactly one key and only when its id is set', async () => {
+  const none = await rt.query('SELECT count(*)::int AS c FROM api_keys');
+  assert.equal(none.rows[0].c, 0, 'no key context → no key rows');
+  const c = await rt.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('app.api_key_id','key_a',true)");
+    const rows = await c.query('SELECT id, org_id FROM api_keys ORDER BY id');
+    assert.deepEqual(rows.rows.map((r) => r.id), ['key_a'], 'only the named key may be visible');
+    await c.query('COMMIT');
+  } finally { c.release(); }
+  const after = await rt.query('SELECT count(*)::int AS c FROM api_keys');
+  assert.equal(after.rows[0].c, 0, 'context must not survive the commit');
+});
+
+await ok('knowing an api key id is not authentication (no memberships, no tenant rows)', async () => {
+  const c = await rt.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("SELECT set_config('app.api_key_id','key_b',true)");
+    const ms = await c.query('SELECT count(*)::int AS c FROM memberships');
+    const sites = await c.query('SELECT count(*)::int AS c FROM websites');
+    assert.equal(ms.rows[0].c, 0, 'key id alone must not expose memberships');
+    assert.equal(sites.rows[0].c, 0, 'key id alone must not expose tenant rows');
+    await c.query('ROLLBACK');
+  } finally { c.release(); }
+});
+
 await rt.end();
 await admin.end();
 console.log('\nALL ' + n + ' RLS CHECKS PASSED (executed as youst_runtime, not superuser)');

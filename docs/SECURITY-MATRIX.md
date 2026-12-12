@@ -1,5 +1,9 @@
 # M2.1 Security Acceptance Matrix
 
+**Coverage:** 38 rows, mapped onto the approved 35 acceptance requirements (rows 35–39
+split three of them — isolation, concurrency and recovery — into their separately testable
+parts; no new requirement was added). Totals: 30 PASS · 4 PARTIAL · 3 NOT VERIFIED · 1 NOT IMPLEMENTED.
+
 Each row is either **PASS** (CI evidence exists, referenced), **PARTIAL** (implemented and
 tested at component level only), **NOT VERIFIED** (not exercised) or **NOT IMPLEMENTED**.
 No row is marked PASS without a run that executed it.
@@ -24,7 +28,7 @@ No row is marked PASS without a run that executed it.
 | 16 | Runtime role not superuser/BYPASSRLS | startup check + CI probe | `verify-rls`, postgres-http | PASS |
 | 17 | Tenant context cannot leak across pooled connections | `set_config(..., true)` | `verify-rls` reuse + rollback checks | PASS |
 | 18 | Deny by default without tenant context | RLS policies | `verify-rls` "no context → 0 rows" | PARTIAL — RLS proven; application paths audited but a full request matrix is missing |
-| 19 | `api_key_self` policy cannot authenticate | policy is SELECT-by-id inside a tx | code review only | NOT VERIFIED — no negative test yet |
+| 19 | `api_key_self` policy cannot authenticate | policy is SELECT-by-id inside a tx | `verify-rls` — key id yields 1 key row, 0 memberships, 0 websites | PASS |
 | 20 | Distributed rate limit | `pg-rate-limit.mjs` | `verify-distributed` 10-of-20; server uses `PgRateLimiter` | PASS |
 | 21 | Single-use invitation | `UPDATE … WHERE used_at IS NULL` | `verify-sql-identity`, mail-HTTP | PASS |
 | 22 | Single-use password reset | same pattern | `verify-sql-identity`, mail-HTTP | PASS |
@@ -50,6 +54,6 @@ No row is marked PASS without a run that executed it.
 
 - Rows 14, 18, 35 are the gap the reviewer identified: the current HTTP test uses a
   **nonexistent** website id, which proves 404 handling, not isolation of real foreign rows.
-- Rows 19 and 36–39 are the remaining WP-D gates. They are open, not "skipped as passed".
+- Rows 36–39 are the remaining WP-D gates (row 19 is now covered by `verify-rls`). They are open, not "skipped as passed".
 - The parity statistics in `docs/PARITY.md` count **functional SEO features**, not security
   infrastructure; nothing in this matrix was added to Yoast parity counting.
