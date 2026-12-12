@@ -66,7 +66,13 @@
 5. ⬜ **الترحيل**: `scripts/migrate-identity.mjs --from-json|--from-pg-blob [--dry-run]` — نسخة، تحقق أعداد، تعارضات، معاملات، إبطال كل الجلسات القديمة (سياسة معلنة)، إبقاء المصدر للقراءة.
 6. ⬜ **الاختبارات**: توسيع `verify-identity-pg.mjs` ليضرب `SqlIdentityRepository` (تسجيل دخول/جلسة/إلغاء عبر عميلين)، + فحص أن حزمة `@youst-auth` تتضمن `migrations/*.sql` (`npm pack` ثم فحص المحتوى).
 
-### WP-B — أمان القاعدة (جزئي · CI أخضر)
+### WP-B — ✅ مكتمل (CI أخضر)
+- ✅ **migration 003** + `verify-rls.mjs` — **9/9 تحت الدور المقيَّد نفسه**: لا SUPERUSER/BYPASSRLS · لا DDL · عزل قراءة/تعديل/حذف · رفض إدراج عبر-مؤسسي · بلا سياق = صفر صفوف · السياق لا يتسرّب بعد COMMIT/ROLLBACK.
+- ✅ **migration 004** (auth) — `self_memberships`: المستخدم يقرأ **عضوياته فقط** قبل معرفة المستأجر (عبر `app.user_id` في المعاملة)، وإلا فشل الدخول تحت RLS.
+- ✅ **`seo-rls.sql` + `apply-seo-rls.mjs`** — GRANT + `FORCE RLS` على `youst_pages`/`youst_revisions` بملكية مشتقة من `websites.org_id`؛ `YOUST_ENSURECHEMA=0` يمنع الدور المقيَّد من DDL.
+- ✅ **HTTP تحت `youst_runtime`** — **11/11**: الدور ليس superuser · الخادم يستخدم المستودع المطبَّع والمحدِّد الموزّع · setup/login/`/organizations`/`/users`/`/audit` · 404 لموقع غريب · محاولات فاشلة مسجَّلة · `rate_limits` في القاعدة · logout.
+- ✅ تزامن SEO بعمليتين (6/6) · ضوابط موزّعة (7/7).
+- ⬜ multi-instance (يُفتح فقط بعد WP-D).
 - ✅ **migration 003** + `verify-rls.mjs` — **9/9 ناجحة تحت الدور المقيَّد نفسه** (`youst_runtime`, ليس superuser): ليست SUPERUSER ولا BYPASSRLS · لا تستطيع `CREATE TABLE` ولا تعطيل RLS · عزل قراءة/تعديل/حذف عبر المؤسسات · رفض إدراج صف عبر-مؤسسي · **بلا سياق = صفر صفوف** · **السياق لا يتسرّب** عند إعادة استخدام اتصال المجمّع · rollback ينظّف السياق.
 - ✅ **`pg-rate-limit.mjs`** + `verify-distributed.mjs` — **7/7**: قفل مشترك بين عميلين · إلغاء جلسات عبر العملاء · إلغاء مفتاح API عبر العملاء · **دعوة/استعادة: فائز واحد فقط** تحت `Promise.allSettled` · حدّ معدل موزّع (10 من 20 تمرّ بالضبط) · سلسلة تدقيق تبقى سليمة تحت 20 كاتباً متزامناً.
 - ✅ **تزامن SEO بعمليتين مستقلتين** — `postgres-store` يفرض الشرط في القاعدة (`WHERE version = EXCLUDED.version - 1`) ويرمي `ECONFLICT` عند 0 صفوف؛ **6/6** في CI: فائز واحد، لا lost update، كاتب قديم يُرفض بلا تغيير النسخة، `refresh()` يقرأ commit خارجياً، مراجعات فريدة بلا أيتام.
