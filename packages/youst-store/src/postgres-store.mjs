@@ -97,6 +97,15 @@ export class PostgresStore extends BaseStore {
     for (const row of revs.rows) { this.state.revisions.push(row.record); this._revSnapshot.add(row.id); }
   }
 
+  /** Reload authoritative state from the database (no stale process-local view). */
+  async refresh() {
+    this._snapshot = new Map();
+    this._revSnapshot = new Set();
+    this.state = null;
+    await this._load();
+    return this;
+  }
+
   async _persist() {
     const pool = await this._pg();
     const client = await pool.connect();
@@ -105,13 +114,22 @@ export class PostgresStore extends BaseStore {
       for (const [id, rec] of Object.entries(this.state.pages)) {
         const json = JSON.stringify(rec);
         if (this._snapshot.get(id) === json) continue;
-        await client.query(
+        // The database — not this process — decides whether the write wins.
+        // A stale row means another process already advanced the version.
+        const up = await client.query(
           `INSERT INTO youst_pages (id, website_id, content_type, url, version, analysis_stale, content_hash, record, modified_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,now())
            ON CONFLICT (id) DO UPDATE SET website_id=EXCLUDED.website_id, content_type=EXCLUDED.content_type,
              url=EXCLUDED.url, version=EXCLUDED.version, analysis_stale=EXCLUDED.analysis_stale,
-             content_hash=EXCLUDED.content_hash, record=EXCLUDED.record, modified_at=now()`,
+             content_hash=EXCLUDED.content_hash, record=EXCLUDED.record, modified_at=now()
+           WHERE youst_pages.version = EXCLUDED.version - 1
+           RETURNING id`,
           [id, rec.websiteId || 'site', rec.contentType || 'page', rec.url || '', rec.version || 0, !!rec.analysisStale, rec.contentHash, json]);
+        if (!up.rows.length) {
+          const e = new Error('ECONFLICT: الصفحة تغيّرت من عملية أخرى (' + id + ')');
+          e.code = 'ECONFLICT';
+          throw e;
+        }
         this._snapshot.set(id, json);
       }
       for (const id of [...this._snapshot.keys()]) {
