@@ -126,8 +126,10 @@ await ok('concurrent consumption of the same recovery code has exactly one winne
 });
 
 await ok('disabling MFA requires the password and revokes sessions', async () => {
+  // clear the replay marker so the current step may be used again in this test
+  await admin.query('UPDATE users SET totp_step = NULL WHERE id = $1', [boot.user.id]);
   const c9 = await A.login({ email: 'mfa@example.test', password: 'Token-Basket-4q!z' });
-  const s = await A.verifyMfa({ challenge: c9.challenge, code: totpAt(secret, Date.now() + 60000) });
+  const s = await A.verifyMfa({ challenge: c9.challenge, code: totpAt(secret) });
   await fails(() => A.disableMfa({ userId: boot.user.id, password: 'wrong-pass-1234' }), 'EBADCREDENTIALS', 'wrong password');
   await A.disableMfa({ userId: boot.user.id, password: 'Token-Basket-4q!z' });
   assert.equal(await A.validateSession(s.session.token), null, 'sessions must be revoked');
