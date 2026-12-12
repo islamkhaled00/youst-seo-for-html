@@ -21,6 +21,9 @@ const Pool = pg.Pool || pg.default.Pool;
 const admin = new Pool({ connectionString: url, max: 1 });
 await admin.query('DROP TABLE IF EXISTS youst_pages, youst_revisions, youst_meta, youst_schema_versions CASCADE');
 
+// the SEO policies reference websites(org_id) — the identity schema must exist first
+execFileSync('node', ['packages/youst-auth/src/migrate.mjs', '--url', url], { stdio: 'inherit' });
+
 const { openStore } = await import('../packages/youst-store/src/index.mjs');
 const owner = await openStore(url);          // creates the schema
 if (owner.close) await owner.close();
