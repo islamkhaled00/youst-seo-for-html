@@ -82,6 +82,12 @@ try {
   const ua = await login(A, 'a@tenant.test');
   const ub = await login(B, 'b@tenant.test');
 
+  const diag = await admin.query(`SELECT p.id AS page_id, p.website_id, w.id AS matched_website_id, w.org_id
+                                    FROM youst_pages p LEFT JOIN websites w ON w.id = p.website_id ORDER BY p.id`);
+  console.log('DIAG fixtures', JSON.stringify(diag.rows));
+  const role = await admin.query('SELECT current_user AS role');
+  console.log('DIAG admin role', role.rows[0].role);
+
   await ok('each tenant lists only its own pages', async () => {
     const ra = await call(A, 'websites/web_a/pages', { headers: { cookie: ua.cookie } });
     const ids = (await ra.json()).rows.map((x) => x.id);
