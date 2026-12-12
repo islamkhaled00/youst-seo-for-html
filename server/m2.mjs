@@ -31,7 +31,8 @@ export async function startServer({ env = process.env } = {}) {
   const identity = cfg.identityKind === 'postgres'
     ? await openSqlIdentity(cfg.storage)
     : await openIdentity(identityDir);
-  const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
+  const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'),
+    { ensureSchema: env.YOUST_ENSURECHEMA !== '0' });
 
   // PostgreSQL mode must not rely on a process-local limiter
   // A superuser or BYPASSRLS role makes every RLS guarantee meaningless.

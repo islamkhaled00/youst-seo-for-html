@@ -60,7 +60,11 @@ export class PostgresStore extends BaseStore {
     this.pool = null;
     this._snapshot = new Map();
     this._revSnapshot = new Set();
+    this._ensureSchema = options.ensureSchema !== false;
   }
+
+  set ensureSchema(v) { this._ensureSchema = v; }
+  get ensureSchema() { return this._ensureSchema !== false; }
 
   async _pg() {
     if (!this.pool) {
@@ -78,8 +82,11 @@ export class PostgresStore extends BaseStore {
 
   async _load() {
     const pool = await this._pg();
-    await pool.query(PG_DDL);
-    await pool.query('INSERT INTO youst_schema_versions (version, note) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING', [SCHEMA_VERSION, 'base schema']);
+    // A restricted runtime role cannot (and must not) create schema objects.
+    if (this._ensureSchema !== false) {
+      await pool.query(PG_DDL);
+      await pool.query('INSERT INTO youst_schema_versions (version, note) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING', [SCHEMA_VERSION, 'base schema']);
+    }
 
     const meta = await pool.query('SELECT key, value FROM youst_meta');
     const m = Object.fromEntries(meta.rows.map((r) => [r.key, r.value]));
@@ -101,6 +108,7 @@ export class PostgresStore extends BaseStore {
   async refresh() {
     this._snapshot = new Map();
     this._revSnapshot = new Set();
+    this._ensureSchema = options.ensureSchema !== false;
     this.state = null;
     await this._load();
     return this;

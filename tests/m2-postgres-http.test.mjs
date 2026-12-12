@@ -50,7 +50,7 @@ execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Obje
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
 const srv = await startServer({ env: {
-  YOUST_DATA: work, YOUST_STORAGE: runtimeUrl, YOUST_PORT: '0', YOUST_IDENTITY: 'postgres',
+  YOUST_DATA: work, YOUST_STORAGE: runtimeUrl, YOUST_ENSURECHEMA: '0', YOUST_PORT: '0', YOUST_IDENTITY: 'postgres',
   YOUST_ALLOWED_ORIGINS: '', YOUST_PUBLIC_URL: 'http://127.0.0.1',
 } });
 
