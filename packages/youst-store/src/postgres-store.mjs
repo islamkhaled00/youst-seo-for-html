@@ -136,14 +136,14 @@ export class PostgresStore extends BaseStore {
           ${websiteId ? 'WHERE website_id = $3' : ''}
           ORDER BY id LIMIT $1 OFFSET $2`,
         websiteId ? [limit, offset, websiteId] : [limit, offset]);
-      return { rows: r.rows.map((x) => x.record), total: r.rows.length };
+      return { rows: r.rows.map((x) => Object.assign({ id: x.id }, x.record)), total: r.rows.length };
     });
   }
 
   async getTenant(orgIds, id) {
     return this.withTenant(orgIds, async (c) => {
       const r = await c.query('SELECT record FROM youst_pages WHERE id = $1', [id]);
-      return r.rows[0] ? r.rows[0].record : null;
+      return r.rows[0] ? Object.assign({ id: r.rows[0].id || id }, r.rows[0].record) : null;
     });
   }
 
