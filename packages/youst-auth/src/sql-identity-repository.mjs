@@ -400,7 +400,8 @@ export class SqlIdentityRepository {
     if (!permissions.length) throw err('EPERM', 'permissions required');
     const k = newApiKey();
     const expires = new Date(Date.now() + expiresInMs).toISOString();
-    await this.tx(async (c) => {
+    // the caller already proved membership of orgId; the row is written inside that tenant
+    await this.withTenant([orgId], async (c) => {
       await c.query(
         `INSERT INTO api_keys (id, org_id, website_id, name, prefix, secret_hash, permissions, ip_allow, rate_per_min, expires_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10)`,
@@ -449,7 +450,7 @@ export class SqlIdentityRepository {
   /* ---------------- E. invitations / resets (single use, atomic) ---------------- */
   async invite({ email, orgId, websiteId = null, role = 'content_editor', actorId, requestId = null }) {
     const token = newToken();
-    await this.tx(async (c) => {
+    await this.withTenant([orgId], async (c) => {
       await c.query(
         'INSERT INTO invitations (id, email, org_id, website_id, role, token_hash, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7)',
         [shortId('inv_'), String(email).toLowerCase(), orgId, websiteId, role, sha(token), new Date(Date.now() + TTL.inviteMs).toISOString()]);
