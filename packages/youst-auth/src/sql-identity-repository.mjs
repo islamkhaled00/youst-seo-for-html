@@ -126,7 +126,7 @@ export class SqlIdentityRepository {
     if (orgIds && orgIds.length) {
       return this.withTenant(orgIds, async (c) => {
         const q = await c.query(`SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
-                                   FROM audit_logs ORDER BY seq DESC LIMIT $1`, [limit]);
+                                   FROM audit_logs WHERE org_id IS NULL OR org_id = ANY($1::text[]) ORDER BY seq DESC LIMIT $2`, [orgIds, limit]);
         return q.rows.map((r) => ({ seq: Number(r.seq), actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id, resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result, requestId: r.request_id, at: r.at }));
       });
     }
@@ -407,7 +407,7 @@ export class SqlIdentityRepository {
   async listApiKeys({ orgIds = null } = {}) {
     const sql = `SELECT id, name, prefix, org_id, website_id, permissions, created_at, expires_at, last_used_at, revoked_at
                    FROM api_keys ORDER BY created_at DESC`;
-    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, (c) => c.query(sql)) : await this.q(sql);
+    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, (c) => c.query(sql.replace('ORDER BY', 'WHERE org_id = ANY($1::text[]) ORDER BY'), [orgIds])) : await this.q(sql);
     return r.rows.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, createdAt: k.created_at, expiresAt: k.expires_at, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at }));
   }
 
@@ -485,7 +485,8 @@ export class SqlIdentityRepository {
   }
 
   async listOrgs({ orgIds = null } = {}) {
-    const run = async (client) => client.query('SELECT id, name, created_at FROM organizations ORDER BY created_at');
+    const run = async (client) => client.query(
+      'SELECT id, name, created_at FROM organizations WHERE id = ANY($1::text[]) ORDER BY created_at', [orgIds]);
     const r = orgIds && orgIds.length ? await this.withTenant(orgIds, run) : await run(await this._pg());
     return r.rows.map((o) => ({ id: o.id, name: o.name, createdAt: o.created_at }));
   }
