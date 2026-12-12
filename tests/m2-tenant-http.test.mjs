@@ -62,6 +62,7 @@ function startChild() {
       const line = out.split('\n').find((l) => l.trim().startsWith('{'));
       if (line) { p.stdout.off('data', onData); resolve({ proc: p, url: JSON.parse(line).url }); }
     };
+    p.stdout.on('data', (d) => { process.stdout.write('[child] ' + d); });
     p.stdout.on('data', onData);
     p.on('exit', (c) => reject(new Error('child exited ' + c + ' :: ' + out.slice(0, 200))));
     setTimeout(() => reject(new Error('timeout')), 30000);
