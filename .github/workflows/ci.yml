@@ -41,6 +41,11 @@ jobs:
     name: real postgres
     runs-on: ubuntu-latest
     services:
+      mailpit:
+        image: axllent/mailpit:v1.20
+        ports:
+          - 1025:1025
+          - 8025:8025
       pg:
         image: postgres:16-alpine
         env:
@@ -77,6 +82,12 @@ jobs:
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+      - name: SMTP delivery via Mailpit (templates, links, failures)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break || sleep 1; done
+          YOUST_SMTP_URL="smtp://127.0.0.1:1025" YOUST_MAIL_FROM="Youst SEO <no-reply@youst.test>" \
+          YOUST_PUBLIC_URL="https://app.example.com" MAILPIT_URL="http://127.0.0.1:8025" \
+            node scripts/verify-mail.mjs
       - name: MFA over HTTP (enroll → challenge → TOTP/recovery → disable)
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mfa_http' || true
