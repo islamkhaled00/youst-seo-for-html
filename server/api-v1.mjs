@@ -434,6 +434,12 @@ export async function createApi({ identity, store, config = {}, limiter = null }
   });
 
   /* ---- pages / metadata ---- */
+  // Number(null) === 0 → a missing query param must fall back to the default,
+  // never to LIMIT 0 (that silently returns an empty list).
+  const pageNum = (v, dflt, max = 500) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.min(n, max) : dflt;
+  };
   const orgIdsOf = (ctx) => [...new Set((ctx.memberships || []).map((m) => m.orgId))];
   const tenantCapable = () => typeof store.putTenant === 'function' && typeof store.listTenant === 'function';
 
@@ -449,7 +455,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
       });
       return { rows: out.rows.map(summary), total: out.total, websiteId: p.wid };
     }
-    const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
+    const { rows, total } = store.list({ limit: pageNum(ctx.url.searchParams.get('limit'), 50), offset: pageNum(ctx.url.searchParams.get('offset'), 0, 1000000) });
     const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
     return { rows: mine.map(summary), total, websiteId: p.wid };
   });
@@ -563,7 +569,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
   /* ---- audit ---- */
   add('GET', 'audit', 'audit.read', async (ctx) => {
     const orgIds = [...new Set(ctx.memberships.map((m) => m.orgId))];
-    const rows = (await identity.listAudit({ orgIds, limit: num(ctx.url.searchParams.get('limit'), 100) }))
+    const rows = (await identity.listAudit({ orgIds, limit: pageNum(ctx.url.searchParams.get('limit'), 100) }))
       .filter((e) => !e.orgId || orgIds.includes(e.orgId));
     return { rows, total: rows.length, chain: await identity.verifyAuditChain() };
   });

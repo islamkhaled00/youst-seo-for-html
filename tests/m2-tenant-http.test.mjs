@@ -97,6 +97,13 @@ try {
     assert.deepEqual((await rb.json()).rows.map((x) => x.id), ['page_b']);
   });
 
+  await ok('omitted pagination params are defaults, never LIMIT 0 (regression)', async () => {
+    const r = await call(A, 'websites/web_a/pages?limit=&offset=', { headers: { cookie: ua.cookie } });
+    const j = await r.json();
+    assert.equal(r.status, 200);
+    assert.deepEqual(j.rows.map((x) => x.id), ['page_a']);
+  });
+
   await ok('tenant A cannot read tenant B’s existing page or revisions (404)', async () => {
     const p2 = await call(A, 'websites/web_b/pages/page_b', { headers: { cookie: ua.cookie } });
     assert.equal(p2.status, 404);
