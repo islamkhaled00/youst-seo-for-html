@@ -434,8 +434,15 @@ export async function createApi({ identity, store, config = {}, limiter = null }
   });
 
   /* ---- pages / metadata ---- */
+  const orgIdsOf = (ctx) => [...new Set((ctx.memberships || []).map((m) => m.orgId))];
+  const tenantCapable = () => typeof store.putTenant === 'function' && typeof store.listTenant === 'function';
+
   add('GET', 'websites/:wid/pages', 'metadata.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.read');
+    if (tenantCapable()) {
+      const out = await store.listTenant(orgIdsOf(ctx), { limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0), websiteId: p.wid });
+      return { rows: out.rows.map(summary), total: out.total, websiteId: p.wid };
+    }
     const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
     const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
     return { rows: mine.map(summary), total, websiteId: p.wid };
@@ -443,7 +450,9 @@ export async function createApi({ identity, store, config = {}, limiter = null }
 
   add('GET', 'websites/:wid/pages/:pid', 'metadata.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.read');
-    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     ctx.res.setHeader('etag', '"v' + rec.version + '"');
     return { record: rec, resolved: resolveMetadata(rec, store.getSite(), {}) };
@@ -451,7 +460,9 @@ export async function createApi({ identity, store, config = {}, limiter = null }
 
   add('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.edit');
-    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     const b = await body(ctx.req);
     const ifMatch = ctx.req.headers['if-match'];
@@ -462,24 +473,32 @@ export async function createApi({ identity, store, config = {}, limiter = null }
       if ((k === 'title' || k === 'description') && typeof v === 'string' && v.length > 500) throw Object.assign(new Error('too long'), { code: 'EVALID' });
     }
     const states = Object.assign({}, rec.states, Object.fromEntries(Object.keys(fields).map((k) => [k, 'override'])));
-    const r = await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected });
+    const r = tenantCapable()
+      ? await store.putTenant(orgIdsOf(ctx), Object.assign({}, rec, fields, { id: rec.id, states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected })
+      : await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected });
     ctx.res.setHeader('etag', '"v' + r.record.version + '"');
     return { record: r.record, revision: r.revision && r.revision.id };
   });
 
   add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'revision.read');
-    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
-    return { rows: store.history(rec.id) };
+    return { rows: tenantCapable() ? await store.historyTenant(orgIdsOf(ctx), rec.id) : store.history(rec.id) };
   });
 
   add('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'revision.rollback');
-    const rec = store.get(p.pid) || store.byUrl(p.pid);
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     const b = await body(ctx.req);
-    const r = await store.rollback(rec.id, b.revisionId, { actor: ctx.user.id });
+    const r = tenantCapable()
+      ? await store.rollbackTenant(orgIdsOf(ctx), rec.id, b.revisionId, { actor: ctx.user.id })
+      : await store.rollback(rec.id, b.revisionId, { actor: ctx.user.id });
     return { record: r.record, revision: r.revision && r.revision.id };
   });
 
