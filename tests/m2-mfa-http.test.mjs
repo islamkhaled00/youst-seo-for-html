@@ -34,6 +34,12 @@ for (const t of ['mfa_challenges', 'recovery_codes', 'audit_logs', 'login_attemp
 }
 await admin.query('DELETE FROM security_settings');
 
+// the SEO tables must exist before a restricted role opens them
+const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
+const kv = await openStore(url);
+if (kv.close) await kv.close();
+execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
+
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
 const srv = await startServer({ env: {
