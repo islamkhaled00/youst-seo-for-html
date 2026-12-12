@@ -77,6 +77,12 @@ jobs:
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+      - name: distributed security — shared lockout, revocation, single-use tokens, rate limits
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_dist' || true
+          YOUST_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_dist" node scripts/verify-distributed.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: RLS — restricted runtime role, tenant isolation, pool-context leakage
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_rls' || true
