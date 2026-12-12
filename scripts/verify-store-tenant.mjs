@@ -86,6 +86,43 @@ await ok('a write inside the tenant scope is allowed, outside is not', async () 
     /row-level security|violates/i);
 });
 
+// ---- Increment B: tenant-aware reads (no snapshot) ----
+await ok('listTenant returns only the authorized tenant and filters by website', async () => {
+  const all = await store.listTenant(['org_a']);
+  assert.deepEqual(all.rows.map((r) => r.id).sort(), ['p_a', 'p_a2']);
+  const only = await store.listTenant(['org_a'], { websiteId: 'web_a' });
+  assert.ok(only.rows.every((r) => r.websiteId === 'web_a'));
+  const none = await store.listTenant(['org_b'], { websiteId: 'web_a' });
+  assert.equal(none.rows.length, 0, 'website filter must not cross tenants');
+});
+
+await ok('getTenant / byUrlTenant cannot read another tenant row', async () => {
+  assert.equal((await store.getTenant(['org_a'], 'p_a')).id, 'p_a');
+  assert.equal(await store.getTenant(['org_a'], 'p_b'), null);
+  assert.equal(await store.byUrlTenant(['org_b'], '/p_a'), null);
+  assert.equal((await store.byUrlTenant(['org_b'], '/p_b')).id, 'p_b');
+});
+
+await ok('historyTenant is scoped to the tenant', async () => {
+  const own = await store.historyTenant(['org_a'], 'p_a');
+  assert.ok(Array.isArray(own));
+  const foreign = await store.historyTenant(['org_a'], 'p_b');
+  assert.equal(foreign.length, 0, 'foreign history must be empty');
+});
+
+await ok('tenant reads reject an empty scope', async () => {
+  await assert.rejects(() => store.listTenant([], {}), /no authorized tenant context/);
+  await assert.rejects(() => store.getTenant(null, 'p_a'), /no authorized tenant context/);
+});
+
+await ok('reads observe an external commit without refresh()', async () => {
+  await admin.query(
+    `INSERT INTO youst_pages (id, website_id, content_type, url, version, record)
+     VALUES ('p_a3','web_a','page','/p_a3',1,'{"id":"p_a3","websiteId":"web_a","title":"fresh"}')`);
+  const rows = await store.listTenant(['org_a']);
+  assert.ok(rows.rows.some((r) => r.id === 'p_a3'), 'a new committed row must be visible immediately');
+});
+
 if (store.close) await store.close();
 await admin.end();
 console.log('\nALL ' + n + ' STORE-TENANT CHECKS PASSED');

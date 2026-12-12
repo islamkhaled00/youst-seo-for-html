@@ -128,6 +128,39 @@ export class PostgresStore extends BaseStore {
     }
   }
 
+  /* ---- Increment B: tenant-aware reads, no snapshot, no process memory ---- */
+  async listTenant(orgIds, { limit = 50, offset = 0, websiteId = null } = {}) {
+    return this.withTenant(orgIds, async (c) => {
+      const r = await c.query(
+        `SELECT id, record FROM youst_pages
+          ${websiteId ? 'WHERE website_id = $3' : ''}
+          ORDER BY id LIMIT $1 OFFSET $2`,
+        websiteId ? [limit, offset, websiteId] : [limit, offset]);
+      return { rows: r.rows.map((x) => x.record), total: r.rows.length };
+    });
+  }
+
+  async getTenant(orgIds, id) {
+    return this.withTenant(orgIds, async (c) => {
+      const r = await c.query('SELECT record FROM youst_pages WHERE id = $1', [id]);
+      return r.rows[0] ? r.rows[0].record : null;
+    });
+  }
+
+  async byUrlTenant(orgIds, url) {
+    return this.withTenant(orgIds, async (c) => {
+      const r = await c.query('SELECT record FROM youst_pages WHERE url = $1 LIMIT 1', [url]);
+      return r.rows[0] ? r.rows[0].record : null;
+    });
+  }
+
+  async historyTenant(orgIds, pageId) {
+    return this.withTenant(orgIds, async (c) => {
+      const r = await c.query('SELECT record FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC', [pageId]);
+      return r.rows.map((x) => x.record);
+    });
+  }
+
   /** Reload authoritative state from the database (no stale process-local view). */
   async refresh() {
     this._snapshot = new Map();
