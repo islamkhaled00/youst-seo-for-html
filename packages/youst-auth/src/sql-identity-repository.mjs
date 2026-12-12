@@ -485,9 +485,10 @@ export class SqlIdentityRepository {
   }
 
   async listOrgs({ orgIds = null } = {}) {
-    const run = async (client) => client.query(
-      'SELECT id, name, created_at FROM organizations WHERE id = ANY($1::text[]) ORDER BY created_at', [orgIds]);
-    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, run) : await run(await this._pg());
+    const sql = 'SELECT id, name, created_at FROM organizations ORDER BY created_at';
+    const r = orgIds && orgIds.length
+      ? await this.withTenant(orgIds, (c) => c.query('SELECT id, name, created_at FROM organizations WHERE id = ANY($1::text[]) ORDER BY created_at', [orgIds]))
+      : await this.q(sql);
     return r.rows.map((o) => ({ id: o.id, name: o.name, createdAt: o.created_at }));
   }
 
