@@ -25,7 +25,7 @@ const { openStore } = await import('../packages/youst-store/src/index.mjs');
 const owner = await openStore(url);          // creates the schema
 if (owner.close) await owner.close();
 const { execFileSync } = await import('node:child_process');
-execFileSync('node', ['scripts/apply-seo-rls.mjs'], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
+execFileSync('node', ['scripts/apply-seo-rls.mjs'], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'inherit' });
 
 await admin.query("INSERT INTO organizations (id,name) VALUES ('org_a','A'),('org_b','B') ON CONFLICT DO NOTHING");
 await admin.query("INSERT INTO websites (id,org_id,name) VALUES ('web_a','org_a','A'),('web_b','org_b','B') ON CONFLICT DO NOTHING");
