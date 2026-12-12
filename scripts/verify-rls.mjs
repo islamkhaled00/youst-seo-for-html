@@ -32,11 +32,13 @@ const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
 /* ---------- superuser: schema, roles, fixtures ---------- */
 const admin = new Pool({ connectionString: url, max: 1 });
-await admin.query('DROP OWNED BY youst_runtime').catch(() => {});
-await admin.query('DROP ROLE IF EXISTS youst_runtime').catch(() => {});
-await admin.query('DROP ROLE IF EXISTS youst_migrator').catch(() => {});
-await admin.query('CREATE ROLE youst_migrator LOGIN');
-await admin.query("CREATE ROLE youst_runtime LOGIN PASSWORD '" + String(pw || 'ci-runtime').replace(/'/g, "''") + "'");
+// Roles are cluster-scoped: an earlier CI step may already have created them
+// (as NOLOGIN) while migrating another database.
+const safePw = String(pw || 'ci-runtime').replace(/'/g, "''");
+await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_migrator') THEN CREATE ROLE youst_migrator LOGIN; END IF; END $$");
+await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END $$");
+await admin.query("ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '" + safePw + "'");
+await admin.query('ALTER ROLE youst_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE');
 
 execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 
