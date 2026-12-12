@@ -35,7 +35,8 @@ function parseUrl(url) {
     host: u.hostname,
     port: Number(u.port || (secure ? 465 : 587)),
     secure,
-    requireTLS: !secure && u.searchParams.get('starttls') !== '0',
+    // STARTTLS only when the deployment asks for it (Mailpit is plaintext)
+    requireTLS: !secure && u.searchParams.get('starttls') === '1',
     auth: u.username ? { user: decodeURIComponent(u.username), pass: decodeURIComponent(u.password) } : undefined,
     tls: { rejectUnauthorized: u.searchParams.get('insecure') !== '1' },
   };
