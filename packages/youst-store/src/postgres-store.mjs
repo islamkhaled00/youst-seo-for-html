@@ -104,6 +104,30 @@ export class PostgresStore extends BaseStore {
     for (const row of revs.rows) { this.state.revisions.push(row.record); this._revSnapshot.add(row.id); }
   }
 
+  /**
+   * Run `fn(client)` on ONE pooled connection inside a transaction whose tenant
+   * context is the authorized organization set. PostgreSQL RLS then filters every
+   * protected table. Empty scope is denied by construction.
+   */
+  async withTenant(orgIds, fn) {
+    const ids = (orgIds || []).filter((x) => typeof x === 'string' && x);
+    if (!ids.length) throw Object.assign(new Error('no authorized tenant context'), { code: 'ENOTENANT' });
+    const pool = await this._pg();
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.org_ids', $1, true)", [ids.join(',')]);
+      const out = await fn(client);
+      await client.query('COMMIT');
+      return out;
+    } catch (e) {
+      try { await client.query('ROLLBACK'); } catch {}
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
   /** Reload authoritative state from the database (no stale process-local view). */
   async refresh() {
     this._snapshot = new Map();
