@@ -395,10 +395,10 @@ export async function createApi({ identity, store, config = {}, limiter = null }
         vars: { app: api.config.publicUrl || 'Youst SEO', role: b.role || 'content_editor', url: link('/accept-invite', r.token) } });
       delivery = mail.ok ? 'email' : 'failed';
     }
-    const body = { invited: b.email, delivery };
+    const payload = { invited: b.email, delivery };
     // local development only: SMTP unset and not production — the caller needs the token
-    if (!smtpConfigured() && !api.config.production) body.devToken = r.token;
-    return { status: 201, body };
+    if (!smtpConfigured() && !api.config.production) payload.devToken = r.token;
+    return { status: 201, body: payload };
   });
 
   add('POST', 'auth/accept-invite', null, async (ctx) => {
