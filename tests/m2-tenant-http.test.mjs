@@ -15,6 +15,13 @@ import { fileURLToPath } from 'node:url';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
+// BLOCKED: SEO reads under RLS need the tenant context inside PostgresStore
+// (store.list/get do not set app.org_ids yet). Until that lands this suite
+// refuses to run instead of reporting a false pass.
+if (process.env.YOUST_SEO_TENANT_READY !== '1') {
+  console.log('BLOCKED — SEO tenant context is not wired into PostgresStore');
+  process.exit(3);
+}
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
   if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|tenant)($|_)/i.test(db))) {

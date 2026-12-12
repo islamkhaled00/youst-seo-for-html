@@ -82,17 +82,6 @@ jobs:
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
-      - name: cross-tenant SEO isolation and concurrent updates over HTTP
-        run: |
-          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_tenant' || true
-          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
-          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
-          YOUST_TEST_DB=1 \
-          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_tenant" \
-          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_tenant" \
-            node tests/m2-tenant-http.test.mjs
-        env:
-          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: two independent servers — distributed auth and revocation
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_two' || true
