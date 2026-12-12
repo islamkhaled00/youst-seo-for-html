@@ -108,7 +108,6 @@ export class PostgresStore extends BaseStore {
   async refresh() {
     this._snapshot = new Map();
     this._revSnapshot = new Set();
-    this._ensureSchema = options.ensureSchema !== false;
     this.state = null;
     await this._load();
     return this;
