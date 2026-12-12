@@ -132,11 +132,11 @@ export class PostgresStore extends BaseStore {
   async listTenant(orgIds, { limit = 50, offset = 0, websiteId = null } = {}) {
     return this.withTenant(orgIds, async (c) => {
       const r = await c.query(
-        `SELECT id, record FROM youst_pages
+        `SELECT id, website_id, record FROM youst_pages
           ${websiteId ? 'WHERE website_id = $3' : ''}
           ORDER BY id LIMIT $1 OFFSET $2`,
         websiteId ? [limit, offset, websiteId] : [limit, offset]);
-      return { rows: r.rows.map((x) => Object.assign({ id: x.id }, x.record)), total: r.rows.length };
+      return { rows: r.rows.map((x) => Object.assign({ id: x.id, websiteId: x.website_id }, x.record)), total: r.rows.length };
     });
   }
 
