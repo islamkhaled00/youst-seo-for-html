@@ -71,7 +71,8 @@
 - ✅ **`pg-rate-limit.mjs`** + `verify-distributed.mjs` — **7/7**: قفل مشترك بين عميلين · إلغاء جلسات عبر العملاء · إلغاء مفتاح API عبر العملاء · **دعوة/استعادة: فائز واحد فقط** تحت `Promise.allSettled` · حدّ معدل موزّع (10 من 20 تمرّ بالضبط) · سلسلة تدقيق تبقى سليمة تحت 20 كاتباً متزامناً.
 - ✅ **تزامن SEO بعمليتين مستقلتين** — `postgres-store` يفرض الشرط في القاعدة (`WHERE version = EXCLUDED.version - 1`) ويرمي `ECONFLICT` عند 0 صفوف؛ **6/6** في CI: فائز واحد، لا lost update، كاتب قديم يُرفض بلا تغيير النسخة، `refresh()` يقرأ commit خارجياً، مراجعات فريدة بلا أيتام.
 - ✅ **حدّ المعدل مربوط بالخادم**: `createApi({limiter})`، `server/m2.mjs` يفتح `PgRateLimiter` عند postgres، واختبار HTTP يؤكد `srv.limiter.constructor.name === 'PgRateLimiter'` ووجود صفوف في `rate_limits`.
-- ⬜ **سياق المستأجر في التطبيق** (آخر بند في WP-B): `set_config('app.org_ids', …)` داخل معاملة المستودع + تمرير المؤسسات من العضوية الموثَّقة، وعدم الاعتماد على معرّف من العميل. الـRLS نفسه مُثبت (9/9) لكن التطبيق ما زال يتصل بدور يملك الجداول.
+- ✅ **سياق المستأجر مربوط**: `withTenant(orgIds, fn)` يضبط `set_config('app.org_ids', …, true)` في **نفس المعاملة**، ويُستخدم في `listOrgs/listApiKeys/listAudit/getWebsite`، والمؤسسات تأتي من **العضوية الموثَّقة** فقط (`ctx.memberships`) لا من العميل. `server/m2.mjs` يرفض دوراً `superuser/BYPASSRLS` في الإنتاج ويلوّغ تحذيراً محلياً.
+- ⬜ **تشغيل التطبيق نفسه بدور `youst_runtime`** (آخر بند لـWP-B): لا يزال الخادم يتصل بصلاحية المالك في CI، لذا حماية RLS للتطبيق غير مُثبتة بعد؛ المطلوب: تشغيل `tests/m2-postgres-http.test.mjs` بعنوان `youst_runtime` + منح GRANT على جداول SEO (`youst_pages/youst_revisions`) + RLS عليها.
 - ⬜ multi-instance (يُفتح فقط بعد WP-D).
 
 ### WP-C — إكمال المصادقة
