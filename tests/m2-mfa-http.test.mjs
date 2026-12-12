@@ -138,9 +138,12 @@ try {
   });
 
   await ok('disabling MFA over HTTP requires the password and revokes sessions', async () => {
+    // clear the replay marker (the previous step is already consumed)
+    await admin.query('UPDATE users SET totp_step = NULL');
     const l = await post('auth/login', { email: 'mfahttp@example.test', password: 'Quartz-Orbit-9n!v' });
     const ch = (await l.json()).challenge;
-    const v = await post('auth/mfa/verify', { challenge: ch, code: totpAt(secret, Date.now() + 60000) });
+    const v = await post('auth/mfa/verify', { challenge: ch, code: totpAt(secret) });
+    assert.equal(v.status, 200, 'second factor must complete first');
     const c = (v.headers.get('set-cookie') || '').split(';')[0];
     const j = await v.json();
     const bad = await post('auth/mfa/disable', { password: 'wrong-password-1' }, { cookie: c, 'x-csrf-token': j.csrf });
