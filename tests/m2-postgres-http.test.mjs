@@ -52,8 +52,9 @@ const api = (p, opts = {}) => fetch(srv.url + '/api/v1/' + p, opts);
 let cookie = '';
 
 try {
-  await ok('the running server uses the normalized repository', async () => {
+  await ok('the running server uses the normalized repository + shared rate limiter', async () => {
     assert.equal(srv.identity.constructor.name, 'SqlIdentityRepository');
+    assert.equal(srv.limiter && srv.limiter.constructor.name, 'PgRateLimiter', 'rate limiting must be PostgreSQL-backed');
     const r = await api('readyz');
     assert.equal(r.status, 200);
   });
@@ -115,6 +116,13 @@ try {
     assert.equal(c.rows[0].c, 3);
   });
 
+  await ok('rate limits are persisted in PostgreSQL, not in process memory', async () => {
+    const p3 = new Pool({ connectionString: url, max: 1 });
+    const r = await p3.query('SELECT count(*)::int AS c FROM rate_limits');
+    await p3.end();
+    assert.ok(r.rows[0].c >= 1, 'the shared limiter must have written a bucket');
+  });
+
   await ok('logout revokes the session server-side', async () => {
     const r = await api('auth/logout', { method: 'POST', headers: { cookie, 'x-csrf-token': globalThis.__csrf || '' } });
     assert.ok([200, 204].includes(r.status), 'logout status ' + r.status);
@@ -126,6 +134,7 @@ try {
   srv.server.close();
   if (srv.identity && srv.identity.close) await srv.identity.close();
   if (srv.store && srv.store.close) await srv.store.close();
+  if (srv.limiter && srv.limiter.close) await srv.limiter.close();
 }
 
 fs.rmSync(work, { recursive: true, force: true });

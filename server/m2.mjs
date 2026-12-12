@@ -12,6 +12,7 @@ import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
 import { openIdentity } from '../packages/youst-auth/src/index.mjs';
 import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
+import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
 import { openStore } from '@youst/store';
 
 export async function startServer({ env = process.env } = {}) {
@@ -32,7 +33,9 @@ export async function startServer({ env = process.env } = {}) {
     : await openIdentity(identityDir);
   const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
 
-  const api = await createApi({ identity, store, config: cfg });
+  // PostgreSQL mode must not rely on a process-local limiter
+  const limiter = cfg.identityKind === 'postgres' ? await PgRateLimiter.open({ connectionString: cfg.storage }) : null;
+  const api = await createApi({ identity, store, config: cfg, limiter });
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
@@ -56,7 +59,7 @@ export async function startServer({ env = process.env } = {}) {
 
   await new Promise((resolve) => server.listen(cfg.port, cfg.host, resolve));
   const addr = server.address();
-  return { server, api, identity, store, cfg, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
+  return { server, api, identity, store, limiter, cfg, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
 }
 
 import { pathToFileURL } from 'node:url';

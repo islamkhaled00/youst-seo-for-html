@@ -17,12 +17,12 @@ const SESSION_COOKIE = 'yse_sid';
 
 
 class Api {
-  constructor({ identity, store, config = {}, routes = [] }) {
+  constructor({ identity, store, config = {}, routes = [], limiter = null }) {
     this.routes = routes;
     this.identity = identity;
     this.store = store;
     this.config = config;
-    this.limiter = new RateLimiter();
+    this.limiter = limiter || new RateLimiter();
     this.startedAt = Date.now();
   }
 
@@ -54,7 +54,7 @@ class Api {
       // rate limits: per identity, stricter for auth-sensitive routes
       const bucket = ctx.apiKey ? 'key:' + ctx.apiKey.id : (ctx.user ? 'user:' + ctx.user.id : 'ip:' + this._ip(req));
       const limit = ctx.apiKey ? ctx.apiKey.rateLimitPerMinute : 600;
-      const rl = this.limiter.hit(bucket, limit);
+      const rl = await this.limiter.hit(bucket, limit);
       if (!rl.ok) {
         res.setHeader('retry-after', String(rl.retryAfterSec));
         return this._json(res, 429, { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId } }, requestId);
@@ -211,14 +211,14 @@ function parseCookies(header) {
 let _perm;
 function awaitImportPermissions() { return _perm; }   // resolved in createApi
 
-export async function createApi({ identity, store, config = {} }) {
+export async function createApi({ identity, store, config = {}, limiter = null }) {
   const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
   _perm = { authorize };
   // per-instance routing: two servers in one process never share handlers
   const routes = [];
   const add = (method, pattern, permission, handler, opts = {}) =>
     routes.push({ method, parts: pattern.split('/').filter(Boolean), permission, handler, ...opts });
-  const api = new Api({ identity, store, config, routes });
+  const api = new Api({ identity, store, config, routes, limiter });
 
   /* ---- health (no auth, no internals) ---- */
   add('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
@@ -280,7 +280,7 @@ export async function createApi({ identity, store, config = {} }) {
   add('POST', 'auth/login', null, async (ctx) => {
     const b = await body(ctx.req);
     const ip = api._ip(ctx.req);
-    const rl = api.limiter.hit('login:' + ip, 10, 60000);
+    const rl = await api.limiter.hit('login:' + ip, 10, 60000);
     if (!rl.ok) { ctx.res.setHeader('retry-after', String(rl.retryAfterSec)); return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } }; }
     const r = await identity.login({ email: b.email, password: b.password, ip, ua: String(ctx.req.headers['user-agent'] || ''), requestId: ctx.requestId });
     ctx.res.setHeader('set-cookie', api.cookie(r.session.token, { maxAgeSec: 12 * 3600 }));
@@ -314,7 +314,7 @@ export async function createApi({ identity, store, config = {} }) {
 
   add('POST', 'auth/reset-request', null, async (ctx) => {
     const b = await body(ctx.req);
-    const rl = api.limiter.hit('reset:' + api._ip(ctx.req), 5, 300000);
+    const rl = await api.limiter.hit('reset:' + api._ip(ctx.req), 5, 300000);
     if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId: ctx.requestId } } };
     const out = await identity.requestPasswordReset({ email: b.email });
     // In production the token is emailed. Without a configured mail provider we
