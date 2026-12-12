@@ -115,8 +115,16 @@ try {
     const cf = await post(A, 'auth/mfa/confirm', { code: totpAt(secret) }, { cookie, 'x-csrf-token': j.csrf });
     assert.equal(cf.status, 201, await cf.text());
 
-    const chA = (await (await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' })).json()).challenge;
-    const chB = (await (await post(B, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' })).json()).challenge;
+    const mfaRow = await admin.query("SELECT totp_enabled, totp_secret IS NOT NULL AS has_secret, totp_step FROM users WHERE email='two@example.test'");
+    console.log('DIAG mfa', JSON.stringify(mfaRow.rows[0]));
+    const ra = await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const ja = await ra.json();
+    console.log('DIAG loginA', JSON.stringify({ status: ra.status, mfa: !!ja.mfaRequired, code: ja.error && ja.error.code, cookie: !!(ra.headers.get('set-cookie')) }));
+    const rb = await post(B, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const jb = await rb.json();
+    console.log('DIAG loginB', JSON.stringify({ status: rb.status, mfa: !!jb.mfaRequired, code: jb.error && jb.error.code, cookie: !!(rb.headers.get('set-cookie')) }));
+    const chA = ja.challenge;
+    const chB = jb.challenge;
     assert.ok(chA && chB, 'both servers must issue an MFA challenge');
 
     const code = totpAt(secret, Date.now() + 30000);
