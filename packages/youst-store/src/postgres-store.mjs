@@ -131,7 +131,7 @@ export class PostgresStore extends BaseStore {
   /* ---- Increment B: tenant-aware reads, no snapshot, no process memory ---- */
   async listTenant(orgIds, { limit = 50, offset = 0, websiteId = null } = {}) {
     return this.withTenant(orgIds, async (c) => {
-      console.log('DIAG sql', JSON.stringify({
+      console.log('DIAG sql', 'pid=' + process.pid, JSON.stringify({
         orgIds, websiteId,
         ctx: (await c.query("SELECT current_setting('app.org_ids', true) AS ids, current_user AS u, current_database() AS db")).rows[0],
         unfiltered: (await c.query('SELECT count(*)::int AS c FROM youst_pages')).rows[0].c,

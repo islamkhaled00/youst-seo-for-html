@@ -442,6 +442,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     console.log('DIAG route', JSON.stringify({ storeClass: store.constructor && store.constructor.name, capable: tenantCapable(), listTenant: typeof store.listTenant, putTenant: typeof store.putTenant, orgIds: orgIdsOf(ctx), memberships: (ctx.memberships || []).length, wid: p.wid }));
     if (tenantCapable()) {
       const out = await store.listTenant(orgIdsOf(ctx), { limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0), websiteId: p.wid });
+      console.log('DIAG out', JSON.stringify({ pid: process.pid, rows: Array.isArray(out.rows) ? out.rows.length : 'no-array', first: out.rows && out.rows[0] ? out.rows[0].id : null, wid: p.wid, orgIds: orgIdsOf(ctx), summary: out.rows && out.rows[0] ? summary(out.rows[0]) : null }));
       return { rows: out.rows.map(summary), total: out.total, websiteId: p.wid };
     }
     const { rows, total } = store.list({ limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0) });
