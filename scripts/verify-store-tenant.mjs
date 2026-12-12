@@ -6,6 +6,7 @@
  *   YOUST_TEST_DB=1 DATABASE_URL=… DATABASE_URL_RUNTIME=… node scripts/verify-store-tenant.mjs
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
@@ -27,7 +28,6 @@ execFileSync('node', ['packages/youst-auth/src/migrate.mjs', '--url', url], { st
 const { openStore } = await import('../packages/youst-store/src/index.mjs');
 const owner = await openStore(url);          // creates the schema
 if (owner.close) await owner.close();
-const { execFileSync } = await import('node:child_process');
 execFileSync('node', ['scripts/apply-seo-rls.mjs'], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'inherit' });
 
 await admin.query("INSERT INTO organizations (id,name) VALUES ('org_a','A'),('org_b','B') ON CONFLICT DO NOTHING");
