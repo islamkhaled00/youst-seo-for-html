@@ -28,6 +28,29 @@ components:
             message: { type: string }
             requestId: { type: string }
 paths:
+  /auth/mfa/enroll:
+    post:
+      summary: Begin TOTP enrollment (returns the provisioning URI once)
+      security: [ { cookieAuth: [] } ]
+      responses: { '200': { description: OK } }
+  /auth/mfa/confirm:
+    post:
+      summary: Confirm enrollment with a TOTP code; returns recovery codes once
+      security: [ { cookieAuth: [] } ]
+      responses: { '201': { description: Enabled }, '400': { description: Bad code } }
+  /auth/mfa/verify:
+    post:
+      summary: Complete a login challenge with a TOTP code
+      responses: { '200': { description: Session issued }, '400': { description: Rejected } }
+  /auth/mfa/recovery:
+    post:
+      summary: Complete a login challenge with a one-time recovery code
+      responses: { '200': { description: Session issued }, '400': { description: Rejected } }
+  /auth/mfa/disable:
+    post:
+      summary: Disable MFA (password required); revokes sessions
+      security: [ { cookieAuth: [] } ]
+      responses: { '200': { description: Disabled }, '401': { description: Wrong password } }
   /health:
     get:
       summary: liveness

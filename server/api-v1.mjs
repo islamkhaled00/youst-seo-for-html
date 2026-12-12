@@ -74,7 +74,7 @@ class Api {
 
       // CSRF for cookie-authenticated mutations (login/setup/logout are exempt:
       // they either have no session yet or only destroy one)
-      const CSRF_EXEMPT = new Set(['auth/login', 'auth/setup', 'auth/logout', 'auth/reset-request', 'auth/reset-consume', 'auth/accept-invite']);
+      const CSRF_EXEMPT = new Set(['auth/login', 'auth/setup', 'auth/logout', 'auth/reset-request', 'auth/reset-consume', 'auth/accept-invite', 'auth/mfa/verify', 'auth/mfa/recovery']);
       const routeKey = match.route.parts.join('/');
       if (ctx.session && !CSRF_EXEMPT.has(routeKey) && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
         const sent = req.headers['x-csrf-token'] || '';
@@ -286,6 +286,10 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     const rl = await api.limiter.hit('login:' + ip, 10, 60000);
     if (!rl.ok) { ctx.res.setHeader('retry-after', String(rl.retryAfterSec)); return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } }; }
     const r = await identity.login({ email: b.email, password: b.password, ip, ua: String(ctx.req.headers['user-agent'] || ''), requestId: ctx.requestId });
+    if (r.mfaRequired) {
+      // no cookie: the account is not authenticated until the second factor passes
+      return { status: 202, body: { mfaRequired: true, challenge: r.challenge } };
+    }
     ctx.res.setHeader('set-cookie', api.cookie(r.session.token, { maxAgeSec: 12 * 3600 }));
     return { user: r.user, csrf: r.session.csrf, session: r.session.id };
   });
@@ -295,6 +299,47 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     await identity.logout({ token, actorId: ctx.user && ctx.user.id });
     ctx.res.setHeader('set-cookie', api.clearCookie());
     return { ok: true };
+  });
+
+  add('POST', 'auth/mfa/enroll', null, async (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
+    const r = await identity.enrollMfa({ userId: ctx.user.id, email: ctx.user.email });
+    return { secret: r.secret, uri: r.uri };
+  });
+
+  add('POST', 'auth/mfa/confirm', null, async (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
+    const b = await body(ctx.req);
+    const r = await identity.confirmMfa({ userId: ctx.user.id, code: b.code });
+    ctx.res.setHeader('set-cookie', api.clearCookie());          // all sessions revoked on enable
+    return { status: 201, body: { enabled: true, recoveryCodes: r.recoveryCodes } };
+  });
+
+  add('POST', 'auth/mfa/verify', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const ip = api._ip(ctx.req);
+    const rl = await api.limiter.hit('mfa:' + ip, 10, 60000);
+    if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } };
+    const r = await identity.verifyMfa({ challenge: b.challenge, code: b.code, ip, ua: String(ctx.req.headers['user-agent'] || ''), requestId: ctx.requestId });
+    ctx.res.setHeader('set-cookie', api.cookie(r.session.token, { maxAgeSec: 12 * 3600 }));
+    return { user: r.user, csrf: r.session.csrf, session: r.session.id };
+  });
+
+  add('POST', 'auth/mfa/recovery', null, async (ctx) => {
+    const b = await body(ctx.req);
+    const rl = await api.limiter.hit('mfa-r:' + api._ip(ctx.req), 10, 60000);
+    if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } };
+    const r = await identity.consumeRecovery({ challenge: b.challenge, code: b.code, ip: api._ip(ctx.req), requestId: ctx.requestId });
+    ctx.res.setHeader('set-cookie', api.cookie(r.session.token, { maxAgeSec: 12 * 3600 }));
+    return { user: r.user, csrf: r.session.csrf, session: r.session.id };
+  });
+
+  add('POST', 'auth/mfa/disable', null, async (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
+    const b = await body(ctx.req);
+    const r = await identity.disableMfa({ userId: ctx.user.id, password: b.password });
+    ctx.res.setHeader('set-cookie', api.clearCookie());
+    return { enabled: r.enabled };
   });
 
   add('POST', 'auth/logout-all', null, async (ctx) => {
