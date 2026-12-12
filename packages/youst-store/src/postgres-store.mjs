@@ -161,6 +161,58 @@ export class PostgresStore extends BaseStore {
     });
   }
 
+  /* ---- Increment C: atomic writes inside the tenant transaction ---- */
+  async putTenant(orgIds, input, { expectedVersion = null, actor = 'system', source = 'manual' } = {}) {
+    const id = input.id;
+    if (!id) throw Object.assign(new Error('id required'), { code: 'EVALID' });
+    return this.withTenant(orgIds, async (c) => {
+      const cur = await c.query('SELECT record, version, website_id FROM youst_pages WHERE id = $1 FOR UPDATE', [id]);
+      const prev = cur.rows[0] || null;
+      if (prev && expectedVersion !== null && Number(prev.version) !== Number(expectedVersion)) {
+        throw Object.assign(new Error('ECONFLICT: version ' + prev.version + ' != ' + expectedVersion), { code: 'ECONFLICT' });
+      }
+      const version = (prev ? Number(prev.version) : 0) + 1;
+      const record = Object.assign({}, prev ? prev.record : {}, input, {
+        id, websiteId: input.websiteId || (prev ? prev.website_id : null), version, modifiedAt: new Date().toISOString(),
+      });
+      const up = await c.query(
+        `INSERT INTO youst_pages (id, website_id, content_type, url, version, record, modified_at)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb, now())
+         ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, record = EXCLUDED.record,
+           url = EXCLUDED.url, website_id = EXCLUDED.website_id, modified_at = now()
+         WHERE youst_pages.version = EXCLUDED.version - 1
+         RETURNING id`,
+        [id, record.websiteId, input.contentType || record.contentType || 'page', record.url || '', version, JSON.stringify(record)]);
+      if (!up.rows.length) throw Object.assign(new Error('ECONFLICT: concurrent write'), { code: 'ECONFLICT' });
+      const revId = 'r_' + Math.random().toString(36).slice(2, 12);
+      await c.query(
+        `INSERT INTO youst_revisions (id, page_id, website_id, seq, op, actor, source, at, record)
+         VALUES ($1,$2,$3,$4,$5,$6,$7, now(), $8::jsonb)`,
+        [revId, id, record.websiteId, version, prev ? 'update' : 'create', actor, source, JSON.stringify(record)]);
+      return { record, revisionId: revId, created: !prev };
+    });
+  }
+
+  async rollbackTenant(orgIds, pageId, revisionId, { actor = 'system' } = {}) {
+    return this.withTenant(orgIds, async (c) => {
+      const rev = await c.query('SELECT record FROM youst_revisions WHERE id = $1 AND page_id = $2', [revisionId, pageId]);
+      if (!rev.rows.length) throw Object.assign(new Error('revision not found'), { code: 'ENOTFOUND' });
+      const target = rev.rows[0].record;
+      const cur = await c.query('SELECT record, version FROM youst_pages WHERE id = $1 FOR UPDATE', [pageId]);
+      if (!cur.rows.length) throw Object.assign(new Error('page not found'), { code: 'ENOTFOUND' });
+      const version = Number(cur.rows[0].version) + 1;
+      const record = Object.assign({}, target, { id: pageId, version, modifiedAt: new Date().toISOString() });
+      await c.query('UPDATE youst_pages SET version = $1, record = $2::jsonb, modified_at = now() WHERE id = $3',
+        [version, JSON.stringify(record), pageId]);
+      const newRev = 'r_' + Math.random().toString(36).slice(2, 12);
+      await c.query(
+        `INSERT INTO youst_revisions (id, page_id, website_id, seq, op, actor, source, at, record)
+         VALUES ($1,$2,$3,$4,'rollback',$5,'rollback', now(), $6::jsonb)`,
+        [newRev, pageId, record.websiteId || null, version, actor, JSON.stringify(record)]);
+      return { record, revisionId: newRev };
+    });
+  }
+
   /** Reload authoritative state from the database (no stale process-local view). */
   async refresh() {
     this._snapshot = new Map();

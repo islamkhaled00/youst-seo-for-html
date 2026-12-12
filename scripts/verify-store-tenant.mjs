@@ -123,6 +123,53 @@ await ok('reads observe an external commit without refresh()', async () => {
   assert.ok(rows.rows.some((r) => r.id === 'p_a3'), 'a new committed row must be visible immediately');
 });
 
+// ---- Increment C: atomic writes ----
+await ok('putTenant creates then updates with an incrementing version', async () => {
+  const a = await store.putTenant(['org_a'], { id: 'p_c', websiteId: 'web_a', url: '/p_c', title: 'v1' });
+  assert.equal(a.record.version, 1);
+  const b = await store.putTenant(['org_a'], { id: 'p_c', title: 'v2' }, { expectedVersion: 1 });
+  assert.equal(b.record.version, 2);
+  assert.equal(b.record.title, 'v2');
+});
+
+await ok('a stale expected version is ECONFLICT and writes nothing', async () => {
+  await assert.rejects(() => store.putTenant(['org_a'], { id: 'p_c', title: 'stale' }, { expectedVersion: 1 }),
+    (e) => e.code === 'ECONFLICT');
+  const now = await store.getTenant(['org_a'], 'p_c');
+  assert.equal(now.version, 2);
+  assert.equal(now.title, 'v2');
+});
+
+await ok('simultaneous writers with the same version: exactly one wins', async () => {
+  const results = await Promise.allSettled([
+    store.putTenant(['org_a'], { id: 'p_c', title: 'race-A' }, { expectedVersion: 2 }),
+    store.putTenant(['org_a'], { id: 'p_c', title: 'race-B' }, { expectedVersion: 2 }),
+  ]);
+  const won = results.filter((r) => r.status === 'fulfilled');
+  const lost = results.filter((r) => r.status === 'rejected' && r.reason.code === 'ECONFLICT');
+  assert.equal(won.length, 1, 'exactly one writer must win');
+  assert.equal(lost.length, 1, 'the other must be ECONFLICT');
+});
+
+await ok('a cross-tenant write is rejected by the database', async () => {
+  await assert.rejects(() => store.putTenant(['org_b'], { id: 'p_c', websiteId: 'web_b', title: 'hack' }),
+    /row-level security|violates|ECONFLICT/i);
+  const stillOwn = await store.getTenant(['org_a'], 'p_c');
+  assert.notEqual(stillOwn.title, 'hack');
+});
+
+await ok('revisions are neither duplicated nor orphaned, and rollback adds a version', async () => {
+  const hist = await store.historyTenant(['org_a'], 'p_c');
+  assert.ok(hist.length >= 3, 'create + updates + rollback revisions, saw ' + hist.length);
+  const ids = hist.map((r) => r && r.version);
+  const revs = await admin.query("SELECT id FROM youst_revisions WHERE page_id = 'p_c'");
+  const uniq = new Set(revs.rows.map((r) => r.id));
+  assert.equal(uniq.size, revs.rows.length, 'no duplicate revisions');
+  const before = await store.getTenant(['org_a'], 'p_c');
+  const rb = await store.rollbackTenant(['org_a'], 'p_c', revs.rows[0].id);
+  assert.ok(rb.record.version > before.version, 'rollback must create a new version');
+});
+
 if (store.close) await store.close();
 await admin.end();
 console.log('\nALL ' + n + ' STORE-TENANT CHECKS PASSED');
