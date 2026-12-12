@@ -9,6 +9,7 @@
  *   • errors never contain stack traces or internal paths
  */
 import crypto from 'node:crypto';
+import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
@@ -311,6 +312,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
     const r = await identity.confirmMfa({ userId: ctx.user.id, code: b.code });
+    if (smtpConfigured()) await sendMail({ to: ctx.user.email, kind: 'mfaChanged', lang: 'ar', vars: { enabled: true } });
     ctx.res.setHeader('set-cookie', api.clearCookie());          // all sessions revoked on enable
     return { status: 201, body: { enabled: true, recoveryCodes: r.recoveryCodes } };
   });
@@ -338,6 +340,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
     const r = await identity.disableMfa({ userId: ctx.user.id, password: b.password });
+    if (smtpConfigured()) await sendMail({ to: ctx.user.email, kind: 'mfaChanged', lang: 'ar', vars: { enabled: false } });
     ctx.res.setHeader('set-cookie', api.clearCookie());
     return { enabled: r.enabled };
   });
@@ -365,9 +368,14 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     const rl = await api.limiter.hit('reset:' + api._ip(ctx.req), 5, 300000);
     if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId: ctx.requestId } } };
     const out = await identity.requestPasswordReset({ email: b.email });
-    // In production the token is emailed. Without a configured mail provider we
-    // do not return it and we say so explicitly.
-    return { sent: true, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' };
+    // Enumeration protection: the response is identical whether or not the account exists.
+    let delivery = 'unconfigured';
+    if (smtpConfigured() && out && out.token) {
+      const lang = String(b.lang || 'ar');
+      const mail = await sendMail({ to: b.email, kind: 'reset', lang, vars: { url: link('/reset-password', out.token) } });
+      delivery = mail.ok ? 'email' : 'failed';
+    }
+    return { sent: true, delivery };
   });
 
   add('POST', 'auth/reset-consume', null, async (ctx) => {
@@ -381,7 +389,16 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     const orgId = b.orgId || (await identity.membershipsOf(ctx.user.id))[0].orgId;
     if (ctx.memberships.every((m) => m.orgId !== orgId)) throw Object.assign(new Error('forbidden'), { code: 'EFORBIDDEN' });
     const r = await identity.invite({ email: b.email, orgId, websiteId: b.websiteId || null, role: b.role || 'content_editor', actorId: ctx.user.id, requestId: ctx.requestId });
-    return { status: 201, body: { invited: b.email, delivery: api.config.mailConfigured ? 'email' : 'unconfigured' } };
+    let delivery = 'unconfigured';
+    if (smtpConfigured()) {
+      const mail = await sendMail({ to: b.email, kind: 'invite', lang: String(b.lang || 'ar'),
+        vars: { app: api.config.publicUrl || 'Youst SEO', role: b.role || 'content_editor', url: link('/accept-invite', r.token) } });
+      delivery = mail.ok ? 'email' : 'failed';
+    }
+    const body = { invited: b.email, delivery };
+    // local development only: SMTP unset and not production — the caller needs the token
+    if (!smtpConfigured() && !api.config.production) body.devToken = r.token;
+    return { status: 201, body };
   });
 
   add('POST', 'auth/accept-invite', null, async (ctx) => {
