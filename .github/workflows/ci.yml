@@ -77,6 +77,12 @@ jobs:
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+      - name: RLS — restricted runtime role, tenant isolation, pool-context leakage
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_rls' || true
+          YOUST_TEST_DB=1 YOUST_RUNTIME_PASSWORD=ci-runtime DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_rls" node scripts/verify-rls.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: identity migration — JSON and JSONB sources (both paths, real PostgreSQL)
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mig' || true
