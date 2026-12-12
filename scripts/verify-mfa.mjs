@@ -93,8 +93,8 @@ await ok('an expired challenge is rejected', async () => {
 let sessionCodeStep;
 await ok('a valid TOTP completes the login and issues a session', async () => {
   const c3 = await A.login({ email: 'mfa@example.test', password: 'Token-Basket-4q!z' });
-  const now = Date.now();
-  const code = totpAt(secret, now);
+  // the confirmation already consumed the current step — use the next one
+  const code = totpAt(secret, Date.now() + 30000);
   sessionCodeStep = code;
   const r = await B.verifyMfa({ challenge: c3.challenge, code });
   assert.ok(r.session.token);
@@ -127,7 +127,7 @@ await ok('concurrent consumption of the same recovery code has exactly one winne
 
 await ok('disabling MFA requires the password and revokes sessions', async () => {
   const c9 = await A.login({ email: 'mfa@example.test', password: 'Token-Basket-4q!z' });
-  const s = await A.verifyMfa({ challenge: c9.challenge, code: totpAt(secret) });
+  const s = await A.verifyMfa({ challenge: c9.challenge, code: totpAt(secret, Date.now() + 60000) });
   await fails(() => A.disableMfa({ userId: boot.user.id, password: 'wrong-pass-1234' }), 'EBADCREDENTIALS', 'wrong password');
   await A.disableMfa({ userId: boot.user.id, password: 'Token-Basket-4q!z' });
   assert.equal(await A.validateSession(s.session.token), null, 'sessions must be revoked');
