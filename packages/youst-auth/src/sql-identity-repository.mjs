@@ -252,7 +252,12 @@ export class SqlIdentityRepository {
   }
 
   async membershipsOf(userId) {
-    const r = await this.q('SELECT id, user_id, org_id, website_id, role FROM memberships WHERE user_id = $1', [userId]);
+    // The user reads their OWN memberships; this is the only pre-tenant access
+    // path and it is scoped by app.user_id inside the transaction.
+    const r = await this.tx(async (c) => {
+      await c.query("SELECT set_config('app.user_id', $1, true)", [userId]);
+      return c.query('SELECT id, user_id, org_id, website_id, role FROM memberships WHERE user_id = $1', [userId]);
+    });
     return r.rows.map((m) => ({ id: m.id, userId: m.user_id, orgId: m.org_id, websiteId: m.website_id, role: m.role }));
   }
 
