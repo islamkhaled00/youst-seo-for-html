@@ -34,6 +34,19 @@ export async function startServer({ env = process.env } = {}) {
   const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'));
 
   // PostgreSQL mode must not rely on a process-local limiter
+  // A superuser or BYPASSRLS role makes every RLS guarantee meaningless.
+  if (cfg.identityKind === 'postgres' && typeof identity.health === 'function') {
+    const role = await identity.q('SELECT current_user AS u, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user').catch(() => null);
+    if (role && role.rows.length) {
+      const r0 = role.rows[0];
+      if (r0.rolsuper || r0.rolbypassrls) {
+        const msg = 'دور القاعدة ' + r0.u + ' هو superuser/BYPASSRLS — RLS غير مُنفَّذ. استخدم youst_runtime.';
+        if (cfg.production) { console.error(msg); process.exit(1); }
+        console.warn('[warn] ' + msg);
+      }
+    }
+  }
+
   const limiter = cfg.identityKind === 'postgres' ? await PgRateLimiter.open({ connectionString: cfg.storage }) : null;
   const api = await createApi({ identity, store, config: cfg, limiter });
 

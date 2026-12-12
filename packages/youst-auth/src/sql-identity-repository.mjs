@@ -61,6 +61,20 @@ export class SqlIdentityRepository {
   }
 
   async q(sql, params = []) { return (await this._pg()).query(sql, params); }
+
+  /**
+   * Run `fn` inside a transaction whose tenant context is the AUTHORIZED set of
+   * organizations. The context is transaction-scoped, so it cannot leak when the
+   * pooled connection is reused, and it is cleared by COMMIT or ROLLBACK.
+   */
+  async withTenant(orgIds, fn) {
+    const ids = (orgIds || []).filter((x) => typeof x === 'string' && x);
+    if (!ids.length) throw Object.assign(new Error('no authorized tenant context'), { code: 'ENOTENANT' });
+    return this.tx(async (client) => {
+      await client.query("SELECT set_config('app.org_ids', $1, true)", [ids.join(',')]);
+      return fn(client);
+    });
+  }
   async close() { if (this.pool) { await this.pool.end(); this.pool = null; } }
   async refresh() { /* nothing is cached in this repository */ }
   async health() {
@@ -109,6 +123,13 @@ export class SqlIdentityRepository {
   }
 
   async listAudit({ orgIds = null, limit = 100 } = {}) {
+    if (orgIds && orgIds.length) {
+      return this.withTenant(orgIds, async (c) => {
+        const q = await c.query(`SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
+                                   FROM audit_logs ORDER BY seq DESC LIMIT $1`, [limit]);
+        return q.rows.map((r) => ({ seq: Number(r.seq), actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id, resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result, requestId: r.request_id, at: r.at }));
+      });
+    }
     const sql = `SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, at
                    FROM audit_logs` + (orgIds ? ' WHERE org_id IS NULL OR org_id = ANY($1::text[])' : '') +
                 ` ORDER BY seq DESC LIMIT $${orgIds ? 2 : 1}`;
@@ -233,8 +254,9 @@ export class SqlIdentityRepository {
     return r.rows.map((m) => ({ id: m.id, userId: m.user_id, orgId: m.org_id, websiteId: m.website_id, role: m.role }));
   }
 
-  async getWebsite(id) {
-    const r = await this.q('SELECT id, org_id, name, base_url, root FROM websites WHERE id = $1', [id]);
+  async getWebsite(id, orgIds = null) {
+    const sql = 'SELECT id, org_id, name, base_url, root FROM websites WHERE id = $1';
+    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, (c) => c.query(sql, [id])) : await this.q(sql, [id]);
     return r.rows[0] ? { id: r.rows[0].id, orgId: r.rows[0].org_id, name: r.rows[0].name, baseUrl: r.rows[0].base_url, root: r.rows[0].root } : null;
   }
 
@@ -383,9 +405,9 @@ export class SqlIdentityRepository {
   }
 
   async listApiKeys({ orgIds = null } = {}) {
-    const r = await this.q(
-      `SELECT id, name, prefix, org_id, website_id, permissions, created_at, expires_at, last_used_at, revoked_at
-         FROM api_keys ${orgIds ? 'WHERE org_id = ANY($1::text[])' : ''} ORDER BY created_at DESC`, orgIds ? [orgIds] : []);
+    const sql = `SELECT id, name, prefix, org_id, website_id, permissions, created_at, expires_at, last_used_at, revoked_at
+                   FROM api_keys ORDER BY created_at DESC`;
+    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, (c) => c.query(sql)) : await this.q(sql);
     return r.rows.map((k) => ({ id: k.id, name: k.name, prefix: k.prefix, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, createdAt: k.created_at, expiresAt: k.expires_at, lastUsedAt: k.last_used_at, revokedAt: k.revoked_at }));
   }
 
@@ -463,7 +485,8 @@ export class SqlIdentityRepository {
   }
 
   async listOrgs({ orgIds = null } = {}) {
-    const r = await this.q(`SELECT id, name, created_at FROM organizations ${orgIds ? 'WHERE id = ANY($1::text[])' : ''} ORDER BY created_at`, orgIds ? [orgIds] : []);
+    const run = async (client) => client.query('SELECT id, name, created_at FROM organizations ORDER BY created_at');
+    const r = orgIds && orgIds.length ? await this.withTenant(orgIds, run) : await run(await this._pg());
     return r.rows.map((o) => ({ id: o.id, name: o.name, createdAt: o.created_at }));
   }
 

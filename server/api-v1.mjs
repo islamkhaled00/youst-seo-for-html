@@ -136,7 +136,10 @@ class Api {
 
   /** Resolve a website the caller may touch; throws on cross-tenant access. */
   async websiteScope(ctx, websiteId, permission) {
-    const site = await this.identity.getWebsite(websiteId);
+    const orgIds = [...new Set((ctx.memberships || []).map((m) => m.orgId))];
+    const site = orgIds.length && this.identity.withTenant
+      ? await this.identity.getWebsite(websiteId, orgIds)
+      : await this.identity.getWebsite(websiteId);
     // 404 rather than 403 for unknown ids: do not reveal other tenants' ids.
     if (!site) throw Object.assign(new Error('website not found'), { code: 'ENOTFOUND' });
     if (ctx.apiKey) {

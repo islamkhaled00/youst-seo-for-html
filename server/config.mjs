@@ -22,6 +22,7 @@ export function loadConfig(env = process.env) {
     allowPrivateFetch: env.YOUST_ALLOW_PRIVATE === '1',
   };
   cfg.storageKind = /^postgres/.test(cfg.storage) ? 'postgres' : (/\.db$/.test(cfg.storage) ? 'sqlite' : 'json');
+  cfg.production = isProd;
   cfg.identityKind = cfg.identity === 'auto' ? (cfg.storageKind === 'postgres' ? 'postgres' : 'json') : cfg.identity;
   cfg.problems = validate(cfg);
   return cfg;
