@@ -14,6 +14,7 @@ import crypto from 'node:crypto';
 import { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash } from './password.mjs';
 import { newToken, hashToken, safeEqual, shortId, newApiKey, parseApiKey, TTL } from './tokens.mjs';
 import { ROLES, authorize, permissionsFor } from './permissions.mjs';
+import { newTotpSecret, provisioningUri, verifyTotp, encryptSecret, decryptSecret, parseKey, newRecoveryCodes, hashRecovery } from './mfa.mjs';
 
 const now = () => new Date().toISOString();
 
@@ -318,6 +319,18 @@ export class SqlIdentityRepository {
       throw err('EBADCREDENTIALS', 'بيانات الدخول غير صحيحة');
     }
 
+    if (u.totp_enabled) {
+      // no session until the second factor is verified
+      const ct = newToken();
+      await this.tx(async (c) => {
+        await c.query('INSERT INTO mfa_challenges (id, user_id, token_hash, expires_at) VALUES ($1,$2,$3,$4)',
+          [shortId('mfa_'), u.id, sha(ct), new Date(Date.now() + 5 * 60000).toISOString()]);
+        await c.query('INSERT INTO login_attempts (email, ip, ok) VALUES ($1,$2,true)', [String(email).toLowerCase(), ip]);
+        await this._audit(c, { actorId: u.id, op: 'auth.mfa.challenge', resource: 'session', requestId });
+      });
+      return { mfaRequired: true, challenge: ct, user: { id: u.id, email: u.email } };
+    }
+
     const token = newToken();
     const sid = shortId('ses_');
     const csrf = newToken(18);
@@ -489,6 +502,104 @@ export class SqlIdentityRepository {
       await this._audit(c, { actorId: userId, op: 'user.reset.consume', resource: 'user', resourceId: userId, requestId });
       return { ok: true };
     });
+  }
+
+  /* ---------------- MFA (TOTP + recovery codes) ---------------- */
+  _mfaKeys() {
+    const key = parseKey(process.env.YOUST_MFA_KEY);
+    const id = Number(process.env.YOUST_MFA_KEY_ID || 1);
+    return key ? { [id]: key } : {};
+  }
+
+  async enrollMfa({ userId, email }) {
+    const keys = this._mfaKeys();
+    if (!keys[Number(process.env.YOUST_MFA_KEY_ID || 1)]) throw err('ENOKEY', 'YOUST_MFA_KEY is not configured');
+    const secret = newTotpSecret();
+    const blob = encryptSecret(secret, keys[Number(process.env.YOUST_MFA_KEY_ID || 1)], Number(process.env.YOUST_MFA_KEY_ID || 1));
+    await this.tx(async (c) => {
+      await c.query('UPDATE users SET totp_secret = $1, totp_enabled = false, totp_step = NULL WHERE id = $2', [blob, userId]);
+      await this._audit(c, { actorId: userId, op: 'mfa.enroll', resource: 'user', resourceId: userId });
+    });
+    return { secret, uri: provisioningUri({ secret, email }) };
+  }
+
+  async confirmMfa({ userId, code }) {
+    const r = await this.q('SELECT totp_secret, totp_enabled FROM users WHERE id = $1', [userId]);
+    const u = r.rows[0];
+    if (!u || !u.totp_secret) throw err('ENOMFA', 'no pending enrollment');
+    const secret = decryptSecret(u.totp_secret, this._mfaKeys());
+    const step = verifyTotp(secret, code);
+    if (step === null) throw err('EBADTOTP', 'code rejected');
+    const codes = newRecoveryCodes(10);
+    await this.tx(async (c) => {
+      await c.query('UPDATE users SET totp_enabled = true, totp_step = $1, mfa_enabled_at = now() WHERE id = $2', [step, userId]);
+      await c.query('DELETE FROM recovery_codes WHERE user_id = $1', [userId]);
+      for (const code2 of codes) {
+        await c.query('INSERT INTO recovery_codes (id, user_id, code_hash) VALUES ($1,$2,$3)', [shortId('rc_'), userId, hashRecovery(code2)]);
+      }
+      await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this._audit(c, { actorId: userId, op: 'mfa.enable', resource: 'user', resourceId: userId });
+    });
+    return { enabled: true, recoveryCodes: codes };   // shown exactly once
+  }
+
+  async verifyMfa({ challenge, code, ip = '', ua = '', requestId = null }) {
+    return this.tx(async (c) => {
+      const ch = await c.query(`UPDATE mfa_challenges SET used_at = now(), attempts = attempts + 1
+                                 WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
+                                 RETURNING user_id`, [sha(challenge)]);
+      if (!ch.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
+      const userId = ch.rows[0].user_id;
+      const r = await c.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const u = r.rows[0];
+      if (!u || u.status !== 'active') throw err('EBADCREDENTIALS', 'account unavailable');
+      const secret = decryptSecret(u.totp_secret, this._mfaKeys());
+      const step = verifyTotp(secret, code);
+      if (step === null) throw err('EBADTOTP', 'code rejected');
+      if (u.totp_step !== null && step <= Number(u.totp_step)) throw err('EBADTOTP', 'code already used');   // replay
+      await c.query('UPDATE users SET totp_step = $1 WHERE id = $2', [step, userId]);
+      await c.query('UPDATE mfa_challenges SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+      return this._issueSession(c, u, { ip, ua, requestId });
+    });
+  }
+
+  async consumeRecovery({ challenge, code, ip = '', ua = '', requestId = null }) {
+    const hash = hashRecovery(code);
+    return this.tx(async (c) => {
+      const ch = await c.query('SELECT user_id FROM mfa_challenges WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()', [sha(challenge)]);
+      if (!ch.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
+      const userId = ch.rows[0].user_id;
+      const used = await c.query(`UPDATE recovery_codes SET used_at = now()
+                                    WHERE code_hash = $1 AND user_id = $2 AND used_at IS NULL
+                                    RETURNING id`, [hash, userId]);
+      if (!used.rows.length) throw err('EBADRECOVERY', 'recovery code invalid or already used');
+      await c.query('UPDATE mfa_challenges SET used_at = now() WHERE token_hash = $1', [sha(challenge)]);
+      const r = await c.query('SELECT * FROM users WHERE id = $1', [userId]);
+      await this._audit(c, { actorId: userId, op: 'mfa.recovery.used', resource: 'user', resourceId: userId, requestId });
+      return this._issueSession(c, r.rows[0], { ip, ua, requestId });
+    });
+  }
+
+  async disableMfa({ userId, password }) {
+    const u = await this.userById(userId);
+    if (!u || !u.passwordHash || !verifyPassword(password, u.passwordHash)) throw err('EBADCREDENTIALS', 'password wrong');
+    await this.tx(async (c) => {
+      await c.query('UPDATE users SET totp_enabled = false, totp_secret = NULL, totp_step = NULL WHERE id = $1', [userId]);
+      await c.query('DELETE FROM recovery_codes WHERE user_id = $1', [userId]);
+      await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [userId]);
+      await this._audit(c, { actorId: userId, op: 'mfa.disable', resource: 'user', resourceId: userId });
+    });
+    return { enabled: false };
+  }
+
+  async _issueSession(c, u, { ip = '', ua = '', requestId = null } = {}) {
+    const token = newToken(), sid = shortId('ses_'), csrf = newToken(18);
+    const idle = new Date(Date.now() + this.settings.sessionIdleMinutes * 60000).toISOString();
+    const abs = new Date(Date.now() + this.settings.sessionAbsoluteHours * 3600000).toISOString();
+    await c.query('INSERT INTO sessions (id, user_id, token_hash, csrf, idle_expires_at, absolute_expires_at, ip, user_agent) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [sid, u.id, sha(token), csrf, idle, abs, ip, ua]);
+    await this._audit(c, { actorId: u.id, op: 'auth.login', resource: 'session', resourceId: sid, requestId });
+    return { user: mapUser(u), session: { id: sid, token, csrf, idleExpiresAt: idle, absoluteExpiresAt: abs } };
   }
 
   async listOrgs({ orgIds = null } = {}) {
