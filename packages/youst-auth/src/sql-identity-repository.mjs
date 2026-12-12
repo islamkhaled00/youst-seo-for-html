@@ -156,6 +156,8 @@ export class SqlIdentityRepository {
       if (!lock.rows.length) throw err('EALREADY', 'ALREADY_BOOTSTRAPPED');
       const orgId = shortId('org_');
       await c.query('INSERT INTO organizations (id, name) VALUES ($1,$2)', [orgId, orgName]);
+      // narrowly scoped: the new organization becomes the only tenant in this transaction
+      await c.query("SELECT set_config('app.org_ids', $1, true)", [orgId]);
       let site = null;
       if (website && website.name) {
         site = { id: shortId('web_'), orgId, name: website.name, baseUrl: website.baseUrl || '', root: website.root || '' };
@@ -493,10 +495,12 @@ export class SqlIdentityRepository {
   }
 
   async listUsers({ orgIds = null } = {}) {
-    const r = await this.q(
-      `SELECT DISTINCT u.id, u.email, u.name, u.status, u.created_at
-         FROM users u JOIN memberships m ON m.user_id = u.id
-        ${orgIds ? 'WHERE m.org_id = ANY($1::text[])' : ''} ORDER BY u.email`, orgIds ? [orgIds] : []);
+    const sql = `SELECT DISTINCT u.id, u.email, u.name, u.status, u.created_at
+                   FROM users u JOIN memberships m ON m.user_id = u.id
+                  WHERE m.org_id = ANY($1::text[]) ORDER BY u.email`;
+    const r = orgIds && orgIds.length
+      ? await this.withTenant(orgIds, (c) => c.query(sql, [orgIds]))
+      : await this.q(`SELECT DISTINCT u.id, u.email, u.name, u.status, u.created_at FROM users u ORDER BY u.email`);
     const rows = [];
     for (const u of r.rows) rows.push({ id: u.id, email: u.email, name: u.name, status: u.status, memberships: await this.membershipsOf(u.id) });
     return rows;

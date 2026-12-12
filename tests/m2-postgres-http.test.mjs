@@ -40,9 +40,17 @@ await pool.query('TRUNCATE audit_logs, login_attempts, sessions, password_resets
 await pool.query('DELETE FROM security_settings');
 await pool.end();
 
+// create the SEO tables as the owner, then apply their RLS before connecting
+// with the restricted runtime role
+const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
+const kv = await openStore(url);
+if (kv.close) await kv.close();
+execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'inherit' });
+
+const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
 const srv = await startServer({ env: {
-  YOUST_DATA: work, YOUST_STORAGE: url, YOUST_PORT: '0', YOUST_IDENTITY: 'postgres',
+  YOUST_DATA: work, YOUST_STORAGE: runtimeUrl, YOUST_PORT: '0', YOUST_IDENTITY: 'postgres',
   YOUST_ALLOWED_ORIGINS: '', YOUST_PUBLIC_URL: 'http://127.0.0.1',
 } });
 
@@ -52,6 +60,12 @@ const api = (p, opts = {}) => fetch(srv.url + '/api/v1/' + p, opts);
 let cookie = '';
 
 try {
+  await ok('the application runs under a restricted (non-superuser) role', async () => {
+    const role = await new Pool({ connectionString: runtimeUrl, max: 1 }).query('SELECT current_user AS u, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user');
+    assert.equal(role.rows[0].rolsuper, false, 'runtime role must not be superuser');
+    assert.equal(role.rows[0].rolbypassrls, false, 'runtime role must not bypass RLS');
+  });
+
   await ok('the running server uses the normalized repository + shared rate limiter', async () => {
     assert.equal(srv.identity.constructor.name, 'SqlIdentityRepository');
     assert.equal(srv.limiter && srv.limiter.constructor.name, 'PgRateLimiter', 'rate limiting must be PostgreSQL-backed');
