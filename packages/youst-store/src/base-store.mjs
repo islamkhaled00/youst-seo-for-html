@@ -308,7 +308,7 @@ export class BaseStore {
 
 function pick(rec) {
   const out = {};
-  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states']) {
+  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId']) {
     if (rec[k] !== undefined) out[k] = rec[k];
   }
   return out;

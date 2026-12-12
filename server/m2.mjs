@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+/**
+ * Youst server (M2): REST API v1 + optional static site, fail-closed config.
+ *
+ *   NODE_ENV=production YOUST_PUBLIC_URL=https://seo.example \
+ *   YOUST_ALLOWED_ORIGINS=https://seo.example YOUST_STORAGE=postgres://… \
+ *   node server/m2.mjs
+ */
+import http from 'node:http';
+import path from 'node:path';
+import { loadConfig, assertConfig } from './config.mjs';
+import { createApi } from './api-v1.mjs';
+import { openIdentity } from '../packages/youst-auth/src/index.mjs';
+import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
+import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
+import { openStore } from '@youst/store';
+
+export async function startServer({ env = process.env } = {}) {
+  const cfg = loadConfig(env);
+  const bad = assertConfig(cfg);
+  if (bad) {
+    console.error(bad.message);
+    console.error('الخادم لم يبدأ. صحّح الإعدادات أو شغّل محلياً بدون NODE_ENV=production.');
+    process.exit(1);
+  }
+
+  const identityDir = path.resolve(cfg.dataDir, 'identity');
+  // PostgreSQL identity is authoritative when selected; JSON stays for local dev
+  // PostgreSQL mode uses the normalized tables — no authoritative JSON document.
+  // The legacy JSONB store stays available for migration only.
+  const identity = cfg.identityKind === 'postgres'
+    ? await openSqlIdentity(cfg.storage)
+    : await openIdentity(identityDir);
+  const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'),
+    { ensureSchema: env.YOUST_ENSURECHEMA !== '0' });
+
+  // PostgreSQL mode must not rely on a process-local limiter
+  // A superuser or BYPASSRLS role makes every RLS guarantee meaningless.
+  if (cfg.identityKind === 'postgres' && typeof identity.health === 'function') {
+    const role = await identity.q('SELECT current_user AS u, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user').catch(() => null);
+    if (role && role.rows.length) {
+      const r0 = role.rows[0];
+      if (r0.rolsuper || r0.rolbypassrls) {
+        const msg = 'دور القاعدة ' + r0.u + ' هو superuser/BYPASSRLS — RLS غير مُنفَّذ. استخدم youst_runtime.';
+        if (cfg.production) { console.error(msg); process.exit(1); }
+        console.warn('[warn] ' + msg);
+      }
+    }
+  }
+
+  const limiter = cfg.identityKind === 'postgres' ? await PgRateLimiter.open({ connectionString: cfg.storage }) : null;
+  const api = await createApi({ identity, store, config: cfg, limiter });
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://local');
+    if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
+    if (url.pathname === '/healthz') {
+      res.statusCode = 200; res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ status: 'ok', uptimeSec: Math.round(process.uptime()) }));
+    }
+    if (url.pathname === '/readyz') {
+      // delegate to the same real probe used by /api/v1/readyz
+      req.url = '/api/v1/readyz';
+      return api.handle(req, res);
+    }
+    if (url.pathname === '/') {
+      res.statusCode = 200; res.setHeader('content-type', 'application/json');
+      return res.end(JSON.stringify({ service: 'youst', api: '/api/v1', bootstrapped: identity.bootstrapped }));
+    }
+    res.statusCode = 404; res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'not found' } }));
+  });
+
+  await new Promise((resolve) => server.listen(cfg.port, cfg.host, resolve));
+  const addr = server.address();
+  return { server, api, identity, store, limiter, cfg, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
+}
+
+import { pathToFileURL } from 'node:url';
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startServer().then((s) => {
+    console.log('youst listening on', s.url, '· storage', s.cfg.storageKind, '· production', s.cfg.isProd);
+    process.on('SIGINT', () => { s.server.close(); s.store.close && s.store.close(); process.exit(0); });
+  }).catch((e) => { console.error(e.message); process.exit(1); });
+}
+
+export default { startServer };

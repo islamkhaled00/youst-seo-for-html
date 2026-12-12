@@ -1,0 +1,208 @@
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: unit + integration (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:all
+      - run: npm run test:m2-auth
+      - run: npm run test:m2-security
+      - run: npm run test:m2-contract
+      - run: npm run test:ssrf
+      - run: npm run accept:m1
+      - run: npm run accept:m2
+      - run: npm run verify:next
+      - run: node scripts/parity-stats.mjs --check
+
+  postgres:
+    name: real postgres
+    runs-on: ubuntu-latest
+    services:
+      mailpit:
+        image: axllent/mailpit:v1.20
+        ports:
+          - 1025:1025
+          - 8025:8025
+      pg:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: verify postgres adapter against a real server
+        run: node scripts/verify-postgres.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity schema migration (13 tables, recorded)
+        run: node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity migration is idempotent (second run applies 0)
+        run: node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL" | tee /tmp/mig2.log && grep -q 'applied 0' /tmp/mig2.log
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity schema negative tests (composite FK · NULLS NOT DISTINCT · unique email)
+        run: node scripts/verify-identity-schema.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: normalized SQL identity repository (atomic ops, single-use tokens, cross-client)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_test' || true
+          node packages/youst-auth/src/migrate.mjs --url "$DATABASE_URL"
+          YOUST_TEST_DB=1 node scripts/verify-sql-identity.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+      - name: store tenant transaction — withTenant() isolation and no leakage
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_store' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          YOUST_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_store" \
+          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_store" \
+            node scripts/verify-store-tenant.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: two independent servers — distributed auth and revocation
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_two' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          YOUST_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_two" \
+          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_two" \
+            node tests/m2-two-server.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SMTP over HTTP — invitations and resets end to end
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mail' || true
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break || sleep 1; done
+          YOUST_TEST_DB=1 YOUST_SMTP_URL="smtp://127.0.0.1:1025" YOUST_PUBLIC_URL="https://app.example.com" \
+          MAILPIT_URL="http://127.0.0.1:8025" DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_mail" \
+            node tests/m2-mail-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SMTP delivery via Mailpit (templates, links, failures)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break || sleep 1; done
+          YOUST_SMTP_URL="smtp://127.0.0.1:1025" YOUST_MAIL_FROM="Youst SEO <no-reply@youst.test>" \
+          YOUST_PUBLIC_URL="https://app.example.com" MAILPIT_URL="http://127.0.0.1:8025" \
+            node scripts/verify-mail.mjs
+      - name: MFA over HTTP (enroll → challenge → TOTP/recovery → disable)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mfa_http' || true
+          YOUST_TEST_DB=1 YOUST_MFA_KEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_mfa_http" node tests/m2-mfa-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: MFA — TOTP, replay protection, recovery codes, encrypted secrets
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mfa' || true
+          YOUST_TEST_DB=1 YOUST_MFA_KEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_mfa" node scripts/verify-mfa.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SEO concurrency — two independent processes, one database
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_seo' || true
+          YOUST_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_seo" node scripts/verify-seo-concurrency.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: distributed security — shared lockout, revocation, single-use tokens, rate limits
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_dist' || true
+          YOUST_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_dist" node scripts/verify-distributed.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: RLS — restricted runtime role, tenant isolation, pool-context leakage
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_rls' || true
+          YOUST_TEST_DB=1 YOUST_RUNTIME_PASSWORD=ci-runtime DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_rls" node scripts/verify-rls.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity migration — JSON and JSONB sources (both paths, real PostgreSQL)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_mig' || true
+          YOUST_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_mig" node scripts/verify-migration.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: HTTP integration under the restricted runtime role
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_http' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          YOUST_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_http" \
+          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_http" \
+            node tests/m2-postgres-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: independent package installation (@youst/auth tarball → clean dir → real PostgreSQL)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_pkg' || true
+          YOUST_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_pkg" node scripts/verify-package.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: reset identity tables between suites
+        run: psql "$DATABASE_URL" -c 'TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE' -c "DELETE FROM security_settings"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: verify postgres identity (shared sessions + API keys)
+        run: node scripts/verify-identity-pg.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+
+  security:
+    name: security hygiene
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0 }
+      - name: secret scan
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: dependency audit (fails on critical)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: SBOM (CycloneDX)
+        run: |
+          npm i --no-save @cyclonedx/cyclonedx-npm
+          npx cyclonedx-npm --output-format json --output-file sbom.json
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882  # v4.4.3
+        with:
+          name: sbom
+          path: sbom.json
