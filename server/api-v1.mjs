@@ -439,6 +439,7 @@ export async function createApi({ identity, store, config = {}, limiter = null }
 
   add('GET', 'websites/:wid/pages', 'metadata.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.read');
+    console.log('DIAG route', JSON.stringify({ storeClass: store.constructor && store.constructor.name, capable: tenantCapable(), listTenant: typeof store.listTenant, putTenant: typeof store.putTenant, orgIds: orgIdsOf(ctx), memberships: (ctx.memberships || []).length, wid: p.wid }));
     if (tenantCapable()) {
       const out = await store.listTenant(orgIdsOf(ctx), { limit: num(ctx.url.searchParams.get('limit'), 50), offset: num(ctx.url.searchParams.get('offset'), 0), websiteId: p.wid });
       return { rows: out.rows.map(summary), total: out.total, websiteId: p.wid };
