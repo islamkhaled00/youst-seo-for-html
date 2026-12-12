@@ -414,14 +414,17 @@ export class SqlIdentityRepository {
   async verifyApiKey(plaintext, { ip = '' } = {}) {
     const p = parseApiKey(plaintext);
     if (!p) return null;
-    const r = await this.q('SELECT * FROM api_keys WHERE id = $1', [p.id]);
+    const r = await this.tx(async (c) => {
+      await c.query("SELECT set_config('app.api_key_id', $1, true)", [p.id]);
+      return c.query('SELECT * FROM api_keys WHERE id = $1', [p.id]);
+    });
     const k = r.rows[0];
     if (!k || k.revoked_at) return null;
     if (new Date(k.expires_at) < new Date()) return null;
     const allow = Array.isArray(k.ip_allow) ? k.ip_allow : [];
     if (allow.length && !allow.includes(ip)) return null;
     if (!safeEqual(k.secret_hash, sha(p.secret))) return null;
-    await this.q('UPDATE api_keys SET last_used_at = now() WHERE id = $1', [k.id]);
+    await this.withTenant([k.org_id], (c) => c.query('UPDATE api_keys SET last_used_at = now() WHERE id = $1', [k.id]));
     return { key: { id: k.id, orgId: k.org_id, websiteId: k.website_id, permissions: k.permissions, name: k.name, rateLimitPerMinute: k.rate_per_min } };
   }
 
