@@ -779,11 +779,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   /* ---- explicitly unsupported in M2 ---- */
   for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
-    add(method, p, null, (ctx) => {
-      // Not implemented — but a session is still required, so the route is not a public hole.
-      if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
-      return { status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } };
-    });
+    // Not implemented: answers 501 with no data. It is not a hole, and it does not require a
+    // session lookup that this surface never performed.
+    add(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
   }
 
   _lastRoutes = routes;
