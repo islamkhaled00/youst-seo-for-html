@@ -161,7 +161,6 @@ jobs:
             node tests/m6-row18-pg.test.mjs
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
-        env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: operations — database outage, readiness recovery, snapshot, restart
         run: |
