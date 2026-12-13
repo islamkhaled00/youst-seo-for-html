@@ -50,16 +50,13 @@ export class SqlIdentityRepository {
 
   async tx(fn) {
     const client = await (await this._pg()).connect();
-    const diag = process.env.YOUST_DIAG === '1';
     try {
       await client.query('BEGIN');
       const out = await fn(client);
       await client.query('COMMIT');
-      if (diag) console.log('DIAG tx COMMIT ok stage=' + (this._diagStage || '-') + ' pid=' + process.pid);
       return out;
     } catch (e) {
-      if (diag) console.log('DIAG tx ROLLBACK ' + (e.code || e.name) + ' stage=' + (this._diagStage || '-') + ' pid=' + process.pid);
-      try { await client.query('ROLLBACK'); } catch (r) { if (diag) console.log('DIAG tx ROLLBACK-FAILED ' + (r.code || r.name) + ' ' + r.message + ' pid=' + process.pid); }
+      try { await client.query('ROLLBACK'); } catch {}
       throw e;
     } finally { client.release(); }
   }
@@ -565,44 +562,36 @@ export class SqlIdentityRepository {
   }
 
   async verifyMfa({ challenge, code, ip = '', ua = '', requestId = null }) {
-    // TEMPORARY DIAGNOSTICS (remove after Gate 1) — traces every statement of the
-    // verification transaction so a 500 can be attributed to an exact stage.
-    const diagOn = process.env.YOUST_DIAG === '1';
-    let stage = 'begin';
-    const step = async (name, fn) => {
-      stage = name; this._diagStage = name;
-      try { return await fn(); } catch (e) {
-        console.log('DIAG verify FAIL stage=' + name + ' code=' + (e.code || e.name) + ' constraint=' + (e.constraint || '-') +
-          ' table=' + (e.table || '-') + ' detail=' + (e.detail || '-') + ' msg=' + (e.message || '-') + ' pid=' + process.pid);
-        throw e;
-      }
-    };
-    try {
-      return await this.tx(async (c) => {
-        const ch = await step('challenge.consume', () => c.query(`UPDATE mfa_challenges SET used_at = now(), attempts = attempts + 1
+    return this.tx(async (c) => {
+      // Resolve the owner without locking; the challenge is consumed (and the
+      // single-use check enforced) only after the user row lock is held below.
+      const ch = await c.query('SELECT user_id FROM mfa_challenges WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()', [sha(challenge)]);
+      if (!ch.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
+      const userId = ch.rows[0].user_id;
+      // LOCK ORDER: users row first, mfa_challenges rows second. Taking the
+      // challenge row first and the user row second (the naive order) lets two
+      // concurrent verifications for the same user deadlock on 40P01 — one holds
+      // its challenge row and waits for the user row while the other holds the
+      // user row (totp advance) and waits for that challenge row (step 5).
+      const r = await c.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const u = r.rows[0];
+      if (!u || u.status !== 'active') throw err('EBADCREDENTIALS', 'account unavailable');
+      const secret = decryptSecret(u.totp_secret, this._mfaKeys());
+      const totpStep = verifyTotp(secret, code);
+      if (totpStep === null) throw err('EBADTOTP', 'code rejected');
+      // Atomic replay check, serialised by the user lock: only ONE transaction
+      // can advance totp_step to this value, so a replay loses here (400).
+      const adv = await c.query(
+        'UPDATE users SET totp_step = $1 WHERE id = $2 AND (totp_step IS NULL OR totp_step < $1) RETURNING id',
+        [totpStep, userId]);
+      if (!adv.rows.length) throw err('EBADTOTP', 'code already used');
+      const used = await c.query(`UPDATE mfa_challenges SET used_at = now(), attempts = attempts + 1
                                    WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()
-                                   RETURNING user_id`, [sha(challenge)]));
-        if (!ch.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
-        const userId = ch.rows[0].user_id;
-        const r = await step('user.read', () => c.query('SELECT * FROM users WHERE id = $1', [userId]));
-        const u = r.rows[0];
-        if (!u || u.status !== 'active') throw err('EBADCREDENTIALS', 'account unavailable');
-        const secret = await step('secret.decrypt', async () => decryptSecret(u.totp_secret, this._mfaKeys()));
-        const totpStep = await step('totp.verify', async () => verifyTotp(secret, code));
-        if (totpStep === null) throw err('EBADTOTP', 'code rejected');
-        if (diagOn) console.log('DIAG verify prev totp_step=' + u.totp_step + ' code_step=' + totpStep + ' user=' + userId + ' pid=' + process.pid);
-        // Atomic replay check: only ONE transaction can advance totp_step to this value.
-        const adv = await step('totp.advance', () => c.query(
-          'UPDATE users SET totp_step = $1 WHERE id = $2 AND (totp_step IS NULL OR totp_step < $1) RETURNING id',
-          [totpStep, userId]));
-        if (!adv.rows.length) throw err('EBADTOTP', 'code already used');
-        await step('challenges.clear', () => c.query('UPDATE mfa_challenges SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]));
-        return await step('session.issue', () => this._issueSession(c, u, { ip, ua, requestId }));
-      });
-    } catch (e) {
-      if (diagOn) console.log('DIAG verify ABORT stage=' + stage + ' code=' + (e.code || e.name) + ' pid=' + process.pid);
-      throw e;
-    } finally { this._diagStage = null; }
+                                   RETURNING id`, [sha(challenge)]);
+      if (!used.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
+      await c.query('UPDATE mfa_challenges SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
+      return this._issueSession(c, u, { ip, ua, requestId });
+    });
   }
 
   async consumeRecovery({ challenge, code, ip = '', ua = '', requestId = null }) {
