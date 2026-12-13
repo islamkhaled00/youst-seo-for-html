@@ -778,9 +778,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   });
 
   /* ---- explicitly unsupported in M2 ---- */
+  // Unimplemented: 501 with no data, no writes, and no tenant scope to authorize against
+  // (these routes take no website id). Classified explicitly in tests/m6-row18.test.mjs.
   for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
-    // Not implemented: answers 501 with no data. It is not a hole, and it does not require a
-    // session lookup that this surface never performed.
     add(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
   }
 

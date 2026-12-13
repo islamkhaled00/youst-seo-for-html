@@ -67,7 +67,7 @@ try {
     'POST /auth/reset-request', 'POST /auth/reset-consume', 'POST /auth/accept-invite', 'GET /auth/state',
     // deliberately anonymous-safe: logging out twice and probing who you are are idempotent
     'POST /auth/logout', 'GET /auth/me',
-    // unimplemented placeholders: 501 with no data, and no session machinery behind them
+    // unimplemented placeholders: 501, no data, no tenant scope to authorize against
     'GET /jobs', 'POST /jobs', 'GET /redirects', 'POST /redirects', 'GET /sitemaps', 'POST /reports']);
   const key = (r) => r.method + ' ' + r.path;
   const openRoutes = publicRoutes.filter((r) => OPEN.has(key(r)));
@@ -80,7 +80,6 @@ try {
     assert.ok(unclassified.length > 0, 'session-only routes are classified separately');
     for (const r of openRoutes) {
       const res = await fetch(srv.url + '/api/v1/' + fill(r.path, { wid: siteA, pid: pageA }), { method: r.method === 'GET' ? 'GET' : 'POST', headers: { 'content-type': 'application/json' }, body: r.method === 'GET' ? undefined : '{}' });
-      // 501 is the documented answer for the unimplemented placeholders; both expose no data.
       assert.ok(res.status < 500 || res.status === 501, key(r) + ' answered ' + res.status);
     }
   });
@@ -128,6 +127,7 @@ try {
     assert.equal(res.status, 200, JSON.stringify(res.json));
     const settingsAfter = (await call('websites/' + siteA + '/settings')).json.settings;
     assert.deepEqual(settingsAfter, settingsBefore, 'the preview must not persist');
+
   });
 
   await ok('a write key scoped to another website is refused on ours', async () => {

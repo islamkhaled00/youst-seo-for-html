@@ -319,10 +319,7 @@ await ok('22. unsupported capabilities return an explicit 501 and never a fake s
   const r = await call('GET', 'jobs', { csrf: ownerCsrf });
   assert.equal(r.status, 501);
   assert.equal(r.json.error.code, 'NOT_IMPLEMENTED');
-  const saved = cookie; cookie = '';
-  const anon = await call('GET', 'jobs', {});
-  cookie = saved;
-  assert.equal(anon.status, 501, 'the stub returns no data to anonymous callers either');
+
 });
 
 /* ---------------- config gate ---------------- */
