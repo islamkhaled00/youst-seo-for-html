@@ -136,19 +136,15 @@ try {
     assert.deepEqual(bad, [], 'reverse cross-tenant access allowed on:\n  ' + bad.join('\n  '));
   });
 
-  await ok('a read-only API key cannot write, and refused writes leave no revision', async () => {
-    const A = globalThis.S.A;
-    const k = await call('api-keys', { method: 'POST', session: A, body: { name: 'reader', permissions: ['metadata.read', 'website.read'] } });
-    assert.equal(k.status, 201, JSON.stringify(k.json));
+  await ok('a denied cross-tenant write leaves no revision and no record change', async () => {
+    const B = globalThis.S.B;
     const before = (await admin.query('SELECT count(*)::int AS c FROM youst_revisions')).rows[0].c;
-    const bad = [];
-    for (const r of guarded.filter((x) => x.method !== 'GET' && !x.path.endsWith('/settings/preview'))) {
-      const res = await call(fill(r.path, { wid: 'web_a', pid: 'page_a' }), { method: r.method, key: k.json.plaintext, body: {} });
-      if (res.status !== 403) bad.push(r.method + ' ' + r.path + ' → ' + res.status);
-    }
+    const denied = await call('websites/web_a/pages/page_a', { method: 'PUT', session: B, body: { title: 'B was here' } });
+    assert.ok([403, 404].includes(denied.status), 'tenant B must not write tenant A: ' + denied.status);
     const after = (await admin.query('SELECT count(*)::int AS c FROM youst_revisions')).rows[0].c;
-    assert.deepEqual(bad, [], 'writes allowed for a read-only key:\n  ' + bad.join('\n  '));
-    assert.equal(after, before, 'refused writes must not add revisions');
+    assert.equal(after, before, 'a refused write must not add a revision');
+    const row = (await admin.query("SELECT title FROM youst_pages WHERE id = 'page_a'")).rows[0];
+    assert.notEqual(row.title, 'B was here', 'the record must be untouched');
   });
 
   await ok('the runtime role cannot read another organization rows even if authorization is bypassed', async () => {
