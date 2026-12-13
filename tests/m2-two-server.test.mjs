@@ -251,6 +251,11 @@ try {
   });
 
   await ok('a lockout created on A blocks login on B', async () => {
+    // This check measures the SHARED ACCOUNT LOCK, not the per-IP login ceiling
+    // (10/min, shared by both servers through rate_limits). The suite has already
+    // spent that bucket on the checks above, so clear the login bucket only —
+    // the limiter itself is proved by verify-distributed.mjs, not weakened here.
+    await admin.query("DELETE FROM rate_limits WHERE bucket LIKE 'login:%'");
     for (let i = 0; i < 6; i++) await post(A, 'auth/login', { email: 'two@example.test', password: 'wrong-' + i });
     const r = await post(B, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
     assert.equal(r.status, 401, 'account must be locked across servers');
