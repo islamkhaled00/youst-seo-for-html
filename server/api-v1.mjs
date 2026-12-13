@@ -341,6 +341,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   add('POST', 'auth/mfa/confirm', null, async (ctx) => {
     if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
+    if (!b.code || typeof b.code !== 'string') return { status: 400, body: { error: { code: 'EVALID', message: 'missing code', requestId: ctx.requestId } } };
     const r = await identity.confirmMfa({ userId: ctx.user.id, code: b.code });
     if (smtpConfigured()) await sendMail({ to: ctx.user.email, kind: 'mfaChanged', lang: 'ar', vars: { enabled: true } });
     ctx.res.setHeader('set-cookie', api.clearCookie());          // all sessions revoked on enable
@@ -349,6 +350,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   add('POST', 'auth/mfa/verify', null, async (ctx) => {
     const b = await body(ctx.req);
+    // A public endpoint must reject a malformed body as a client error, never as a 500.
+    if (!b.challenge || typeof b.challenge !== 'string') return { status: 400, body: { error: { code: 'ECHALLENGE', message: 'missing challenge', requestId: ctx.requestId } } };
+    if (!b.code || typeof b.code !== 'string') return { status: 400, body: { error: { code: 'EBADTOTP', message: 'missing code', requestId: ctx.requestId } } };
     const ip = api._ip(ctx.req);
     const rl = await api.limiter.hit('mfa:' + ip, 10, 60000);
     if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } };
@@ -359,6 +363,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   add('POST', 'auth/mfa/recovery', null, async (ctx) => {
     const b = await body(ctx.req);
+    if (!b.challenge || typeof b.challenge !== 'string') return { status: 400, body: { error: { code: 'ECHALLENGE', message: 'missing challenge', requestId: ctx.requestId } } };
+    if (!b.code || typeof b.code !== 'string') return { status: 400, body: { error: { code: 'EBADRECOVERY', message: 'missing code', requestId: ctx.requestId } } };
     const rl = await api.limiter.hit('mfa-r:' + api._ip(ctx.req), 10, 60000);
     if (!rl.ok) return { status: 429, body: { error: { code: 'RATE_LIMITED', message: 'too many attempts', requestId: ctx.requestId } } };
     const r = await identity.consumeRecovery({ challenge: b.challenge, code: b.code, ip: api._ip(ctx.req), requestId: ctx.requestId });
@@ -369,6 +375,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   add('POST', 'auth/mfa/disable', null, async (ctx) => {
     if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
+    if (!b.password || typeof b.password !== 'string') return { status: 400, body: { error: { code: 'EVALID', message: 'missing password', requestId: ctx.requestId } } };
     const r = await identity.disableMfa({ userId: ctx.user.id, password: b.password });
     if (smtpConfigured()) await sendMail({ to: ctx.user.email, kind: 'mfaChanged', lang: 'ar', vars: { enabled: false } });
     ctx.res.setHeader('set-cookie', api.clearCookie());
@@ -376,6 +383,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   });
 
   add('POST', 'auth/logout-all', null, async (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const n = identity.revokeAllSessions(ctx.user.id, ctx.user.id, 'user-request');
     ctx.res.setHeader('set-cookie', api.clearCookie());
     return { revoked: n };
@@ -385,9 +393,13 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     ? { user: ctx.user, permissions: identity.permissionsFor(ctx.user.id), websites: identity.websitesFor(ctx.user.id), csrf: ctx.session && ctx.session.csrf }
     : { user: null });
 
-  add('GET', 'auth/sessions', null, (ctx) => ({ rows: identity.listSessions(ctx.user.id) }));
+  add('GET', 'auth/sessions', null, (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
+    return { rows: identity.listSessions(ctx.user.id) };
+  });
 
   add('POST', 'auth/change-password', null, async (ctx) => {
+    if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
     const b = await body(ctx.req);
     await identity.changePassword({ userId: ctx.user.id, current: b.current, next: b.next, actorId: ctx.user.id });
     return { ok: true };
@@ -767,7 +779,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   /* ---- explicitly unsupported in M2 ---- */
   for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
-    add(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
+    add(method, p, null, (ctx) => {
+      // Not implemented — but a session is still required, so the route is not a public hole.
+      if (!ctx.user) return { status: 401, body: { error: { code: 'UNAUTHENTICATED', message: 'login required', requestId: ctx.requestId } } };
+      return { status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } };
+    });
   }
 
   _lastRoutes = routes;

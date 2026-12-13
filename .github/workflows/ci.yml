@@ -58,6 +58,9 @@ jobs:
         if: matrix.node == '24'
         timeout-minutes: 10
         run: npm run test:m6-express
+      - name: deny-by-default matrix over the real route inventory (security row 18)
+        if: matrix.node == '24'
+        run: npm run test:m6-row18
       - run: node scripts/parity-stats.mjs --check
 
   postgres:
