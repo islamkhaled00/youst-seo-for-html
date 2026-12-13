@@ -1,11 +1,14 @@
 # Release notes
 
-## M5 — Global Settings + SEO Templates (أول إنجاز)
+## M5 — Global Settings + SEO Templates (مكتمل)
 
 - `GET/PUT /websites/:wid/settings`: الاسم، الرابط الأساسي، الافتراضيات، وقوالب حسب نوع المحتوى — بتخزين لكل موقع
   (`youst_sites` + RLS) و`website.manage` للتعديل.
 - القوالب تُتحقَّق (عناصر نائبة معروفة فقط) وتُطبَّق بالترتيب الصحيح؛ قالب يُنتج فراغاً يسقط للافتراضي بدل أن يهزمه.
-- `test:m5-settings` 10/10 · العقد 47/47.
+- واجهة إعدادات كاملة داخل المحرّر (عربي/إنجليزي، RTL/LTR، معاينة حيّة، منتقي متغيرات، قراءة فقط بلا `website.manage`).
+- `POST /websites/:wid/settings/preview` للمعاينة الحيّة بنفس المحلّل (لا يكتب)، و`sep` إعداد مخزَّن.
+- `youst apply` يقرأ إعدادات كل موقع على حدة ويطبّقها في HTML الفعلي (JSON + PostgreSQL بموقعين).
+- `test:m5-settings` 12/12 · `test:m5-apply` 6/6 · العقد 48/48.
 
 ## M4 — المحرّر المدمج (`@youst/editor`)
 

@@ -56,3 +56,14 @@ npx youst-install --root . --base https://client.example --apply
 ```
 
 `--upgrade` يحدّث ملفات المحرّر غير المعدَّلة فقط ويأخذ نسخة احتياطية، و`--uninstall` يحذف ما كتبه المثبِّت فقط.
+
+## Global settings (M5)
+
+The editor carries the website-level settings card: name, base URL, title separator, default title/description and one
+template per content type that actually exists on the site (never invented types). Templates offer the six validated
+variables — `%%title%% %%sitename%% %%sep%% %%slug%% %%keyphrase%% %%excerpt%%` — with Arabic/English explanations, and a live
+resolved preview produced by `POST /websites/:wid/settings/preview` (the same `resolveMetadata` used by the API and the CLI;
+the preview never writes).
+
+Saving requires `website.manage`: a 403 is shown as read-only, a 400 surfaces the server's validation message, an
+unexpected 500 is reported without pretending success. The unsaved-changes indicator lives in the card header.

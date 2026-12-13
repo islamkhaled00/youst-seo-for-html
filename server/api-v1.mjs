@@ -476,6 +476,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
         baseUrl: settings.baseUrl || siteRec.baseUrl || '',
         defaults: settings.defaults || {},
         templates: settings.templates || {},
+        sep: settings.sep || ' – ',
       },
     };
   });
@@ -491,6 +492,10 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     if (b.baseUrl !== undefined) {
       if (b.baseUrl && !isSafeUrl(b.baseUrl)) throw Object.assign(new Error('unsafe base url'), { code: 'EVALID' });
       patch.baseUrl = b.baseUrl;
+    }
+    if (b.sep !== undefined) {
+      if (typeof b.sep !== 'string' || b.sep.length > 5) throw Object.assign(new Error('separator must be at most 5 characters'), { code: 'EVALID' });
+      patch.sep = b.sep;
     }
     if (b.defaults !== undefined) {
       if (!b.defaults || typeof b.defaults !== 'object' || Array.isArray(b.defaults)) throw Object.assign(new Error('defaults must be an object'), { code: 'EVALID' });
@@ -516,11 +521,39 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const merged = {
       name: patch.name !== undefined ? patch.name : (current.name || siteRec.name || ''),
       baseUrl: patch.baseUrl !== undefined ? patch.baseUrl : (current.baseUrl || siteRec.baseUrl || ''),
+      sep: patch.sep !== undefined ? patch.sep : (current.sep || ' – '),
       defaults: Object.assign({}, current.defaults || {}, patch.defaults || {}),
       templates: Object.assign({}, current.templates || {}, patch.templates || {}),
     };
     await store.putSiteSettings(p.wid, merged);
     return { settings: merged };
+  });
+
+  // Live template preview: the SAME resolver, applied to a draft — never persisted.
+  add('POST', 'websites/:wid/settings/preview', 'website.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'website.read');
+    const b = await body(ctx.req);
+    const draft = {
+      name: (b.name !== undefined ? b.name : siteRec.name) || '',
+      baseUrl: (b.baseUrl !== undefined ? b.baseUrl : siteRec.baseUrl) || '',
+      sep: b.sep || ' – ',
+      defaults: b.defaults || {},
+      templates: b.templates || {},
+    };
+    const sample = {
+      title: (b.sample && b.sample.title) || (b.sample && b.sample.h1) || '',
+      slug: (b.sample && b.sample.slug) || '',
+      keyphrase: (b.sample && b.sample.keyphrase) || '',
+      contentType: (b.sample && b.sample.contentType) || 'page',
+      states: {},
+    };
+    const generated = {
+      title: sample.title,
+      description: (b.sample && b.sample.excerpt) || '',
+      canonical: draft.baseUrl && sample.slug ? draft.baseUrl.replace(/\/$/, '') + '/' + String(sample.slug).replace(/^\//, '') : null,
+    };
+    const resolved = resolveMetadata(sample, draft, generated);
+    return { preview: { title: resolved.title, description: resolved.description, canonical: resolved.canonical }, contentType: sample.contentType };
   });
 
   /* ---- pages / metadata ---- */

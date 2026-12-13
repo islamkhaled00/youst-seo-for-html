@@ -7,6 +7,24 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { openStore, resolveMetadata, hashContent, ENGINE_VERSION } from '@youst/store';
+
+const settingsCache = new Map();
+/** Website-specific settings, cached per run; falls back to the adapter's site object. */
+async function siteSettings(store, websiteId, cache) {
+  const base = store.getSite ? store.getSite() : {};
+  if (!websiteId || typeof store.settingsFor !== 'function') return base;
+  if (cache.has(websiteId)) return cache.get(websiteId);
+  const own = (await store.settingsFor(websiteId)) || {};
+  const merged = Object.assign({}, base, own, {
+    name: own.name || base.name || '',
+    baseUrl: own.baseUrl || base.baseUrl || '',
+    sep: own.sep || base.sep || ' – ',
+    defaults: Object.assign({}, base.defaults || {}, own.defaults || {}),
+    templates: Object.assign({}, base.templates || {}, own.templates || {}),
+  });
+  cache.set(websiteId, merged);
+  return merged;
+}
 import { analyzePage, measure } from '@youst/core';
 import { setHead, valuesFromResolved } from './head.mjs';
 
@@ -132,7 +150,7 @@ export async function apply({ site, store, dryRun = false, actor = 'cli', only =
       canonical: base ? base + url : null,
       absoluteUrl: base ? base + url : null,
     };
-    const resolved = resolveMetadata(rec, store.getSite(), generated);
+    const resolved = resolveMetadata(rec, await siteSettings(store, rec.websiteId, settingsCache), generated);
     const values = valuesFromResolved(resolved);
     const out = setHead(html, values, rec.states || {});
 
@@ -167,7 +185,7 @@ export async function verify({ site, store }) {
     const rec = store.byUrl(url);
     if (!rec) continue;
     const html = fs.readFileSync(file, 'utf8');
-    const resolved = resolveMetadata(rec, store.getSite(), {
+    const resolved = resolveMetadata(rec, await siteSettings(store, rec.websiteId, settingsCache), {
       title: h1Of(html), description: firstSentence(html), canonical: base ? base + url : null, absoluteUrl: base ? base + url : null,
     });
     const want = valuesFromResolved(resolved);

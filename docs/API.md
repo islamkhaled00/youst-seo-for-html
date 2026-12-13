@@ -82,3 +82,14 @@
 - التحليل **لا يكتب شيئاً**: لا إصدار جديد ولا مراجعة (مُثبت في الاختبار).
 - `content` إلزامي (أو جسم محفوظ في السجل) — لا تحليل فارغ.
 - الحفظ يبقى عبر `PUT` (ينشئ مراجعة) والتراجع عبر `POST …/rollback`.
+
+### Website settings (M5)
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/websites/:wid/settings` | `website.read` |
+| PUT | `/websites/:wid/settings` | `website.manage` |
+| POST | `/websites/:wid/settings/preview` | `website.read` (resolves a draft, writes nothing) |
+
+Templates are validated against `%%title%% %%sitename%% %%sep%% %%slug%% %%keyphrase%% %%excerpt%%`; unknown placeholders and
+invalid content-type keys are refused with `EVALID` (400). The separator is a stored setting (max 5 characters).

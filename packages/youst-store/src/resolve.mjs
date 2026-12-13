@@ -19,15 +19,21 @@ const FIELDS = ['title', 'description', 'canonical', 'robots'];
 /** Render a template string with Youst placeholders. */
 export function renderTemplate(tpl, ctx = {}) {
   if (!tpl) return '';
-  return String(tpl)
+  const sep = ctx.sep || ' – ';
+  let out = String(tpl)
     .replace(/%%title%%/g, ctx.title || '')
     .replace(/%%sitename%%/g, ctx.sitename || '')
-    .replace(/%%sep%%/g, ctx.sep || ' – ')
+    .replace(/%%sep%%/g, sep)
     .replace(/%%excerpt%%/g, ctx.excerpt || '')
     .replace(/%%slug%%/g, ctx.slug || '')
     .replace(/%%keyphrase%%/g, ctx.keyphrase || '')
     .replace(/\s+/g, ' ')
     .trim();
+  // An empty placeholder must not leave a dangling separator ("| Site" / "Page |").
+  const esc = sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  out = out.replace(new RegExp('^(?:\\s*' + esc + '\\s*)+'), '').replace(new RegExp('(?:\\s*' + esc + '\\s*)+$'), '');
+  out = out.replace(/^[|·–—-]+/, '').trim();
+  return out.replace(/\s+/g, ' ');
 }
 
 /**
@@ -47,6 +53,7 @@ export function resolveMetadata(page = {}, site = {}, generated = {}) {
     slug: page.slug || '',
     keyphrase: page.keyphrase || '',
     excerpt: generated.description || '',
+    sep: site.sep || def.sep || ' – ',          // the editor exposes this as "title separator"
   };
 
   const pickOne = (field, pageValue, tplValue, siteValue, genValue) => {

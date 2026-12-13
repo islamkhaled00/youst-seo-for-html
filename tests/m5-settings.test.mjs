@@ -68,12 +68,35 @@ try {
     assert.equal(back.json.settings.defaults.description, 'Default description for every page.');
   });
 
+  await ok('the separator is a persisted setting, not a hardcoded dash', async () => {
+    const r = await call('websites/' + site + '/settings', { method: 'PUT', body: { sep: ' | ' } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.settings.sep, ' | ');
+    const back = await call('websites/' + site + '/settings');
+    assert.equal(back.json.settings.sep, ' | ');
+    const tooLong = await call('websites/' + site + '/settings', { method: 'PUT', body: { sep: '123456' } });
+    assert.equal(tooLong.status, 400, 'a six-character separator is refused');
+  });
+
+  await ok('the preview endpoint uses the same resolver and persists nothing', async () => {
+    const before = (await call('websites/' + site + '/settings')).json.settings;
+    const r = await call('websites/' + site + '/settings/preview', { method: 'POST', body: { name: 'Preview Name', sep: ' | ', templates: { page: { title: '%%title%% %%sep%% %%sitename%%' } }, sample: { contentType: 'page', slug: 'x' } } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.preview.title.value, 'Preview Name', 'empty title + separator must not leave a dangling pipe: ' + JSON.stringify(r.json.preview.title));
+    assert.equal(r.json.preview.title.state, 'template');
+    const after = (await call('websites/' + site + '/settings')).json.settings;
+    assert.deepEqual(after, before, 'the preview must not write');
+    const denied = await call('websites/web_foreign/settings/preview', { method: 'POST', body: {} });
+    assert.equal(denied.status, 404, 'no preview across tenants');
+  });
+
   await ok('a page without a title resolves through the template (with the site name)', async () => {
     const r = await call('websites/' + site + '/pages/page_plain');
     assert.equal(r.status, 200);
     const res = r.json.resolved;
     assert.equal(res.title.state, 'template', JSON.stringify(res.title));
     assert.match(res.title.value, /Alfa Plastics/, 'the site name must be rendered into the template: ' + res.title.value);
+    assert.equal(res.title.value, 'Alfa Plastics', 'no dangling separator when the title is empty: ' + JSON.stringify(res.title.value));
     assert.equal(res.description.state, 'site', 'no excerpt → the site default applies: ' + JSON.stringify(res.description));
     assert.equal(res.description.value, 'Default description for every page.');
   });

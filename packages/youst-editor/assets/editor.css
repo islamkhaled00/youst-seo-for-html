@@ -111,3 +111,8 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
 .ye-modal { position: fixed; inset: 0; background: rgba(12, 24, 18, .45); display: grid; place-items: center; padding: 20px; z-index: 20; }
 .ye-modal .ye-card { max-width: 420px; width: 100%; }
 .ye-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.ye-vars { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ye-var { padding: 4px 8px; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ye-tpl { border: 1px dashed var(--ye-line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+.ye-tpl .ye-row { margin-bottom: 6px; }

@@ -218,6 +218,25 @@ paths:
                 defaults: { type: object }
                 templates: { type: object, description: "contentType -> {title, description} with %%title%% %%sitename%% %%sep%% %%slug%% %%keyphrase%% %%excerpt%%" }
       responses: { '200': { description: updated }, '400': { description: invalid template or placeholder } }
+  /websites/{websiteId}/settings/preview:
+    post:
+      summary: resolve a draft settings object with the authoritative resolver (persists nothing)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                baseUrl: { type: string }
+                sep: { type: string, maxLength: 5 }
+                defaults: { type: object }
+                templates: { type: object }
+                sample: { type: object, description: "title, slug, keyphrase, contentType, excerpt" }
+      responses: { '200': { description: "resolved title/description/canonical with their state" } }
   /users:
     get:
       summary: users of the caller's organizations

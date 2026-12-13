@@ -22,7 +22,13 @@
       unauthorized: 'هذا الحساب لا يملك صلاحية تعديل بيانات هذه الصفحة.', forbidden: 'غير مصرَّح.', notFound: 'الصفحة غير موجودة في هذا الموقع.',
       veto: 'رفضت إضافة الإضافة هذا التعديل', empty: 'لا بيانات.', stale: 'التحليل لا يطابق الحقول الحالية بعد…',
       words: 'كلمة', analysisFor: 'المحتوى المحلَّل', unavailable: '—', loginRequired: 'الجلسة منتهية — سجّل الدخول مرة أخرى.',
-      pageTitle: 'تحرير بيانات SEO', analysisRunning: 'جارٍ التحليل…', score: 'الدرجة'
+      pageTitle: 'تحرير بيانات SEO', analysisRunning: 'جارٍ التحليل…', score: 'الدرجة',
+      settings: 'إعدادات الموقع العامة', siteName: 'اسم الموقع', baseUrl: 'الرابط الأساسي', sep: 'فاصل العنوان',
+      defTitle: 'عنوان افتراضي', defDescription: 'وصف افتراضي', templates: 'قوالب حسب نوع المحتوى', contentType: 'نوع المحتوى',
+      addType: 'إضافة نوع', variables: 'المتغيرات', previewResolved: 'المعاينة المحلولة', saveSettings: 'حفظ الإعدادات',
+      settingsSaved: 'حُفظت الإعدادات', settingsError: 'تعذّر حفظ الإعدادات', readOnly: 'لا تملك صلاحية تعديل إعدادات الموقع.',
+      openSettings: 'إعدادات الموقع', closeSettings: 'إغلاق', typePlaceholder: 'مثال: page', noTemplates: 'لا قوالب بعد',
+      varTitle: 'عنوان الصفحة', varSitename: 'اسم الموقع', varSep: 'الفاصل', varSlug: 'الرابط', varKeyphrase: 'العبارة المفتاحية', varExcerpt: 'مقتطف الوصف'
     },
     en: {
       loading: 'Loading…', login: 'Sign in', email: 'Email', password: 'Password',
@@ -41,7 +47,13 @@
       unauthorized: 'This account may not edit this page.', forbidden: 'Forbidden.', notFound: 'That page is not in this website.',
       veto: 'A plugin rejected this change', empty: 'No data.', stale: 'Analysis does not match the current fields yet…',
       words: 'words', analysisFor: 'Content analysed', unavailable: '—', loginRequired: 'Session expired — sign in again.',
-      pageTitle: 'Edit SEO metadata', analysisRunning: 'Analysing…', score: 'Score'
+      pageTitle: 'Edit SEO metadata', analysisRunning: 'Analysing…', score: 'Score',
+      settings: 'Global site settings', siteName: 'Site name', baseUrl: 'Base URL', sep: 'Title separator',
+      defTitle: 'Default title', defDescription: 'Default description', templates: 'Per-content-type templates', contentType: 'Content type',
+      addType: 'Add type', variables: 'Variables', previewResolved: 'Resolved preview', saveSettings: 'Save settings',
+      settingsSaved: 'Settings saved', settingsError: 'Could not save the settings', readOnly: 'You cannot change this website’s settings.',
+      openSettings: 'Site settings', closeSettings: 'Close', typePlaceholder: 'e.g. page', noTemplates: 'No templates yet',
+      varTitle: 'Page title', varSitename: 'Site name', varSep: 'Separator', varSlug: 'Slug', varKeyphrase: 'Keyphrase', varExcerpt: 'Description excerpt'
     }
   };
 
@@ -50,7 +62,9 @@
     csrf: '', user: null, sites: [], site: null, pages: [], pageId: null, record: null,
     fields: { keyphrase: '', title: '', slug: '', description: '' }, content: '',
     analysis: null, analysisSeq: 0, analysisTimer: null, analysisInFlight: null,
-    tab: 'seo', preview: 'desktop', dirty: false, saving: false, revs: [], error: '', notice: '', conflict: false
+    tab: 'seo', preview: 'desktop', dirty: false, saving: false, revs: [], error: '', notice: '', conflict: false,
+    settings: null, settingsDraft: null, settingsOpen: false, settingsDirty: false, settingsSaving: false,
+    settingsError: '', settingsNotice: '', settingsPreview: null, previewTimer: null, focusVar: null, contentTypes: []
   };
 
   function t(k) { return (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k; }
@@ -98,6 +112,7 @@
       + '  </span>'
       + '</header>'
       + alertsHtml()
+      + settingsCard()
       + '<main class="ye-grid">'
       + '  <section class="ye-card" id="ye-fields">' + fieldsHtml() + '</section>'
       + '  <aside>'
@@ -169,6 +184,66 @@
       + (len == null ? '' : '<div class="ye-row"><span class="ye-counter' + (limit && len > limit ? ' ye-over' : '') + '" data-count="' + name + '">'
         + esc(len + ' / ' + limit + ' ' + t('chars')) + (limit && len > limit ? ' · ' + esc(t('over')) : '') + '</span></div>')
       + '</div>';
+  }
+
+  const VARS = ['title', 'sitename', 'sep', 'slug', 'keyphrase', 'excerpt'];
+  const varLabel = (v) => t('var' + v.charAt(0).toUpperCase() + v.slice(1));
+
+  function contentTypes() {
+    const set = new Set(['page']);
+    for (const pg of state.pages || []) if (pg.contentType) set.add(pg.contentType);
+    for (const ty of Object.keys((state.settingsDraft && state.settingsDraft.templates) || {})) set.add(ty);
+    return [...set];
+  }
+
+  function settingsCard() {
+    const d = state.settingsDraft;
+    if (!d) return '';
+    if (!state.settingsOpen) {
+      return '<section class="ye-card" id="ye-settings" style="margin-top:16px"><div class="ye-body ye-row">'
+        + '<strong>' + esc(t('settings')) + '</strong><span class="ye-grow"></span>'
+        + '<span class="ye-counter">' + esc(d.name || '—') + (d.sep ? ' · ' + esc(d.sep) : '') + '</span>'
+        + '<button type="button" class="ye-btn" data-action="open-settings">' + esc(t('openSettings')) + '</button></div></section>';
+    }
+    const types = contentTypes();
+    const tpl = d.templates || {};
+    const rows = types.map(function (ty) {
+      const row = tpl[ty] || {};
+      return '<div class="ye-tpl" data-type="' + esc(ty) + '">'
+        + '<div class="ye-row"><strong class="ye-code">' + esc(ty) + '</strong></div>'
+        + '<input class="ye-input" data-sf="tpl-title" data-type="' + esc(ty) + '" placeholder="' + esc('%%title%% %%sep%% %%sitename%%') + '" value="' + esc(row.title || '') + '">'
+        + '<input class="ye-input" style="margin-top:6px" data-sf="tpl-desc" data-type="' + esc(ty) + '" placeholder="' + esc('%%excerpt%%') + '" value="' + esc(row.description || '') + '">'
+        + '</div>';
+    }).join('');
+    const pv = state.settingsPreview;
+    return '<section class="ye-card" id="ye-settings" style="margin-top:16px">'
+      + '<header><h2>' + esc(t('settings')) + '</h2><span class="ye-grow"></span>'
+      + '<span class="ye-counter" data-el="settings-dirty" style="color:var(--ye-ok);display:' + (state.settingsDirty ? 'inline' : 'none') + '">' + esc(t('unsaved')) + '</span>'
+      + '<button type="button" class="ye-btn" data-action="close-settings">' + esc(t('closeSettings')) + '</button></header>'
+      + '<div class="ye-body">'
+      + (state.settingsError ? '<div class="ye-alert" data-kind="error">' + esc(state.settingsError) + '</div>' : '')
+      + (state.settingsNotice ? '<div class="ye-alert" data-kind="ok">' + esc(state.settingsNotice) + '</div>' : '')
+      + '<div class="ye-row">'
+      + '<div class="ye-field" style="flex:1 1 240px"><label>' + esc(t('siteName')) + '</label><input class="ye-input" data-sf="name" value="' + esc(d.name || '') + '"></div>'
+      + '<div class="ye-field" style="flex:1 1 120px"><label>' + esc(t('sep')) + '</label><input class="ye-input ye-code" data-sf="sep" maxlength="5" value="' + esc(d.sep || ' – ') + '"></div>'
+      + '</div>'
+      + '<div class="ye-field"><label>' + esc(t('baseUrl')) + '</label><input class="ye-input ye-code" data-sf="baseUrl" value="' + esc(d.baseUrl || '') + '"></div>'
+      + '<div class="ye-field"><label>' + esc(t('defTitle')) + '</label><input class="ye-input" data-sf="def-title" value="' + esc((d.defaults && d.defaults.title) || '') + '"></div>'
+      + '<div class="ye-field"><label>' + esc(t('defDescription')) + '</label><input class="ye-input" data-sf="def-description" value="' + esc((d.defaults && d.defaults.description) || '') + '"></div>'
+      + '<div class="ye-field"><label>' + esc(t('templates')) + '</label>'
+      + '<div class="ye-vars">' + VARS.map(function (v) {
+        return '<button type="button" class="ye-btn ye-var" data-var="%%' + v + '%%" title="' + esc(varLabel(v)) + '">%%' + esc(v) + '%%</button>';
+      }).join('') + '</div>'
+      + rows + '</div>'
+      + '<div class="ye-field"><label>' + esc(t('previewResolved')) + '</label>'
+      + '<div class="ye-preview" data-mode="desktop" id="ye-settings-preview">'
+      + '<div class="ye-title" data-svp-title>' + esc((pv && pv.preview && pv.preview.title && pv.preview.title.value) || '—') + '</div>'
+      + '<div class="ye-desc" data-svp-desc>' + esc((pv && pv.preview && pv.preview.description && pv.preview.description.value) || '—') + '</div>'
+      + '<div class="ye-url" data-svp-url>' + esc((pv && pv.preview && pv.preview.canonical && pv.preview.canonical.value) || '') + '</div>'
+      + '</div></div>'
+      + '<div class="ye-actions" style="padding:0;border:0">'
+      + '<button type="button" class="ye-btn ye-primary" data-action="save-settings"' + (state.settingsSaving ? ' disabled' : '') + '>' + esc(t('saveSettings')) + '</button>'
+      + '</div></div></section>';
   }
 
   function scoresHtml() {
@@ -299,6 +374,22 @@
         else selectPage(el.value);
       };
     });
+    root.querySelectorAll('[data-sf]').forEach(function (el) {
+      el.oninput = onSettingsInput;
+      el.onfocus = function () { state.focusVar = { kind: el.getAttribute('data-sf'), type: el.getAttribute('data-type') || null, el: el }; };
+    });
+    root.querySelectorAll('[data-var]').forEach(function (b) {
+      b.onclick = function () {
+        var token = b.getAttribute('data-var');
+        var f = state.focusVar;
+        if (!f || !f.el) return;
+        var el = f.el, start = el.selectionStart == null ? el.value.length : el.selectionStart;
+        el.value = el.value.slice(0, start) + token + el.value.slice(el.selectionEnd == null ? start : el.selectionEnd);
+        el.focus();
+        el.setSelectionRange(start + token.length, start + token.length);
+        onSettingsInput({ target: el });
+      };
+    });
     root.querySelectorAll('[data-action]').forEach(function (b) {
       b.onclick = function () {
         var a = b.getAttribute('data-action');
@@ -307,6 +398,9 @@
         else if (a === 'login') login();
         else if (a === 'reload-server') loadPage(state.pageId, { force: true });
         else if (a === 'rollback') askRollback(b.getAttribute('data-rev-id'));
+        else if (a === 'open-settings') { state.settingsOpen = true; render(); }
+        else if (a === 'close-settings') { state.settingsOpen = false; render(); }
+        else if (a === 'save-settings') saveSettings();
       };
     });
   }
@@ -416,6 +510,7 @@
     setDirty(false);
     return api('/websites/' + encodeURIComponent(id) + '/pages?limit=200').then(function (r) {
       state.pages = (r.json && r.json.rows) || [];
+      loadSettings();
       if (!state.pages.length) { state.error = t('noPages'); render(); return; }
       return selectPage(state.pages[0].id);
     }).catch(function () { state.error = t('network'); render(); });
@@ -447,6 +542,83 @@
       loadRevisions();
       if (state.content) runAnalysis();
     }).catch(function () { state.error = t('network'); render(); });
+  }
+
+  function loadSettings() {
+    if (!state.site) return Promise.resolve();
+    return api('/websites/' + encodeURIComponent(state.site) + '/settings').then(function (r) {
+      if (r.status !== 200 || !r.json) return;
+      state.settings = r.json.settings || {};
+      state.settingsDraft = JSON.parse(JSON.stringify(state.settings));
+      state.settingsDirty = false; state.settingsError = '';
+      render();
+      previewSettings();
+    }).catch(function () {});
+  }
+
+  function onSettingsInput(e) {
+    var el = e.target, f = el.getAttribute('data-sf'), ty = el.getAttribute('data-type');
+    var d = state.settingsDraft;
+    if (!d) return;
+    d.defaults = d.defaults || {};
+    d.templates = d.templates || {};
+    if (f === 'name') d.name = el.value;
+    else if (f === 'baseUrl') d.baseUrl = el.value;
+    else if (f === 'sep') d.sep = el.value;
+    else if (f === 'def-title') d.defaults.title = el.value;
+    else if (f === 'def-description') d.defaults.description = el.value;
+    else if (f === 'tpl-title') { d.templates[ty] = d.templates[ty] || {}; d.templates[ty].title = el.value; }
+    else if (f === 'tpl-desc') { d.templates[ty] = d.templates[ty] || {}; d.templates[ty].description = el.value; }
+    state.settingsDirty = true;
+    var dirty = root.querySelector('[data-el="settings-dirty"]');
+    if (dirty) { dirty.textContent = t('unsaved'); dirty.style.display = 'inline'; }
+    scheduleSettingsPreview();
+  }
+
+  function scheduleSettingsPreview() {
+    if (state.previewTimer) clearTimeout(state.previewTimer);
+    state.previewTimer = setTimeout(previewSettings, 350);
+  }
+
+  function previewSettings() {
+    var d = state.settingsDraft;
+    if (!d || !state.site) return;
+    api('/websites/' + encodeURIComponent(state.site) + '/settings/preview', { method: 'POST', body: {
+      name: d.name, baseUrl: d.baseUrl, sep: d.sep, defaults: d.defaults, templates: d.templates,
+      // demonstrate what the template itself produces: a page value would (correctly) win
+      sample: { title: '', slug: (state.record && state.record.slug) || '', keyphrase: (state.fields && state.fields.keyphrase) || '', contentType: (state.record && state.record.contentType) || 'page', excerpt: '' }
+    } }).then(function (r) {
+      if (r.status !== 200 || !r.json) return;
+      state.settingsPreview = r.json;
+      var box = root.querySelector('#ye-settings-preview');
+      if (!box) return;
+      var tEl = box.querySelector('[data-svp-title]'), dEl = box.querySelector('[data-svp-desc]'), uEl = box.querySelector('[data-svp-url]');
+      if (tEl) tEl.textContent = (r.json.preview.title && r.json.preview.title.value) || '—';
+      if (dEl) dEl.textContent = (r.json.preview.description && r.json.preview.description.value) || '—';
+      if (uEl) uEl.textContent = (r.json.preview.canonical && r.json.preview.canonical.value) || '';
+    }).catch(function () {});
+  }
+
+  function saveSettings() {
+    var d = state.settingsDraft;
+    if (!d || state.settingsSaving) return;
+    state.settingsSaving = true; state.settingsError = ''; state.settingsNotice = '';
+    render();
+    api('/websites/' + encodeURIComponent(state.site) + '/settings', { method: 'PUT', body: {
+      name: d.name, baseUrl: d.baseUrl, sep: d.sep, defaults: d.defaults, templates: d.templates
+    } }).then(function (r) {
+      state.settingsSaving = false;
+      if (r.status === 403) { state.settingsError = t('readOnly'); return render(); }
+      if (r.status === 401) { state.user = null; return renderLogin(); }
+      if (r.status === 400) { state.settingsError = (r.json && r.json.error && r.json.error.message) || t('settingsError'); return render(); }
+      if (r.status !== 200 || !r.json) { state.settingsError = t('settingsError'); return render(); }
+      state.settings = r.json.settings;
+      state.settingsDraft = JSON.parse(JSON.stringify(r.json.settings));
+      state.settingsDirty = false;
+      state.settingsNotice = t('settingsSaved');
+      render();
+      previewSettings();
+    }).catch(function () { state.settingsSaving = false; state.settingsError = t('network'); render(); });
   }
 
   function loadRevisions() {
