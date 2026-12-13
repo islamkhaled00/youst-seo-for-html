@@ -38,6 +38,9 @@ jobs:
       - name: installer end-to-end from packed artifacts (static + next + upgrade/rollback/uninstall)
         if: matrix.node == '24'
         run: npm run test:m3-e2e
+      - name: embedded editor — shell, assets, CSRF, analysis, save, 409, permissions
+        if: matrix.node == '24'
+        run: npm run test:m4-editor-http
       - run: node scripts/parity-stats.mjs --check
 
   postgres:

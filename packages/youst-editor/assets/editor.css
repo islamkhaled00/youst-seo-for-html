@@ -1,0 +1,113 @@
+/* Youst embedded SEO editor — self-hosted, no framework, no CDN. */
+:root {
+  --ye-bg: #ffffff;
+  --ye-panel: #f6f8f7;
+  --ye-line: #dfe6e2;
+  --ye-ink: #14231c;
+  --ye-muted: #5b6b63;
+  --ye-brand: #0f7b52;
+  --ye-brand-ink: #ffffff;
+  --ye-good: #12865a;
+  --ye-ok: #b26b00;
+  --ye-bad: #c0392b;
+  --ye-info: #4a6b8a;
+  --ye-radius: 10px;
+  --ye-shadow: 0 1px 2px rgba(16, 40, 30, .06), 0 8px 24px rgba(16, 40, 30, .06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--ye-bg); color: var(--ye-ink); }
+body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", system-ui, sans-serif; }
+#youst-editor { max-width: 1180px; margin: 0 auto; padding: 20px; }
+[dir="rtl"] #youst-editor { direction: rtl; }
+
+.ye-boot { display: flex; gap: 10px; align-items: center; justify-content: center; padding: 48px 0; color: var(--ye-muted); }
+.ye-spinner { width: 18px; height: 18px; border: 2px solid var(--ye-line); border-top-color: var(--ye-brand); border-radius: 50%; animation: ye-spin .8s linear infinite; }
+@keyframes ye-spin { to { transform: rotate(360deg); } }
+
+.ye-top { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--ye-line); border-radius: var(--ye-radius); background: var(--ye-panel); }
+.ye-logo { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ye-brand); }
+.ye-logo b { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--ye-brand); color: var(--ye-brand-ink); font-size: 15px; }
+.ye-ident { color: var(--ye-muted); font-size: 13px; }
+.ye-ident strong { color: var(--ye-ink); }
+.ye-grow { flex: 1 1 auto; }
+.ye-lang { display: inline-flex; border: 1px solid var(--ye-line); border-radius: 8px; overflow: hidden; background: #fff; }
+.ye-lang button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; font: inherit; color: var(--ye-muted); }
+.ye-lang button[aria-pressed="true"] { background: var(--ye-brand); color: var(--ye-brand-ink); }
+
+.ye-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; margin-top: 16px; align-items: start; }
+@media (max-width: 900px) { .ye-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.ye-card { border: 1px solid var(--ye-line); border-radius: var(--ye-radius); background: #fff; box-shadow: var(--ye-shadow); }
+.ye-card > header { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--ye-line); }
+.ye-card > header h2 { margin: 0; font-size: 15px; }
+.ye-card > .ye-body { padding: 14px; }
+
+.ye-field { margin-bottom: 14px; }
+.ye-field label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+.ye-field .ye-hint { color: var(--ye-muted); font-size: 12px; font-weight: 400; margin-inline-start: 6px; }
+.ye-input, .ye-textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--ye-line); border-radius: 8px; font: inherit; color: inherit; background: #fff; }
+.ye-input:focus, .ye-textarea:focus { outline: 2px solid color-mix(in srgb, var(--ye-brand) 35%, transparent); border-color: var(--ye-brand); }
+.ye-textarea { min-height: 120px; resize: vertical; }
+.ye-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ye-counter { font-size: 12px; color: var(--ye-muted); }
+.ye-counter.ye-over { color: var(--ye-bad); font-weight: 600; }
+.ye-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; direction: ltr; text-align: start; }
+
+.ye-scores { display: flex; gap: 12px; }
+.ye-score { flex: 1 1 0; border: 1px solid var(--ye-line); border-radius: var(--ye-radius); padding: 10px 12px; text-align: center; }
+.ye-score .ye-n { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.ye-score .ye-l { font-size: 12px; color: var(--ye-muted); }
+.ye-score[data-rating="good"] .ye-n { color: var(--ye-good); }
+.ye-score[data-rating="ok"] .ye-n { color: var(--ye-ok); }
+.ye-score[data-rating="bad"] .ye-n { color: var(--ye-bad); }
+.ye-score[data-rating="none"] .ye-n { color: var(--ye-muted); }
+
+.ye-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid transparent; }
+.ye-pill[data-rating="good"] { color: var(--ye-good); background: #e8f6ef; border-color: #c6e9d8; }
+.ye-pill[data-rating="ok"] { color: var(--ye-ok); background: #fdf3e2; border-color: #f3ddb4; }
+.ye-pill[data-rating="bad"] { color: var(--ye-bad); background: #fdecea; border-color: #f5c6c0; }
+.ye-pill[data-rating="feedback"] { color: var(--ye-info); background: #eef4fa; border-color: #cfdfee; }
+
+.ye-tabs { display: flex; gap: 6px; padding: 10px 12px 0; }
+.ye-tabs button { border: 1px solid transparent; border-bottom: 0; background: transparent; padding: 8px 12px; border-radius: 8px 8px 0 0; cursor: pointer; font: inherit; color: var(--ye-muted); }
+.ye-tabs button[aria-selected="true"] { background: #fff; border-color: var(--ye-line); color: var(--ye-ink); font-weight: 600; }
+.ye-findings { max-height: 340px; overflow: auto; padding: 12px 14px; }
+.ye-finding { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--ye-line); }
+.ye-finding:last-child { border-bottom: 0; }
+.ye-finding .ye-text { flex: 1 1 auto; font-size: 13.5px; }
+.ye-finding .ye-text b { font-weight: 600; }
+
+.ye-preview { border: 1px solid var(--ye-line); border-radius: var(--ye-radius); padding: 14px; background: #fff; }
+.ye-preview .ye-url { color: #1a0dab; font-size: 12px; word-break: break-all; direction: ltr; text-align: start; }
+.ye-preview .ye-title { color: #1a0dab; font-size: 18px; line-height: 1.3; margin: 2px 0 4px; overflow: hidden; text-overflow: ellipsis; }
+.ye-preview .ye-desc { color: #4d5156; font-size: 13px; }
+.ye-preview[data-mode="mobile"] { max-width: 360px; }
+.ye-preview[data-mode="mobile"] .ye-title { font-size: 16px; }
+.ye-preview[data-mode="mobile"] .ye-desc { font-size: 12.5px; }
+.ye-preview .ye-favicon { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--ye-brand); margin-inline-end: 6px; vertical-align: -2px; }
+
+.ye-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--ye-line); }
+.ye-btn { border: 1px solid var(--ye-line); background: #fff; color: var(--ye-ink); padding: 9px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
+.ye-btn:hover { border-color: var(--ye-brand); }
+.ye-btn[disabled] { opacity: .55; cursor: not-allowed; }
+.ye-btn.ye-primary { background: var(--ye-brand); border-color: var(--ye-brand); color: var(--ye-brand-ink); font-weight: 600; }
+.ye-btn.ye-danger { color: var(--ye-bad); border-color: #f5c6c0; }
+.ye-dirty { font-size: 12px; color: var(--ye-ok); display: none; }
+.ye-dirty[data-on="1"] { display: inline; }
+
+.ye-revs { max-height: 260px; overflow: auto; }
+.ye-rev { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--ye-line); font-size: 13px; }
+.ye-rev:last-child { border-bottom: 0; }
+.ye-rev .ye-meta { color: var(--ye-muted); flex: 1 1 auto; }
+
+.ye-alert { margin: 12px 0; padding: 10px 12px; border-radius: 8px; font-size: 13.5px; border: 1px solid; }
+.ye-alert[data-kind="error"] { background: #fdecea; border-color: #f5c6c0; color: #8f2c20; }
+.ye-alert[data-kind="warn"] { background: #fdf3e2; border-color: #f3ddb4; color: #7a4a00; }
+.ye-alert[data-kind="info"] { background: #eef4fa; border-color: #cfdfee; color: #2f4f6b; }
+.ye-alert[data-kind="ok"] { background: #e8f6ef; border-color: #c6e9d8; color: #0f6a45; }
+.ye-empty { padding: 22px 14px; text-align: center; color: var(--ye-muted); font-size: 13.5px; }
+.ye-skel { height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--ye-panel), #eef2f0, var(--ye-panel)); background-size: 200% 100%; animation: ye-skel 1.1s ease-in-out infinite; margin: 8px 0; }
+@keyframes ye-skel { to { background-position: -200% 0; } }
+.ye-modal { position: fixed; inset: 0; background: rgba(12, 24, 18, .45); display: grid; place-items: center; padding: 20px; z-index: 20; }
+.ye-modal .ye-card { max-width: 420px; width: 100%; }
+.ye-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

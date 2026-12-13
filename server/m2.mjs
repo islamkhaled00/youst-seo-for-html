@@ -14,6 +14,7 @@ import { openIdentity } from '../packages/youst-auth/src/index.mjs';
 import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
 import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
 import { openStore } from '@youst/store';
+import { editorHtml, editorAsset } from '@youst/editor';
 
 export async function startServer({ env = process.env } = {}) {
   const cfg = loadConfig(env);
@@ -78,6 +79,32 @@ export async function startServer({ env = process.env } = {}) {
       // delegate to the same real probe used by /api/v1/readyz
       req.url = '/api/v1/readyz';
       return api.handle(req, res);
+    }
+    if (url.pathname === '/editor' || url.pathname === '/editor/') {
+      // Standalone editor: the page is public, every byte of data behind it is not.
+      const lang = url.searchParams.get('lang') || env.YOUST_EDITOR_LANG || 'ar';
+      res.statusCode = 200;
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.setHeader('cache-control', 'no-store');
+      res.setHeader('x-content-type-options', 'nosniff');
+      return res.end(editorHtml({ lang, apiBase: '/api/v1', assetBase: '/__youst/editor' }));
+    }
+    if (url.pathname.startsWith('/__youst/editor/')) {
+      const name = url.pathname.slice('/__youst/editor/'.length);
+      try {
+        const body = editorAsset(name);
+        res.statusCode = 200;
+        res.setHeader('content-type', name.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8');
+        // revalidate on every load: an upgraded editor must never be served from a
+        // stale browser cache (the query string only busts caches, it does not version).
+        res.setHeader('cache-control', 'no-cache');
+        res.setHeader('x-content-type-options', 'nosniff');
+        return res.end(body);
+      } catch (e) {
+        res.statusCode = 404;
+        res.setHeader('content-type', 'application/json');
+        return res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'no such editor asset' } }));
+      }
     }
     if (url.pathname === '/') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');

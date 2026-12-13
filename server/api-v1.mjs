@@ -17,6 +17,12 @@ import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
 
 const SESSION_COOKIE = 'yse_sid';
 
+/** Who is acting? A session user, or the API key that authenticated the request. */
+const actorFor = (ctx) => (ctx.user ? ctx.user.id : (ctx.apiKey ? 'apikey:' + ctx.apiKey.id : null));
+
+/** Routes that only make sense for a signed-in human (they act on the session itself). */
+const HUMAN_ONLY = /^(auth\/|users(\/|$)|api-keys(\/|$)|accept-invite|invite)/;
+
 
 class Api {
   constructor({ identity, store, config = {}, routes = [], limiter = null }) {
@@ -68,6 +74,10 @@ class Api {
       if (!rl.ok) {
         res.setHeader('retry-after', String(rl.retryAfterSec));
         return this._json(res, 429, { error: { code: 'RATE_LIMITED', message: 'too many requests', requestId } }, requestId);
+      }
+
+      if (ctx.apiKey && HUMAN_ONLY.test(path)) {
+        return this._json(res, 403, { error: { code: 'HUMAN_SESSION_REQUIRED', message: 'this route needs a signed-in session', requestId } }, requestId);
       }
 
       if (match.route.permission) {
@@ -177,8 +187,13 @@ class Api {
   _cors(req, res) {
     const origin = req.headers.origin;
     if (!origin) return true;
+    // Same-origin is never a cross-origin request: every browser sends Origin on
+    // unsafe methods, and the embedded editor calls its own host. Rejecting that
+    // would break the first-party UI while adding no protection.
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    const self = host && (origin === 'http://' + host || origin === 'https://' + host);
     const allowed = this.config.allowedOrigins || [];
-    if (!allowed.includes(origin)) return false;
+    if (!self && !allowed.includes(origin)) return false;
     res.setHeader('access-control-allow-origin', origin);
     res.setHeader('access-control-allow-credentials', 'true');
     res.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
@@ -273,7 +288,13 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   }
 
   /* ---- auth ---- */
-  add('GET', 'auth/state', null, (ctx) => ({ bootstrapped: identity.bootstrapped, requiresAuth: ctx.user ? false : true }));
+  // The CSRF token belongs to the session, so an authenticated caller reads it here
+  // instead of re-authenticating just to get one (the embedded editor needs it on boot).
+  add('GET', 'auth/state', null, (ctx) => ({
+    bootstrapped: identity.bootstrapped,
+    requiresAuth: ctx.user ? false : true,
+    csrf: ctx.user && ctx.session ? ctx.session.csrf : null,
+  }));
 
   add('POST', 'auth/setup', null, async (ctx) => {
     // First run must be claimed by the operator, not by whoever finds the port.
@@ -429,9 +450,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     return { status: 201, body: { org } };
   });
 
-  add('GET', 'websites', 'website.read', (ctx) => {
-    const rows = identity.websitesFor(ctx.user.id);
-    return { rows, total: rows.length };
+  add('GET', 'websites', 'website.read', async (ctx) => {
+    const rows = await identity.websitesFor(ctx.user.id);      // the SQL repository is async; the JSON store is not
+    return { rows: rows || [], total: (rows || []).length };
   });
 
   add('POST', 'websites', 'website.create', async (ctx) => {
@@ -488,10 +509,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const b = await body(ctx.req);
     const ifMatch = ctx.req.headers['if-match'];
     const expected = ifMatch ? Number(String(ifMatch).replace(/\D/g, '')) : null;
-    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase']);
+    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'slug']);
     for (const [k, v] of Object.entries(fields)) {
       if (k === 'canonical' && v && !isSafeUrl(v)) throw Object.assign(new Error('unsafe url'), { code: 'EVALID' });
       if ((k === 'title' || k === 'description') && typeof v === 'string' && v.length > 500) throw Object.assign(new Error('too long'), { code: 'EVALID' });
+      if (k === 'slug' && v && !/^[A-Za-z0-9\-._~%/]+$/.test(String(v))) throw Object.assign(new Error('unsafe slug'), { code: 'EVALID' });
     }
     // Plugin veto (M3): a plugin that rejects the change stops it before anything
     // is written. A plugin that crashes or hangs is reported inside its own result
@@ -505,8 +527,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     }
     const states = Object.assign({}, rec.states, Object.fromEntries(Object.keys(fields).map((k) => [k, 'override'])));
     const r = tenantCapable()
-      ? await store.putTenant(orgIdsOf(ctx), Object.assign({}, rec, fields, { id: rec.id, states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected })
-      : await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected });
+      ? await store.putTenant(orgIdsOf(ctx), Object.assign({}, rec, fields, { id: rec.id, states, websiteId: p.wid }), { actor: actorFor(ctx), source: 'api', expectedVersion: expected })
+      : await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: actorFor(ctx), source: 'api', expectedVersion: expected });
     ctx.res.setHeader('etag', '"v' + r.record.version + '"');
     return { record: r.record, revision: r.revision && r.revision.id };
   });
@@ -580,8 +602,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     const b = await body(ctx.req);
     const r = tenantCapable()
-      ? await store.rollbackTenant(orgIdsOf(ctx), rec.id, b.revisionId, { actor: ctx.user.id })
-      : await store.rollback(rec.id, b.revisionId, { actor: ctx.user.id });
+      ? await store.rollbackTenant(orgIdsOf(ctx), rec.id, b.revisionId, { actor: actorFor(ctx) })
+      : await store.rollback(rec.id, b.revisionId, { actor: actorFor(ctx) });
     return { record: r.record, revision: r.revision && r.revision.id };
   });
 

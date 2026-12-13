@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-e2e-'));
-const PKG = ['youst-core', 'youst-store', 'youst-cli', 'youst-installer'];
+const PKG = ['youst-core', 'youst-store', 'youst-cli', 'youst-installer', 'youst-editor'];
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -88,7 +88,7 @@ await ok('apply adds only .youst and leaves every existing source file byte-iden
   const r = sh(SITE, 'youst-install', ['--root', '.', '--base', 'https://e2e.test', '--name', 'E2E Site', '--apply']);
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(hashTree(SITE, ['node_modules', '.youst']), before, 'no existing file may change');
-  for (const f of ['config.json', 'manifest.json', 'env.example', 'ci-youst.yml', 'README.md']) {
+  for (const f of ['config.json', 'manifest.json', 'env.example', 'ci-youst.yml', 'README.md', 'editor.html', 'editor/editor.js', 'editor/editor.css']) {
     assert.ok(fs.existsSync(path.join(SITE, '.youst', f)), 'missing .youst/' + f);
   }
   assert.ok(fs.existsSync(path.join(SITE, '.youst', 'data')), 'the default data directory must exist');

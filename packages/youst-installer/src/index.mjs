@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { editorAsset, editorHtml, EDITOR_VERSION } from '@youst/editor';
 
 export const INSTALLER_VERSION = '1.1.0';
 const STATIC_DIRS = ['dist', 'out', 'public', '_site', 'build', 'public_html', 'html'];
@@ -179,11 +180,19 @@ export function plan({ root, baseUrl, siteName = '', dataDir = '.youst', lang = 
     staticDir: d.staticDir,
     engine: 'youst-engine.js',
     lang: language,
+    editor: { version: EDITOR_VERSION, page: '.youst/editor.html', assets: '.youst/editor', servedByHost: '/editor' },
   };
 
   steps.push({ id: 'config-dir', kind: 'mkdir', path: dir, why: 'holds the install plan and configuration' });
   steps.push({ id: 'data-dir', kind: 'mkdir', path: path.join(dir, 'data'), why: 'default data directory named by env.example' });
   steps.push({ id: 'config', kind: 'write', path: path.join(dir, 'config.json'), content: JSON.stringify(config, null, 2) + '\n', why: 'single source of truth for the installed site' });
+  // The editor ships with the installer: a custom admin panel can serve these two
+  // files itself, and a standalone page is written next to them.
+  const editorDir = path.join(dir, 'editor');
+  steps.push({ id: 'editor-dir', kind: 'mkdir', path: editorDir, why: 'self-hosted editor assets (no CDN)' });
+  steps.push({ id: 'editor-css', kind: 'write', path: path.join(editorDir, 'editor.css'), content: editorAsset('editor.css').toString('utf8'), why: 'editor styles, versioned with the package' });
+  steps.push({ id: 'editor-js', kind: 'write', path: path.join(editorDir, 'editor.js'), content: editorAsset('editor.js').toString('utf8'), why: 'editor UI (talks to the same API)' });
+  steps.push({ id: 'editor-html', kind: 'write', path: path.join(dir, 'editor.html'), content: editorHtml({ lang: language, apiBase: '/api/v1', assetBase: './editor' }), why: 'standalone editor page; embed it in an iframe or open it directly' });
   steps.push({ id: 'env', kind: 'write', path: path.join(dir, 'env.example'), content: 'YOUST_DATA=.youst/data\nYOUST_STORAGE=\nYOUST_IDENTITY=json\nYOUST_PUBLIC_URL=' + base + '\n', why: 'names the environment variables, never their values' });
   steps.push({ id: 'ci', kind: 'write', path: path.join(dir, 'ci-youst.yml'), content: CI_SNIPPET(ctx), why: 'copy into CI so the metadata step cannot be skipped' });
 

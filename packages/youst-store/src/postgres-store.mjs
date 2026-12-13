@@ -82,6 +82,9 @@ export class PostgresStore extends BaseStore {
     return this.pool;
   }
 
+  /** Site-level defaults live in the global settings milestone; until then the shape is stable. */
+  getSite() { return { defaults: {}, templates: {} }; }
+
   async _load() {
     const pool = await this._pg();
     // A restricted runtime role cannot (and must not) create schema objects.

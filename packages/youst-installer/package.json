@@ -27,5 +27,8 @@
     "wordpress",
     "next",
     "static-site"
-  ]
+  ],
+  "dependencies": {
+    "@youst/editor": "^1.0.0"
+  }
 }
