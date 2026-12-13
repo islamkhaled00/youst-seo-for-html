@@ -24,3 +24,6 @@ cache/
 
 # npm pack artifacts
 *.tgz
+
+# stray lockfile from framework fixtures
+pnpm-lock.yaml
