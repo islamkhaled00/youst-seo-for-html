@@ -25,7 +25,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -67,7 +67,8 @@
     "test:m3-e2e": "node tests/m3-install-e2e.test.mjs",
     "test:m3-install-pg": "node tests/m3-install-pg.test.mjs",
     "test:m4-editor": "node tests/m4-editor-analysis.test.mjs",
-    "test:m4-editor-http": "node tests/m4-editor-http.test.mjs"
+    "test:m4-editor-http": "node tests/m4-editor-http.test.mjs",
+    "test:m5-settings": "node tests/m5-settings.test.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",

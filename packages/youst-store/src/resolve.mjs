@@ -56,7 +56,12 @@ export function resolveMetadata(page = {}, site = {}, generated = {}) {
     if (pageValue !== null && pageValue !== undefined && pageValue !== '') {
       return { value: pageValue, state: states[field] || 'source', from: 'page' };
     }
-    if (tplValue) return { value: renderTemplate(tplValue, ctx), state: 'template', from: 'template:' + (page.contentType || 'page') };
+    if (tplValue) {
+      const rendered = renderTemplate(tplValue, ctx);
+      // A template that renders to nothing (e.g. %%excerpt%% with no excerpt) must
+      // not beat the site default — an empty string is not a value.
+      if (rendered) return { value: rendered, state: 'template', from: 'template:' + (page.contentType || 'page') };
+    }
     if (siteValue !== undefined && siteValue !== null && siteValue !== '') return { value: siteValue, state: 'site', from: 'site:defaults' };
     if (genValue !== undefined && genValue !== null && genValue !== '') return { value: genValue, state: 'generated', from: 'generated' };
     return { value: null, state: 'generated', from: 'none' };

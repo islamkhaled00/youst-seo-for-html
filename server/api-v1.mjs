@@ -463,6 +463,66 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     return { status: 201, body: { website: site } };
   });
 
+  /* ---- M5: website settings (name, defaults, content-type templates) ---- */
+  const SETTING_PLACEHOLDERS = /%%(title|sitename|sep|slug|keyphrase|excerpt)%%/g;
+  const badPlaceholder = (tpl) => String(tpl || '').replace(SETTING_PLACEHOLDERS, '').includes('%%');
+  add('GET', 'websites/:wid/settings', 'website.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'website.read');
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    return {
+      settings: {
+        // the identity row is the source of truth for name/baseUrl; settings may override
+        name: settings.name || siteRec.name || '',
+        baseUrl: settings.baseUrl || siteRec.baseUrl || '',
+        defaults: settings.defaults || {},
+        templates: settings.templates || {},
+      },
+    };
+  });
+
+  add('PUT', 'websites/:wid/settings', 'website.manage', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'website.manage');
+    const b = await body(ctx.req);
+    const patch = {};
+    if (b.name !== undefined) {
+      if (typeof b.name !== 'string' || b.name.length > 120) throw Object.assign(new Error('invalid site name'), { code: 'EVALID' });
+      patch.name = b.name.trim();
+    }
+    if (b.baseUrl !== undefined) {
+      if (b.baseUrl && !isSafeUrl(b.baseUrl)) throw Object.assign(new Error('unsafe base url'), { code: 'EVALID' });
+      patch.baseUrl = b.baseUrl;
+    }
+    if (b.defaults !== undefined) {
+      if (!b.defaults || typeof b.defaults !== 'object' || Array.isArray(b.defaults)) throw Object.assign(new Error('defaults must be an object'), { code: 'EVALID' });
+      patch.defaults = b.defaults;
+    }
+    if (b.templates !== undefined) {
+      if (!b.templates || typeof b.templates !== 'object' || Array.isArray(b.templates)) throw Object.assign(new Error('templates must be an object'), { code: 'EVALID' });
+      patch.templates = {};
+      for (const [type, tpl] of Object.entries(b.templates)) {
+        if (!/^[a-z][a-z0-9_-]{0,30}$/i.test(type)) throw Object.assign(new Error('invalid content type: ' + type), { code: 'EVALID' });
+        if (!tpl || typeof tpl !== 'object') throw Object.assign(new Error('template must be an object: ' + type), { code: 'EVALID' });
+        const clean = {};
+        for (const field of ['title', 'description']) {
+          if (tpl[field] === undefined) continue;
+          if (typeof tpl[field] !== 'string' || tpl[field].length > 200) throw Object.assign(new Error('invalid template ' + field), { code: 'EVALID' });
+          if (badPlaceholder(tpl[field])) throw Object.assign(new Error('unknown placeholder in ' + type + '.' + field), { code: 'EVALID' });
+          clean[field] = tpl[field];
+        }
+        patch.templates[type] = clean;
+      }
+    }
+    const current = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    const merged = {
+      name: patch.name !== undefined ? patch.name : (current.name || siteRec.name || ''),
+      baseUrl: patch.baseUrl !== undefined ? patch.baseUrl : (current.baseUrl || siteRec.baseUrl || ''),
+      defaults: Object.assign({}, current.defaults || {}, patch.defaults || {}),
+      templates: Object.assign({}, current.templates || {}, patch.templates || {}),
+    };
+    await store.putSiteSettings(p.wid, merged);
+    return { settings: merged };
+  });
+
   /* ---- pages / metadata ---- */
   // Number(null) === 0 → a missing query param must fall back to the default,
   // never to LIMIT 0 (that silently returns an empty list).
@@ -491,13 +551,18 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   });
 
   add('GET', 'websites/:wid/pages/:pid', 'metadata.read', async (ctx, p) => {
-    await api.websiteScope(ctx, p.wid, 'metadata.read');
+    const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
     const rec = tenantCapable()
       ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
       : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
     ctx.res.setHeader('etag', '"v' + rec.version + '"');
-    return { record: rec, resolved: resolveMetadata(rec, store.getSite(), {}) };
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    const resolveSite = Object.assign({}, settings, {
+      name: settings.name || siteRec.name || '',
+      baseUrl: settings.baseUrl || siteRec.baseUrl || '',
+    });
+    return { record: rec, resolved: resolveMetadata(rec, resolveSite, {}) };
   });
 
   add('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {

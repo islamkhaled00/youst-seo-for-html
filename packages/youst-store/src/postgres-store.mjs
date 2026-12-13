@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS youst_revisions (
 );
 CREATE INDEX IF NOT EXISTS youst_revisions_page_idx ON youst_revisions (page_id, seq);
 
+CREATE TABLE IF NOT EXISTS youst_sites (
+  website_id TEXT PRIMARY KEY,
+  settings   JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS youst_schema_versions (
   version    INTEGER PRIMARY KEY,
   applied_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -82,8 +88,30 @@ export class PostgresStore extends BaseStore {
     return this.pool;
   }
 
-  /** Site-level defaults live in the global settings milestone; until then the shape is stable. */
-  getSite() { return { defaults: {}, templates: {} }; }
+  /** Site settings are per website in this adapter; the CLI resolves them per page. */
+  getSite() { return { name: '', baseUrl: '', defaults: {}, templates: {} }; }
+
+  /** Settings for one website — {name, baseUrl, defaults, templates}. */
+  async settingsFor(websiteId, orgIds = null) {
+    const sql = 'SELECT settings FROM youst_sites WHERE website_id = $1';
+    if (orgIds && orgIds.length) {
+      return this.withTenant(orgIds, async (c) => {
+        const r = await c.query(sql, [websiteId]);
+        return r.rows[0] ? r.rows[0].settings : null;
+      });
+    }
+    const r = await (await this._pg()).query(sql, [websiteId]);
+    return r.rows[0] ? r.rows[0].settings : null;
+  }
+
+  async putSiteSettings(websiteId, settings) {
+    const body = JSON.stringify(settings || {});
+    await (await this._pg()).query(
+      `INSERT INTO youst_sites (website_id, settings, updated_at) VALUES ($1, $2::jsonb, now())
+       ON CONFLICT (website_id) DO UPDATE SET settings = $2::jsonb, updated_at = now()`,
+      [websiteId, body]);
+    return settings;
+  }
 
   async _load() {
     const pool = await this._pg();

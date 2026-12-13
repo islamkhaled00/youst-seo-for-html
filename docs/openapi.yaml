@@ -195,6 +195,29 @@ paths:
                 slug: { type: string }
                 lang: { type: string, enum: [ar, en] }
       responses: { '200': { description: scores, checks, recommendations }, '400': { description: content required }, '404': { description: page not in this website } }
+  /websites/{websiteId}/settings:
+    get:
+      summary: website settings — name, defaults and content-type templates (website.read)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: settings } }
+    put:
+      summary: update settings and templates (website.manage)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                baseUrl: { type: string }
+                defaults: { type: object }
+                templates: { type: object, description: "contentType -> {title, description} with %%title%% %%sitename%% %%sep%% %%slug%% %%keyphrase%% %%excerpt%%" }
+      responses: { '200': { description: updated }, '400': { description: invalid template or placeholder } }
   /users:
     get:
       summary: users of the caller's organizations

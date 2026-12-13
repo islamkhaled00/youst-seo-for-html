@@ -69,6 +69,25 @@ export class BaseStore {
   /* ---------------- site ---------------- */
   getSite() { return this.state.site; }
 
+  /** The JSON store is single-site: the website id is accepted and ignored. */
+  async settingsFor() {
+    const s = this.state.site || {};
+    return { name: s.name || '', baseUrl: s.baseUrl || '', defaults: s.defaults || {}, templates: s.templates || {} };
+  }
+
+  async putSiteSettings(websiteId, settings = {}) {
+    const s = this.state.site;
+    if (settings.name !== undefined) s.name = settings.name;
+    if (settings.baseUrl !== undefined) s.baseUrl = settings.baseUrl;
+    if (settings.defaults !== undefined) s.defaults = Object.assign({}, s.defaults, settings.defaults);
+    if (settings.templates !== undefined) {
+      s.templates = s.templates || {};
+      for (const [type, tpl] of Object.entries(settings.templates)) s.templates[type] = Object.assign({}, s.templates[type], tpl);
+    }
+    await this._maybePersist();
+    return this.settingsFor(websiteId);
+  }
+
   async setSite(patch) {
     Object.assign(this.state.site, patch);
     await this._maybePersist();

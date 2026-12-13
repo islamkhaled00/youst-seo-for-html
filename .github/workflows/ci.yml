@@ -41,6 +41,9 @@ jobs:
       - name: embedded editor — shell, assets, CSRF, analysis, save, 409, permissions
         if: matrix.node == '24'
         run: npm run test:m4-editor-http
+      - name: website settings + content templates — precedence, validation, tenant scope
+        if: matrix.node == '24'
+        run: npm run test:m5-settings
       - run: node scripts/parity-stats.mjs --check
 
   postgres:
