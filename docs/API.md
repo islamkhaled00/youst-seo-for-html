@@ -66,3 +66,19 @@
 - ترقيم/فرز على `/audit` و`/users` (الآن limit فقط).
 - ETag إلزامي (If-Match اختياري).
 - Idempotency-Key لم تُنفَّذ.
+
+## M4 — تحليل مباشر للمحرّر
+
+`POST /api/v1/websites/:wid/pages/:pid/analysis` — صلاحية `analysis.run` ونطاق الموقع.
+
+```json
+{ "content": "<html أو نص الصفحة>", "keyphrase": "…", "title": "…", "description": "…", "slug": "…", "lang": "ar" }
+```
+
+يعيد: `scores.seo/readability` (0–100 + `good/ok/bad`) · `checks.seo/readability` (كل فحص: `id`, `score`, `rating`,
+`hasScore`, `text` بلا روابط خارجية) · `checks.arabic` للعربية فقط · `recommendations` (لكل فحص مُقيَّم غير أخضر) ·
+`measurements` (كلمات/حروف/عرض العنوان) · `direction` (`rtl`/`ltr`).
+
+- التحليل **لا يكتب شيئاً**: لا إصدار جديد ولا مراجعة (مُثبت في الاختبار).
+- `content` إلزامي (أو جسم محفوظ في السجل) — لا تحليل فارغ.
+- الحفظ يبقى عبر `PUT` (ينشئ مراجعة) والتراجع عبر `POST …/rollback`.

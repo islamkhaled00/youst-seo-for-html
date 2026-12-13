@@ -11,6 +11,7 @@
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
+import { analyzePage, localizeAnalysis, analysisHint } from '@youst/core';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
 
@@ -508,6 +509,58 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       : await store.put(Object.assign({}, rec, fields, { states, websiteId: p.wid }), { actor: ctx.user.id, source: 'api', expectedVersion: expected });
     ctx.res.setHeader('etag', '"v' + r.record.version + '"');
     return { record: r.record, revision: r.revision && r.revision.id };
+  });
+
+  /* ---- M4: live analysis for the embedded editor ---- */
+  add('POST', 'websites/:wid/pages/:pid/analysis', 'analysis.run', async (ctx, p) => {
+    await api.websiteScope(ctx, p.wid, 'analysis.run');
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    const b = await body(ctx.req);
+    // The editor analyses what the author is typing right now, so the body wins;
+    // a stored body is the fallback and never a silent empty analysis.
+    const content = typeof b.content === 'string' && b.content.trim() ? b.content
+      : (typeof rec.content === 'string' ? rec.content : '');
+    if (!content.trim()) throw Object.assign(new Error('content is required for a live analysis'), { code: 'EVALID' });
+    const lang = b.lang === 'en' ? 'en' : 'ar';
+    const keyphrase = String(b.keyphrase != null ? b.keyphrase : (rec.keyphrase || ''));
+    const permalink = (api.config.publicUrl || 'https://site.local') + (rec.url || '');
+    const base = {
+      keyword: keyphrase,
+      title: b.title != null ? String(b.title) : rec.title,
+      description: b.description != null ? String(b.description) : rec.description,
+      slug: b.slug != null ? String(b.slug) : rec.slug,
+      permalink,
+      locale: lang === 'en' ? 'en_US' : 'ar',
+    };
+    const out = localizeAnalysis(analyzePage(content, base), lang);
+    const stripLinks = (t) => String(t == null ? '' : t).replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const packChecks = (arr) => (arr || []).map((r) => ({ id: r.id, score: typeof r.score === 'number' ? r.score : null, rating: r.rating, hasScore: r.hasScore !== false, text: stripLinks(r.text) }));
+    const seo = packChecks(out.seo);
+    const readability = packChecks(out.readability);
+    const arabicLayer = (out.arabic || []).map((r) => ({ id: r.id, status: r.status || r.rating || null, text: stripLinks(r.text || r.message || '') }));
+    const scoreRating = (score) => (score >= 71 ? 'good' : score >= 41 ? 'ok' : 'bad');
+    // Only scored verdicts are actionable; 'feedback' items are informational and
+    // must not be dressed up as a red flag.
+    const recommendations = [...(out.seo || []), ...(out.readability || [])]
+      .filter((r) => r.hasScore !== false && r.rating && r.rating !== 'good')
+      .map((r) => ({ id: r.id, rating: r.rating, hint: analysisHint(r.id, lang) || stripLinks(r.text) }));
+    return {
+      page: { id: rec.id, url: rec.url || null, websiteId: p.wid },
+      language: lang,
+      direction: lang === 'ar' ? 'rtl' : 'ltr',
+      input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
+      scores: {
+        seo: { score: out.scores.seo, rating: scoreRating(out.scores.seo) },
+        readability: { score: out.scores.readability, rating: scoreRating(out.scores.readability) },
+      },
+      checks: { seo, readability, arabic: arabicLayer },
+      recommendations,
+      measurements: { words: out.content.words, characters: out.content.characters, titleWidth: out.titleWidth == null ? null : out.titleWidth },
+      notes: out.notes || [],
+    };
   });
 
   add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {

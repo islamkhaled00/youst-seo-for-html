@@ -46,6 +46,12 @@ export const arabic = {
   checks: ar.arabicChecks,
 };
 
+/** Localise an analysis result (keeps the English text in `textEn`). */
+export const localizeAnalysis = (result, lang) => entry.localize(result, lang);
+
+/** The editor's own hint for a check id, in the requested language. */
+export const analysisHint = (id, lang) => entry.hintFor(id, lang);
+
 /** Site-wide audit (duplicates, orphans, thin content, noindex, sitemap coverage…). */
 export { crossAudit as auditSite } from './lib/cross.mjs';
 

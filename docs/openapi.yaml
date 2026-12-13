@@ -175,6 +175,26 @@ paths:
         - { name: websiteId, in: path, required: true, schema: { type: string } }
         - { name: pageId, in: path, required: true, schema: { type: string } }
       responses: { '200': { description: ok } }
+  /websites/{websiteId}/pages/{pageId}/analysis:
+    post:
+      summary: live SEO and readability analysis for the embedded editor (permission analysis.run)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                content: { type: string, description: the HTML/text being edited }
+                keyphrase: { type: string }
+                title: { type: string }
+                description: { type: string }
+                slug: { type: string }
+                lang: { type: string, enum: [ar, en] }
+      responses: { '200': { description: scores, checks, recommendations }, '400': { description: content required }, '404': { description: page not in this website } }
   /users:
     get:
       summary: users of the caller's organizations
