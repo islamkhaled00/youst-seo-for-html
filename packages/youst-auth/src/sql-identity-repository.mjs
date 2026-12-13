@@ -44,6 +44,11 @@ export class SqlIdentityRepository {
       }
       const Pool = pg.Pool || (pg.default && pg.default.Pool);
       this.pool = new Pool(Object.assign({ connectionString: this.connectionString, max: 10, connectionTimeoutMillis: 5000 }, this.poolOptions));
+      // An idle client losing its backend (database restart, network cut) emits
+      // 'error' on the pool; without a listener Node turns it into an uncaught
+      // exception and the whole server dies instead of failing the next request.
+      // /readyz reports the outage (503) and the pool rebuilds on demand.
+      this.pool.on('error', (e) => console.warn('[pg] idle connection error:', e.code || e.message));
     }
     return this.pool;
   }

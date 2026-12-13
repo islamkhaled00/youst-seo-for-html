@@ -17,6 +17,8 @@ export class PgRateLimiter {
     const pg = await import('pg');
     const Pool = pg.Pool || pg.default.Pool;
     const pool = new Pool({ connectionString, max: 4 });
+    // idle client errors must not become uncaught exceptions (see SqlIdentityRepository)
+    pool.on('error', (e) => console.warn('[pg] idle rate-limit connection error:', e.code || e.message));
     return new PgRateLimiter({ pool, limit, windowMs });
   }
 

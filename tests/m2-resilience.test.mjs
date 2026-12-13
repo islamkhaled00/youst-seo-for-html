@@ -126,7 +126,10 @@ const stopChild = (c) => new Promise((res) => {
 });
 const call = (srv, p, o = {}) => fetch(srv.url + '/api/v1/' + p, o);
 const post = (srv, p, body, extra = {}) => call(srv, p, { method: 'POST', body: JSON.stringify(body), headers: Object.assign({ 'content-type': 'application/json' }, extra) });
-const probe = async (srv, p) => { const r = await fetch(srv.url + p); return { status: r.status, body: await r.json().catch(() => ({})) }; };
+const probe = async (srv, p) => {
+  try { const r = await fetch(srv.url + p); return { status: r.status, body: await r.json().catch(() => ({})) }; }
+  catch (e) { return { status: 0, body: { error: e.code || e.message } }; }   // socket refused/reset = not ready
+};
 const poll = async (fn, want, ms = 20000, stepMs = 500) => {
   const until = Date.now() + ms;
   let last = null;
@@ -182,6 +185,7 @@ try {
   await ok('2.4b recovery without a restart: /readyz and real traffic come back by themselves', async () => {
     proxy.restore();
     await poll(() => probe(A, '/readyz'), 200, 25000);
+    assert.equal(A.proc.exitCode, null, 'the server process must survive the outage (no restart, no crash)');
     const orgs = await call(A, 'organizations', { headers: { cookie: gate.cookie } });
     assert.equal(orgs.status, 200, 'the pooled connection must recover on its own');
     const st = await call(A, 'auth/state', { headers: { cookie: gate.cookie } });

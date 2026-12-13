@@ -46,6 +46,7 @@ export class PostgresIdentityStore extends IdentityStore {
       }
       const Pool = pg.Pool || (pg.default && pg.default.Pool);
       this.pool = new Pool(Object.assign({ connectionString: this.connectionString, max: 5, connectionTimeoutMillis: 5000 }, this.poolOptions));
+      this.pool.on('error', (e) => console.warn('[pg] idle identity-store connection error:', e.code || e.message));
     }
     return this.pool;
   }

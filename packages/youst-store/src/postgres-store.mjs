@@ -76,6 +76,8 @@ export class PostgresStore extends BaseStore {
       }
       const Pool = pg.Pool || (pg.default && pg.default.Pool);
       this.pool = new Pool({ connectionString: this.connectionString, max: Number(process.env.YOUST_PG_POOL || 5), connectionTimeoutMillis: 5000 });
+      // idle client errors must not become uncaught exceptions (see SqlIdentityRepository)
+      this.pool.on('error', (e) => console.warn('[pg] idle store connection error:', e.code || e.message));
     }
     return this.pool;
   }
