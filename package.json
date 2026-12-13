@@ -63,7 +63,9 @@
     "test:m3-sdk": "node tests/m3-plugin-sdk.test.mjs",
     "test:m3-host": "node tests/m3-plugin-host.test.mjs",
     "test:m2-audit-head": "node tests/m2-audit-head.test.mjs",
-    "test:m3-plugin-pg": "node tests/m3-plugin-pg.test.mjs"
+    "test:m3-plugin-pg": "node tests/m3-plugin-pg.test.mjs",
+    "test:m3-e2e": "node tests/m3-install-e2e.test.mjs",
+    "test:m3-install-pg": "node tests/m3-install-pg.test.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",

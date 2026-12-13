@@ -35,6 +35,9 @@ jobs:
       - run: npm run accept:m1
       - run: npm run accept:m2
       - run: npm run verify:next
+      - name: installer end-to-end from packed artifacts (static + next + upgrade/rollback/uninstall)
+        if: matrix.node == '24'
+        run: npm run test:m3-e2e
       - run: node scripts/parity-stats.mjs --check
 
   postgres:
@@ -157,6 +160,17 @@ jobs:
           DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_plug" \
           DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_plug" \
             node tests/m3-plugin-pg.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: installer on a PostgreSQL-backed host — config, startup, scoped API
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_instpg' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          YOUST_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_instpg" \
+          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_instpg" \
+            node tests/m3-install-pg.test.mjs
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: SMTP over HTTP — invitations and resets end to end

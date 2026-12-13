@@ -1,25 +1,29 @@
 /**
  * Universal Youst installer.
  *
- * Three ideas, and nothing else:
- *   1. detect   — look at the project and say what it actually is (with evidence);
- *   2. plan     — list every step BEFORE touching anything (dry-run is the default);
- *   3. apply    — write only additive files, only inside the project, never
- *                 overwrite what a human already wrote, and stay idempotent.
+ *   1. detect  — say what the project actually is, with evidence;
+ *   2. plan    — list every step before touching anything (dry-run is the default);
+ *   3. apply   — write additive files only, inside the project, never over a
+ *                human's edit, and record what was written in a manifest;
+ *   4. upgrade — rewrite only files the operator has not touched, backing up first;
+ *   5. rollback— restore the newest backup;
+ *   6. uninstall— delete only files this installer wrote and nobody changed.
  *
- * It never edits an existing file, never opens a database, never contacts the
- * network and never claims a step succeeded that it did not run.
+ * No network, no database, no writes outside the project, and no claim about a
+ * step that was not executed.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
-export const INSTALLER_VERSION = '1.0.0';
+export const INSTALLER_VERSION = '1.1.0';
 const STATIC_DIRS = ['dist', 'out', 'public', '_site', 'build', 'public_html', 'html'];
 
 const err = (code, message) => Object.assign(new Error(message), { code });
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
+const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
+const rel = (root, p) => path.relative(root, p).split(path.sep).join('/');
 
-/** Look at the project. Returns the kind, the evidence and honest warnings. */
 export function detectProject(root) {
   if (typeof root !== 'string' || !root.trim()) throw err('EVALID', 'root is required');
   const abs = path.resolve(root);
@@ -27,7 +31,7 @@ export function detectProject(root) {
   try { st = fs.statSync(abs); } catch { throw err('ENOTFOUND', 'no such directory: ' + abs); }
   if (!st.isDirectory()) throw err('EVALID', 'not a directory: ' + abs);
 
-  const has = (rel) => fs.existsSync(path.join(abs, rel));
+  const has = (r) => fs.existsSync(path.join(abs, r));
   const evidence = [];
   const warnings = [];
   let kind = 'generic';
@@ -35,7 +39,7 @@ export function detectProject(root) {
 
   if (has('wp-config.php') || has('wp-load.php') || has('wp-content')) {
     kind = 'wordpress';
-    for (const rel of ['wp-config.php', 'wp-load.php', 'wp-content', 'wp-content/mu-plugins']) if (has(rel)) evidence.push(rel);
+    for (const r of ['wp-config.php', 'wp-load.php', 'wp-content', 'wp-content/mu-plugins']) if (has(r)) evidence.push(r);
     if (!has('wp-content')) warnings.push('wordpress detected without wp-content — the mu-plugin path will be created');
     if (!has('wp-content/mu-plugins')) warnings.push('wp-content/mu-plugins does not exist yet — mu-plugins load automatically, no activation needed');
   } else {
@@ -85,11 +89,10 @@ define('YOUST_SEO_SITE_NAME', '${siteName.replace(/'/g, "\\'")}');
  * When it is missing we enqueue nothing: a broken <script> is worse than no script.
  */
 add_action('wp_enqueue_scripts', function () {
-    $relative = 'mu-plugins/youst-seo/youst-engine.js';
     if (!file_exists(WPMU_PLUGIN_DIR . '/youst-seo/youst-engine.js')) {
         return;
     }
-    wp_enqueue_script('youst-seo-engine', content_url($relative), array(), YOUST_SEO_VERSION, true);
+    wp_enqueue_script('youst-seo-engine', content_url('mu-plugins/youst-seo/youst-engine.js'), array(), YOUST_SEO_VERSION, true);
     wp_add_inline_script('youst-seo-engine', 'window.YoustConfig = ' . wp_json_encode(array(
         'baseUrl' => YOUST_SEO_BASE_URL,
         'siteName' => YOUST_SEO_SITE_NAME,
@@ -105,32 +108,49 @@ add_filter('youst_seo_config', function ($config) {
 });
 `;
 
-const README = (d) => `# Youst install plan (${d.kind})
+const README_AR = (d) => `# خطة التركيب — Youst (${d.kind})
+
+أُنشئت بواسطة \`youst-install\` v${INSTALLER_VERSION} للمسار ${d.root}.
+
+## ما كُتب
+
+ملفات **إضافية** فقط، وكلها داخل المشروع. لم يُعدَّل أي ملف قائم.
+
+## خطوات لا يقوم بها المثبِّت
+
+المثبِّت لا يعدّل موقعاً حياً بنفسه. المتبقي يدوياً:
+
+${d.kind === 'wordpress' ? `1. انسخ حزمة المحرك: \`wp-content/mu-plugins/youst-seo/youst-engine.js\`
+2. افتح الموقع بمتصفح: يجب أن يظهر وسم \`youst-engine.js\` واحد فقط.
+3. احفظ المجلد في نظام إدارة الإصدارات — mu-plugins تُحمَّل تلقائياً، لا تفعيل.` : ''}${d.kind === 'next' ? `1. \`next build\` (مع \`output: "export"\`) ثم \`npx youst-next --site out --base ${d.baseUrl}\`.
+2. أضف خطوة CI من \`.youst/ci-youst.yml\` بعد البناء.` : ''}${d.kind === 'static' || d.kind === 'generic' ? `1. ابنِ الموقع ثم \`npx youst init --site ${d.staticDir || 'dist'} --base ${d.baseUrl}\`.
+2. \`npx youst set\` للبيانات، ثم \`npx youst apply --site ${d.staticDir || 'dist'}\`، ثم \`npx youst verify\`.
+3. أضف خطوة CI من \`.youst/ci-youst.yml\`.` : ''}
+
+كل أمر أعلاه لا يُغيّر شيئاً عند تشغيله ثانية.`;
+
+const README_EN = (d) => `# Youst install plan (${d.kind})
 
 Generated by \`youst-install\` v${INSTALLER_VERSION} for ${d.root}.
 
 ## What was written
 
-Only additive files are created, and only inside this project. Nothing existing is edited.
+Additive files only, all inside the project. No existing file was edited.
 
-## Steps this installer deliberately does NOT take
+## Steps the installer deliberately does not take
 
 The installer never modifies a running site by itself. Remaining manual steps:
 
-${d.kind === 'wordpress' ? `1. Copy the engine bundle next to the plugin: \`wp-content/mu-plugins/youst-seo/youst-engine.js\`
-2. Open the site with an empty cache and confirm the engine loads (view source: one \`youst-engine.js\` tag).
-3. Keep the plugin in version control; mu-plugins load automatically, there is nothing to activate.` : ''}
-${d.kind === 'next' ? `1. Run \`next build\` (with \`output: "export"\`) and then \`npx youst-next --site out --base ${d.baseUrl}\`.
-2. Add the CI step from .youst/ci-youst.yml after the build.` : ''}
-${d.kind === 'static' || d.kind === 'generic' ? `1. Build the site, then \`npx youst init --site ${d.staticDir || 'dist'} --base ${d.baseUrl}\`.
-2. Apply with \`npx youst apply --site ${d.staticDir || 'dist'}\` and verify with \`npx youst verify --site ${d.staticDir || 'dist'}\`.
-3. Add the CI step from .youst/ci-youst.yml.` : ''}
+${d.kind === 'wordpress' ? `1. Copy the engine bundle: \`wp-content/mu-plugins/youst-seo/youst-engine.js\`
+2. Open the site and confirm exactly one \`youst-engine.js\` tag.
+3. Keep the folder in version control — mu-plugins load automatically, nothing to activate.` : ''}${d.kind === 'next' ? `1. \`next build\` (with \`output: "export"\`) then \`npx youst-next --site out --base ${d.baseUrl}\`.
+2. Add the CI step from \`.youst/ci-youst.yml\` after the build.` : ''}${d.kind === 'static' || d.kind === 'generic' ? `1. Build the site, then \`npx youst init --site ${d.staticDir || 'dist'} --base ${d.baseUrl}\`.
+2. \`npx youst set\` for the metadata, then \`npx youst apply --site ${d.staticDir || 'dist'}\`, then \`npx youst verify\`.
+3. Add the CI step from \`.youst/ci-youst.yml\`.` : ''}
 
-Every command above is a no-op the second time it runs.
-`;
+Every command above is a no-op the second time it runs.`;
 
 const CI_SNIPPET = (d) => `# Generated by youst-install v${INSTALLER_VERSION}
-# Paste under the job that produces the build output.
 - name: youst seo ${d.kind === 'next' ? 'post-build' : 'apply'}
   run: |
 ${d.kind === 'next'
@@ -140,33 +160,37 @@ ${d.kind === 'next'
     npx youst verify --site ${d.staticDir || 'dist'}`}
 `;
 
-/** Build the plan. Pure: no filesystem writes, no network. */
-export function plan({ root, baseUrl, siteName = '', dataDir = '.youst' }) {
+/** Build the plan. Pure: no writes, no network. */
+export function plan({ root, baseUrl, siteName = '', dataDir = '.youst', lang = 'ar' }) {
   const base = assertSafeBase(baseUrl);
   const d = detectProject(root);
   const site = String(siteName || path.basename(d.root)).slice(0, 120);
   const dir = path.join(d.root, dataDir);
+  const language = lang === 'en' ? 'en' : 'ar';
   const steps = [];
+  const ctx = { ...d, baseUrl: base, siteName: site, lang: language };
 
   const config = {
-    version: 1,
+    version: 2,
     installer: INSTALLER_VERSION,
     kind: d.kind,
     baseUrl: base,
     siteName: site,
     staticDir: d.staticDir,
     engine: 'youst-engine.js',
+    lang: language,
   };
 
   steps.push({ id: 'config-dir', kind: 'mkdir', path: dir, why: 'holds the install plan and configuration' });
   steps.push({ id: 'config', kind: 'write', path: path.join(dir, 'config.json'), content: JSON.stringify(config, null, 2) + '\n', why: 'single source of truth for the installed site' });
-  steps.push({ id: 'ci', kind: 'write', path: path.join(dir, 'ci-youst.yml'), content: CI_SNIPPET({ ...d, baseUrl: base, siteName: site }), why: 'copy into CI so the metadata step cannot be skipped' });
+  steps.push({ id: 'env', kind: 'write', path: path.join(dir, 'env.example'), content: 'YOUST_DATA=.youst/data\nYOUST_STORAGE=\nYOUST_IDENTITY=json\nYOUST_PUBLIC_URL=' + base + '\n', why: 'names the environment variables, never their values' });
+  steps.push({ id: 'ci', kind: 'write', path: path.join(dir, 'ci-youst.yml'), content: CI_SNIPPET(ctx), why: 'copy into CI so the metadata step cannot be skipped' });
 
   if (d.kind === 'wordpress') {
     const dirWp = path.join(d.root, 'wp-content', 'mu-plugins', 'youst-seo');
     steps.push({ id: 'wp-dir', kind: 'mkdir', path: dirWp, why: 'mu-plugin directory (loads without activation)' });
     steps.push({ id: 'wp-plugin', kind: 'write', path: path.join(dirWp, 'youst-seo.php'), content: WP_PLUGIN(base, site), why: 'enqueues the engine only when the bundle exists' });
-    steps.push({ id: 'wp-engine', kind: 'manual', cmd: 'cp dist/youst-engine.js ' + path.relative(d.root, path.join(dirWp, 'youst-engine.js')), why: 'the compiled bundle is copied by the operator, never fetched silently' });
+    steps.push({ id: 'wp-engine', kind: 'manual', cmd: 'cp dist/youst-engine.js ' + rel(d.root, path.join(dirWp, 'youst-engine.js')), why: 'the compiled bundle is copied by the operator, never fetched silently' });
   }
   if (d.kind === 'next') {
     steps.push({ id: 'next-cmd', kind: 'manual', cmd: 'npx youst-next --site out --base ' + base, why: 'documented path for Next 15: run after the export, not from a webpack hook' });
@@ -174,9 +198,9 @@ export function plan({ root, baseUrl, siteName = '', dataDir = '.youst' }) {
   if (d.kind === 'static' || d.kind === 'generic') {
     steps.push({ id: 'cli-cmd', kind: 'manual', cmd: 'npx youst init --site ' + (d.staticDir || 'dist') + ' --base ' + base, why: 'scan the built output into the store' });
   }
-  steps.push({ id: 'readme', kind: 'write', path: path.join(dir, 'README.md'), content: README({ ...d, baseUrl: base, siteName: site }), why: 'the remaining manual steps, written down where they will be found' });
+  steps.push({ id: 'readme', kind: 'write', path: path.join(dir, 'README.md'), content: language === 'en' ? README_EN(ctx) : README_AR(ctx), why: 'the remaining manual steps, written where they will be found' });
 
-  return { root: d.root, kind: d.kind, evidence: d.evidence, warnings: d.warnings, baseUrl: base, siteName: site, steps };
+  return { root: d.root, kind: d.kind, evidence: d.evidence, warnings: d.warnings, baseUrl: base, siteName: site, lang: language, steps };
 }
 
 const inside = (root, target) => {
@@ -184,16 +208,18 @@ const inside = (root, target) => {
   const t = path.resolve(target);
   return t === r || t.startsWith(r + path.sep);
 };
+const manifestPath = (root) => path.join(root, '.youst', 'manifest.json');
+const readManifest = (root) => readJson(manifestPath(root)) || { version: 1, files: {} };
 
 /**
- * Apply a plan. Returns exactly what happened: what was written, what was already
- * identical, what was refused. `force: false` refuses to overwrite a file whose
- * content differs — the operator decides, the installer does not.
+ * Apply. `force` replaces files whose content differs; without it such a file is
+ * refused and reported. Every written file is recorded with its digest in
+ * .youst/manifest.json so upgrade/rollback/uninstall can reason without guessing.
  */
-export function apply(planResult, { force = false, writeFile = fs.writeFileSync, mkdir = (p) => fs.mkdirSync(p, { recursive: true }) } = {}) {
+export function apply(planResult, { force = false, writeFile = fs.writeFileSync, mkdir = (p) => fs.mkdirSync(p, { recursive: true }), now = () => new Date().toISOString() } = {}) {
   if (!planResult || !Array.isArray(planResult.steps)) throw err('EVALID', 'apply needs a plan');
   const root = planResult.root;
-  const out = { root, written: [], unchanged: [], refused: [], manual: [], skipped: [] };
+  const out = { root, written: [], unchanged: [], refused: [], manual: [], skipped: [], backup: null };
   for (const step of planResult.steps) {
     if (step.kind === 'manual') { out.manual.push({ id: step.id, cmd: step.cmd }); continue; }
     if (!inside(root, step.path)) { out.refused.push({ id: step.id, path: step.path, reason: 'outside the project root' }); continue; }
@@ -207,11 +233,121 @@ export function apply(planResult, { force = false, writeFile = fs.writeFileSync,
     if (fs.existsSync(step.path)) {
       const current = fs.readFileSync(step.path, 'utf8');
       if (current === step.content) { out.unchanged.push({ id: step.id, path: step.path }); continue; }
-      if (!force) { out.refused.push({ id: step.id, path: step.path, reason: 'already exists with different content (use --force to replace)' }); continue; }
+      if (!force) { out.refused.push({ id: step.id, path: step.path, reason: 'already exists with different content (use --force or --upgrade to replace)' }); continue; }
     }
     writeFile(step.path, step.content);
     out.written.push({ id: step.id, path: step.path, kind: 'file' });
   }
+  // record what exists now, for the next upgrade/rollback/uninstall
+  if (!out.written.length && !out.unchanged.length) return out;   // nothing was applied: no manifest, no trace
+  const manifest = readManifest(root);
+  for (const w of out.written) {
+    if (w.kind !== 'file') continue;
+    manifest.files[rel(root, w.path)] = { sha256: sha256(fs.readFileSync(w.path, 'utf8')), installer: INSTALLER_VERSION };
+  }
+  for (const u of out.unchanged) {
+    const key = rel(root, u.path);
+    if (fs.existsSync(u.path) && fs.statSync(u.path).isFile() && !manifest.files[key]) manifest.files[key] = { sha256: sha256(fs.readFileSync(u.path, 'utf8')), installer: INSTALLER_VERSION };
+  }
+  const mp = manifestPath(root);
+  mkdir(path.dirname(mp));
+  writeFile(mp, JSON.stringify(manifest, null, 2) + '\n');
+  out.manifest = mp;
+  return out;
+}
+
+/** Rewrite only files the operator has not changed; back up whatever is replaced. */
+export function upgrade(planResult, opts = {}) {
+  const root = planResult.root;
+  const manifest = readManifest(root);
+  const stamp = opts.now ? opts.now() : new Date().toISOString();
+  const backupDir = path.join(root, '.youst', 'backup', stamp.replace(/[:.]/g, '-'));
+  const out = { root, upgraded: [], kept: [], skipped: [], backup: null, manual: [] };
+  for (const step of planResult.steps) {
+    if (step.kind === 'manual') { out.manual.push({ id: step.id, cmd: step.cmd }); continue; }
+    if (step.kind !== 'write' || !inside(root, step.path)) { out.skipped.push({ id: step.id }); continue; }
+    const key = rel(root, step.path);
+    if (!fs.existsSync(step.path)) {
+      (opts.mkdir || ((p) => fs.mkdirSync(p, { recursive: true })))(path.dirname(step.path));
+      fs.writeFileSync(step.path, step.content);
+      out.upgraded.push({ id: step.id, path: step.path, reason: 'new file' });
+      continue;
+    }
+    const current = fs.readFileSync(step.path, 'utf8');
+    if (current === step.content) { out.kept.push({ id: step.id, path: step.path, reason: 'already current' }); continue; }
+    const recorded = manifest.files[key] && manifest.files[key].sha256;
+    if (recorded && sha256(current) !== recorded) { out.kept.push({ id: step.id, path: step.path, reason: 'operator edited it — left untouched' }); continue; }
+    fs.mkdirSync(path.dirname(path.join(backupDir, key)), { recursive: true });
+    fs.writeFileSync(path.join(backupDir, key), current);
+    out.backup = backupDir;
+    fs.writeFileSync(step.path, step.content);
+    out.upgraded.push({ id: step.id, path: step.path, reason: 'replaced (backed up)' });
+  }
+  const next = readManifest(root);
+  for (const u of out.upgraded) next.files[rel(root, u.path)] = { sha256: sha256(fs.readFileSync(u.path, 'utf8')), installer: INSTALLER_VERSION };
+  fs.mkdirSync(path.dirname(manifestPath(root)), { recursive: true });
+  fs.writeFileSync(manifestPath(root), JSON.stringify(next, null, 2) + '\n');
+  return out;
+}
+
+/** Restore the newest backup (only over files that match the recorded digest). */
+export function rollback(root, { backupId = null } = {}) {
+  const base = path.join(path.resolve(root), '.youst', 'backup');
+  if (!fs.existsSync(base)) throw err('ENOTFOUND', 'no backup to roll back to');
+  const ids = fs.readdirSync(base).filter((d) => fs.statSync(path.join(base, d)).isDirectory()).sort();
+  const id = backupId || ids[ids.length - 1];
+  if (!id || !ids.includes(id)) throw err('ENOTFOUND', 'unknown backup: ' + backupId);
+  const dir = path.join(base, id);
+  const manifest = readManifest(root);
+  const out = { restored: [], refused: [], backup: id };
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) { walk(p); continue; }
+      const key = rel(dir, p);
+      const target = path.join(path.resolve(root), key);
+      const recorded = manifest.files[key] && manifest.files[key].sha256;
+      if (recorded && fs.existsSync(target) && sha256(fs.readFileSync(target, 'utf8')) !== recorded) {
+        out.refused.push({ path: key, reason: 'edited since the backup — refusing to overwrite' });
+        continue;
+      }
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, fs.readFileSync(p, 'utf8'));
+      out.restored.push(key);
+    }
+  };
+  walk(dir);
+  // The manifest must describe what is on disk now: otherwise the next upgrade or
+  // uninstall would read a legitimate rollback as an operator edit and refuse it.
+  const next = readManifest(path.resolve(root));
+  let changed = false;
+  for (const key of out.restored) {
+    const target = path.join(path.resolve(root), key);
+    if (!fs.existsSync(target)) continue;
+    next.files[key] = { sha256: sha256(fs.readFileSync(target, 'utf8')), installer: (next.files[key] && next.files[key].installer) || INSTALLER_VERSION };
+    changed = true;
+  }
+  if (changed) fs.writeFileSync(manifestPath(path.resolve(root)), JSON.stringify(next, null, 2) + '\n');
+  return out;
+}
+
+/** Remove only what this installer wrote and nobody changed. */
+export function uninstall(root, { purge = false } = {}) {
+  const abs = path.resolve(root);
+  const manifest = readManifest(abs);
+  const out = { removed: [], refused: [], kept: [] };
+  for (const [key, meta] of Object.entries(manifest.files)) {
+    const target = path.join(abs, key);
+    if (!fs.existsSync(target)) { out.kept.push({ path: key, reason: 'already absent' }); continue; }
+    if (sha256(fs.readFileSync(target, 'utf8')) !== meta.sha256) { out.refused.push({ path: key, reason: 'edited since install — left in place' }); continue; }
+    fs.unlinkSync(target);
+    out.removed.push(key);
+  }
+  const dirs = [path.join(abs, '.youst', 'backup')];
+  for (const d of dirs) if (fs.existsSync(d)) fs.rmSync(d, { recursive: true, force: true });
+  const mp = manifestPath(abs);
+  if (fs.existsSync(mp) && (purge || out.refused.length === 0)) fs.unlinkSync(mp);
+  if (purge && out.refused.length === 0) { const y = path.join(abs, '.youst'); if (fs.existsSync(y)) fs.rmSync(y, { recursive: true, force: true }); }
   return out;
 }
 
@@ -220,30 +356,63 @@ const argvGet = (argv, name, dflt = null) => {
   return i >= 0 ? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true) : dflt;
 };
 
-/** CLI. Returns a process exit code; prints what it will do before doing it. */
+async function ask(question) {
+  const rl = await import('node:readline/promises');
+  const iface = rl.createInterface({ input: process.stdin, output: process.stdout });
+  const answer = await iface.question(question);
+  iface.close();
+  return answer.trim();
+}
+
+/** CLI. Returns a process exit code; prints the plan before executing it. */
 export async function main(argv = process.argv.slice(2)) {
   const root = argvGet(argv, 'root', '.');
-  const baseUrl = argvGet(argv, 'base') || argvGet(argv, 'base-url');
+  const lang = argvGet(argv, 'lang', 'ar');
   const siteName = argvGet(argv, 'name', '');
-  const dryRun = argv.includes('--dry-run') || !argv.includes('--apply');
   const force = argv.includes('--force');
-  const json = argv.includes('--json');
+  const asJson = argv.includes('--json');
+  const mode = argv.includes('--uninstall') ? 'uninstall'
+    : argv.includes('--rollback') ? 'rollback'
+      : argv.includes('--upgrade') ? 'upgrade'
+        : argv.includes('--apply') ? 'apply' : 'plan';
+
   try {
-    const p = plan({ root, baseUrl, siteName });
-    if (json) {
-      const result = dryRun ? { dryRun, plan: p } : Object.assign({ dryRun: false, plan: p }, apply(p, { force }));
-      console.log(JSON.stringify(result, null, 2));
+    if (mode === 'uninstall') {
+      const r = uninstall(root, { purge: argv.includes('--purge') });
+      console.log(asJson ? JSON.stringify(r, null, 2) : 'removed ' + r.removed.length + ' · refused ' + r.refused.length + ' · kept ' + r.kept.length);
+      for (const x of r.refused) console.log('kept: ' + x.path + ' — ' + x.reason);
       return 0;
     }
-    console.log('youst-install ' + INSTALLER_VERSION + ' · ' + p.kind + ' · ' + p.root);
-    if (p.evidence.length) console.log('evidence: ' + p.evidence.join(', '));
-    for (const w of p.warnings) console.log('warning: ' + w);
-    for (const s of p.steps) console.log((dryRun ? 'plan  ' : 'step  ') + s.kind.padEnd(7) + (s.path ? path.relative(p.root, s.path) : s.cmd) + '  — ' + s.why);
-    if (dryRun) { console.log('\ndry run: nothing was written. Re-run with --apply.'); return 0; }
-    const r = apply(p, { force });
-    console.log('\nwrote ' + r.written.length + ' · unchanged ' + r.unchanged.length + ' · refused ' + r.refused.length + ' · manual ' + r.manual.length);
-    for (const x of r.refused) console.log('refused: ' + x.path + ' — ' + x.reason);
-    for (const m of r.manual) console.log('next:    ' + m.cmd);
+    if (mode === 'rollback') {
+      const r = rollback(root, { backupId: argvGet(argv, 'backup') });
+      console.log(asJson ? JSON.stringify(r, null, 2) : 'restored ' + r.restored.length + ' from ' + r.backup + ' · refused ' + r.refused.length);
+      return 0;
+    }
+
+    let baseUrl = argvGet(argv, 'base') || argvGet(argv, 'base-url');
+    if (!baseUrl && mode !== 'plan' && process.stdin.isTTY) {
+      baseUrl = await ask('Base URL (absolute, http/https): ');
+    }
+    const p = plan({ root, baseUrl, siteName, lang });
+    if (mode === 'plan') {
+      if (asJson) { console.log(JSON.stringify({ dryRun: true, plan: p }, null, 2)); return 0; }
+      console.log('youst-install ' + INSTALLER_VERSION + ' · ' + p.kind + ' · ' + p.root);
+      if (p.evidence.length) console.log('evidence: ' + p.evidence.join(', '));
+      for (const w of p.warnings) console.log('warning: ' + w);
+      for (const s of p.steps) console.log('plan  ' + s.kind.padEnd(7) + (s.path ? rel(p.root, s.path) : s.cmd) + '  — ' + s.why);
+      console.log('\ndry run: nothing was written. Re-run with --apply.');
+      return 0;
+    }
+    const r = mode === 'upgrade' ? upgrade(p, { now: () => new Date().toISOString() }) : apply(p, { force });
+    if (asJson) { console.log(JSON.stringify({ mode, plan: p, result: r }, null, 2)); return 0; }
+    if (mode === 'upgrade') {
+      console.log('upgraded ' + r.upgraded.length + ' · kept ' + r.kept.length + (r.backup ? ' · backup ' + rel(p.root, r.backup) : ''));
+      for (const k of r.kept) console.log('kept: ' + k.path + ' — ' + k.reason);
+    } else {
+      console.log('wrote ' + r.written.length + ' · unchanged ' + r.unchanged.length + ' · refused ' + r.refused.length + ' · manual ' + r.manual.length);
+      for (const x of r.refused) console.log('refused: ' + x.path + ' — ' + x.reason);
+      for (const m of r.manual) console.log('next:    ' + m.cmd);
+    }
     return 0;
   } catch (e) {
     console.error('youst-install: ' + e.message);
