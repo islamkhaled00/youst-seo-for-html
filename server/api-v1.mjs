@@ -223,7 +223,7 @@ function parseCookies(header) {
 let _perm;
 function awaitImportPermissions() { return _perm; }   // resolved in createApi
 
-export async function createApi({ identity, store, config = {}, limiter = null }) {
+export async function createApi({ identity, store, config = {}, limiter = null, plugins = null }) {
   const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
   _perm = { authorize };
   // per-instance routing: two servers in one process never share handlers
@@ -491,6 +491,16 @@ export async function createApi({ identity, store, config = {}, limiter = null }
     for (const [k, v] of Object.entries(fields)) {
       if (k === 'canonical' && v && !isSafeUrl(v)) throw Object.assign(new Error('unsafe url'), { code: 'EVALID' });
       if ((k === 'title' || k === 'description') && typeof v === 'string' && v.length > 500) throw Object.assign(new Error('too long'), { code: 'EVALID' });
+    }
+    // Plugin veto (M3): a plugin that rejects the change stops it before anything
+    // is written. A plugin that crashes or hangs is reported inside its own result
+    // and cannot block the write — the host decides, the plugin only advises.
+    if (plugins) {
+      const verdicts = await plugins.run('metadata:validate',
+        { websiteId: p.wid, pageId: rec.id, fields, current: { title: rec.title || null, description: rec.description || null } },
+        { timeoutMs: 500 });
+      const veto = verdicts.find((v) => v.ok && v.output && v.output.ok === false);
+      if (veto) throw Object.assign(new Error('rejected by plugin ' + veto.plugin + ': ' + (veto.output.reason || 'invalid metadata')), { code: 'EVALID' });
     }
     const states = Object.assign({}, rec.states, Object.fromEntries(Object.keys(fields).map((k) => [k, 'override'])));
     const r = tenantCapable()

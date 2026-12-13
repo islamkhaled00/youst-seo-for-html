@@ -49,7 +49,23 @@ export async function startServer({ env = process.env } = {}) {
   }
 
   const limiter = cfg.identityKind === 'postgres' ? await PgRateLimiter.open({ connectionString: cfg.storage }) : null;
-  const api = await createApi({ identity, store, config: cfg, limiter });
+
+  // Plugins are opt-in: no directory means no plugin code runs. A broken plugin in
+  // an explicit directory is a startup error, never a silent skip.
+  let plugins = null;
+  const pluginDirs = String(env.YOUST_PLUGIN_DIRS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (pluginDirs.length) {
+    const { createRegistry, loadPlugin } = await import('../packages/youst-plugin-sdk/src/index.mjs');
+    const allow = String(env.YOUST_PLUGIN_PERMISSIONS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    plugins = createRegistry({ allowedPermissions: allow.length ? allow : ['metadata.read'] });
+    for (const dir of pluginDirs) {
+      try { await loadPlugin({ dir: path.resolve(dir), registry: plugins, allow: allow.length ? allow : ['metadata.read'] }); }
+      catch (e) { console.error('plugin "' + dir + '" refused: ' + e.message); process.exit(1); }
+    }
+    console.log('[plugins] loaded ' + plugins.list().length + ' from ' + pluginDirs.length + ' directory(ies)');
+  }
+
+  const api = await createApi({ identity, store, config: cfg, limiter, plugins });
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');

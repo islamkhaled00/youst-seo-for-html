@@ -135,3 +135,33 @@ const results = await registry.run('metadata:validate', { page: { id: 'p1' } });
   "order": 10
 }
 ```
+
+---
+
+## ربط الإضافة بالمضيف (M3 — مكتمل)
+
+الإضافات اختيارية تماماً: بلا إعداد لا يُشغَّل أي كود إضافة.
+
+```bash
+YOUST_PLUGIN_DIRS=/srv/plugins/title-guard,/srv/plugins/link-audit \
+YOUST_PLUGIN_PERMISSIONS=metadata.read,audit.read \
+  node server/m2.mjs
+```
+
+- **`YOUST_PLUGIN_DIRS`** — قائمة مجلدات؛ كل مجلد فيه `youst-plugin.json` + وحدة المعالجات.
+- **`YOUST_PLUGIN_PERMISSIONS`** — الصلاحيات المسموح بها (القائمة الافتراضية `metadata.read` فقط عند ضبط مجلدات).
+- إضافة لا تُحمَّل ⇒ **الخادم لا يبدأ** ويطبع السبب (`plugin "…" refused: …`)، لا تشغيل نصف مسلَّح.
+- عند بدء ناجح: `[plugins] loaded N from M directory(ies)` في السجل.
+
+### نقطة الاعتراض الحقيقية: `metadata:validate`
+
+قبل كتابة أي تعديل على بيانات صفحة (`PUT /websites/:wid/pages/:pid`) يُستدعى الخطاف بحِمل مجمَّد:
+
+```js
+{ websiteId, pageId, fields: { title, description, ... }, current: { title, description } }
+```
+
+- `{ ok: false, reason }` من إضافة ⇒ **400 `EVALID`** ولا يُكتب شيء (لا نسخة جديدة، لا تغيير إصدار) — قرار المضيف، والإضافة تُشير فقط.
+- إضافة تُرمي أو تتجاوز 500ms ⇒ تُسجَّل في نتيجة الخطاف ولا تمنع الكتابة.
+
+هذا مُثبت على خادم حقيقي في `tests/m3-plugin-host.test.mjs` **5/5**: تحميل الإضافة · اعتراض يمنع الكتابة ويُبقي السجل بلا تغيير · نفس الكتابة تمرّ عند الموافقة بإصدار واحد جديد · إضافة معطوبة توقف بدء الخادم.
