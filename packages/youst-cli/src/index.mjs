@@ -11,6 +11,7 @@ import { openStore, resolveMetadata, hashContent, ENGINE_VERSION } from '@youst/
 const settingsCache = new Map();
 /** Website-specific settings, cached per run; falls back to the adapter's site object. */
 async function siteSettings(store, websiteId, cache) {
+  // A run-scoped cache: settings may change between apply runs in the same process.
   const base = store.getSite ? store.getSite() : {};
   if (!websiteId || typeof store.settingsFor !== 'function') return base;
   if (cache.has(websiteId)) return cache.get(websiteId);
@@ -132,6 +133,7 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
 
 /** Resolve + write the approved metadata into the built HTML. */
 export async function apply({ site, store, dryRun = false, actor = 'cli', only = null }) {
+  settingsCache.clear();   // settings may have changed since a previous run in this process
   const root = path.resolve(site);
   const files = walkSite(root);
   const base = store.getSite().baseUrl.replace(/\/$/, '');
