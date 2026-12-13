@@ -45,28 +45,31 @@ function startChild() {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: Object.assign({}, process.env, boot) });
     let out = '';
-    let ready = false;
     const onData = (d) => {
       out += d;
-      if (ready) return;                                  // already resolved: keep a sink so the child never blocks
       const line = out.split('\n').find((l) => l.trim().startsWith('{'));
-      if (line) {
-        ready = true;
-        const j = JSON.parse(line);
-        resolve({ proc: p, url: j.url, pid: j.pid });
-      }
+      if (line) { p.stdout.off('data', onData); const j = JSON.parse(line); resolve({ proc: p, url: j.url, pid: j.pid }); }
     };
-    p.stdout.on('data', (d) => {                          // DIAG (temporary): forward child stdout to the job log
-      if (ready && process.env.YOUST_DIAG === '1') for (const l of String(d).split('\n')) if (l.trim()) console.log('[out' + p.pid + '] ' + l);
-      onData(d);
-    });
+    p.stdout.on('data', onData);
     p.stderr.on('data', (d) => { process.stderr.write('[child] ' + d); });
     p.on('exit', (c) => reject(new Error('child exited ' + c + ' :: ' + out.slice(0, 300))));
     setTimeout(() => reject(new Error('child start timeout')), 30000);
   });
 }
+const stopChild = (c) => new Promise((res) => {
+  const t = setTimeout(res, 10000);
+  c.proc.once('exit', () => { clearTimeout(t); res(); });
+  try { c.proc.kill('SIGTERM'); } catch { clearTimeout(t); res(); }
+});
 const call = (srv, p, o = {}) => fetch(srv.url + '/api/v1/' + p, o);
 const post = (srv, p, body, extra = {}) => call(srv, p, { method: 'POST', body: JSON.stringify(body), headers: Object.assign({ 'content-type': 'application/json' }, extra) });
+
+const EMAIL = 'two@example.test';
+const PASS = 'Quartz-Orbit-9n!v';
+const CREDS = { email: EMAIL, password: PASS };
+const gate = { userId: null, secret: null, code: null, step: null, winnerCookie: null };
+const sessionsCount = async () => (await admin.query('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1', [gate.userId])).rows[0].n;
+const auditCount = async () => (await admin.query('SELECT count(*)::int AS n FROM audit_logs')).rows[0].n;
 
 let A, B;
 try {
@@ -113,9 +116,9 @@ try {
     assert.equal(after.status, 401);
   });
 
-  await ok('concurrent TOTP replay across both servers: exactly one wins', async () => {
+  await ok('MFA: two servers issue independent challenges (202/202, neither authenticates)', async () => {
     const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
-    const l = await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const l = await post(A, 'auth/login', CREDS);
     const j = await l.json();
     const cookie = (l.headers.get('set-cookie') || '').split(';')[0];
     const en = await post(A, 'auth/mfa/enroll', {}, { cookie, 'x-csrf-token': j.csrf });
@@ -123,38 +126,101 @@ try {
     assert.ok(secret, 'enrollment must return a secret');
     const cf = await post(A, 'auth/mfa/confirm', { code: totpAt(secret) }, { cookie, 'x-csrf-token': j.csrf });
     assert.equal(cf.status, 201, await cf.text());
+    gate.secret = secret;
+    gate.userId = (await admin.query('SELECT id FROM users WHERE email = $1', [EMAIL])).rows[0].id;
 
-    const mfaRow = await admin.query("SELECT totp_enabled, totp_secret IS NOT NULL AS has_secret, totp_step FROM users WHERE email='two@example.test'");
-    console.log('DIAG mfa', JSON.stringify(mfaRow.rows[0]));
-    const ra = await post(A, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const ra = await post(A, 'auth/login', CREDS);
     const ja = await ra.json();
-    console.log('DIAG loginA', JSON.stringify({ status: ra.status, mfa: !!ja.mfaRequired, code: ja.error && ja.error.code, cookie: !!(ra.headers.get('set-cookie')) }));
-    const rb = await post(B, 'auth/login', { email: 'two@example.test', password: 'Quartz-Orbit-9n!v' });
+    const rb = await post(B, 'auth/login', CREDS);
     const jb = await rb.json();
-    console.log('DIAG loginB', JSON.stringify({ status: rb.status, mfa: !!jb.mfaRequired, code: jb.error && jb.error.code, cookie: !!(rb.headers.get('set-cookie')) }));
-    const chA = ja.challenge;
-    const chB = jb.challenge;
-    assert.ok(chA && chB, 'both servers must issue an MFA challenge');
+    assert.deepEqual([ra.status, rb.status], [202, 202], 'both servers must answer 202 (second factor pending)');
+    assert.equal(ra.headers.has('set-cookie'), false, 'A must not issue a session before the second factor');
+    assert.equal(rb.headers.has('set-cookie'), false, 'B must not issue a session before the second factor');
+    assert.ok(ja.challenge && jb.challenge, 'both servers must issue an MFA challenge');
+    assert.notEqual(ja.challenge, jb.challenge, 'the two challenges must be independent tokens');
+    const pend = await admin.query('SELECT count(*)::int AS n FROM mfa_challenges WHERE user_id = $1 AND used_at IS NULL', [gate.userId]);
+    assert.equal(pend.rows[0].n, 2, 'each server must persist its own pending challenge');
+    gate.chA = ja.challenge;
+    gate.chB = jb.challenge;
+  });
 
-    const code = totpAt(secret, Date.now() + 30000);
+  await ok('concurrent verification across both servers: exactly one 200 and one 400 on the TOTP step guard', async () => {
+    const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+    const at = Date.now() + 30000;
+    const code = totpAt(gate.secret, at);
+    gate.code = code;
+    gate.step = Math.floor(at / 1000 / 30);
+    const s0 = await sessionsCount();
+    const a0 = await auditCount();
     const [r1, r2] = await Promise.all([
-      post(A, 'auth/mfa/verify', { challenge: chA, code }),
-      post(B, 'auth/mfa/verify', { challenge: chB, code }),
+      post(A, 'auth/mfa/verify', { challenge: gate.chA, code }),
+      post(B, 'auth/mfa/verify', { challenge: gate.chB, code }),
     ]);
-    // DIAG (temporary): both HTTP outcomes, translated code, cookie presence, server pid.
-    const d = await Promise.all([r1, r2].map(async (r, i) => ({
-      server: i ? 'B' : 'A',
-      status: r.status,
-      code: (await r.clone().json().catch(() => ({}))).error?.code ?? null,
+    const out = await Promise.all([r1, r2].map(async (r, i) => ({
+      server: i ? 'B' : 'A', status: r.status,
+      code: ((await r.clone().json().catch(() => ({}))) || {}).error?.code ?? null,
       cookie: r.headers.has('set-cookie'),
     })));
-    console.log('DIAG loser', JSON.stringify(d));
-    const okCount = [r1, r2].filter((r) => r.status === 200).length;
-    const badCount = [r1, r2].filter((r) => r.status === 400).length;
-    assert.deepEqual([okCount, badCount], [1, 1], 'got ' + r1.status + '/' + r2.status);
-    const winner = r1.status === 200 ? r1 : r2;
-    const wc = (winner.headers.get('set-cookie') || '').split(';')[0];
-    assert.ok(wc.startsWith('yse_sid='), 'the winner must receive a session');
+    assert.deepEqual(out.map((o) => o.status).sort((x, y) => x - y), [200, 400],
+      'concurrent replay must resolve to 200/400, got ' + JSON.stringify(out));
+    const loser = out.find((o) => o.status === 400);
+    assert.equal(loser.code, 'EBADTOTP', 'the loser must lose on the TOTP step guard, not on a 500: ' + JSON.stringify(loser));
+    assert.equal(loser.cookie, false, 'the loser must not receive a session');
+    const winner = out.find((o) => o.status === 200);
+    const wc = (winner.server === 'A' ? r1 : r2).headers.get('set-cookie') || '';
+    assert.ok(wc.startsWith('yse_sid='), 'the winner must receive a session cookie');
+    gate.winnerCookie = wc.split(';')[0];
+
+    const s1 = await sessionsCount();
+    assert.equal(s1 - s0, 1, 'exactly one authenticated session may exist after the race');
+    const t = await admin.query('SELECT totp_step FROM users WHERE id = $1', [gate.userId]);
+    assert.equal(Number(t.rows[0].totp_step), gate.step, 'totp_step must advance exactly once, to the winning code step');
+    assert.ok((await auditCount()) > a0, 'the winning verification must be audited');
+  });
+
+  await ok('TOTP replay is rejected on both servers with no partial mutation', async () => {
+    for (const srv of [A, B]) {
+      const l = await post(srv, 'auth/login', CREDS);
+      assert.equal(l.status, 202, 'login must answer 202 before the second factor');
+      const { challenge } = await l.json();
+      const s0 = await sessionsCount();
+      const a0 = await auditCount();
+      const v = await post(srv, 'auth/mfa/verify', { challenge, code: gate.code });
+      const body = await v.clone().json();
+      assert.equal(v.status, 400, 'a replayed code must be rejected with 400, got ' + v.status + ' ' + JSON.stringify(body));
+      assert.equal(body.error.code, 'EBADTOTP', 'replay must be rejected by the step guard');
+      assert.equal(v.headers.has('set-cookie'), false, 'a replay must never yield a session');
+      assert.equal(await sessionsCount(), s0, 'a rejected replay must not create a session');
+      assert.equal(await auditCount(), a0, 'a rejected replay must roll back entirely (no audit row)');
+    }
+    const t = await admin.query('SELECT totp_step FROM users WHERE id = $1', [gate.userId]);
+    assert.equal(Number(t.rows[0].totp_step), gate.step, 'a rejected replay must not move totp_step');
+    const { SqlIdentityRepository } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
+    const repo = new SqlIdentityRepository({ connectionString: url });
+    const chain = await repo.verifyAuditChain();
+    await repo.close();
+    assert.equal(chain.ok, true, 'the audit chain must stay intact: ' + JSON.stringify(chain));
+  });
+
+  await ok('replay protection survives an application restart', async () => {
+    const dead = A;
+    await stopChild(dead);
+    A = await startChild();
+    assert.notEqual(A.pid, dead.pid);
+
+    const st = await call(A, 'auth/state', { headers: { cookie: gate.winnerCookie } });
+    assert.equal((await st.json()).requiresAuth, false, 'the restarted server must still authenticate the pre-restart session');
+
+    const l = await post(A, 'auth/login', CREDS);
+    assert.equal(l.status, 202, 'login must answer 202 before the second factor');
+    const { challenge } = await l.json();
+    const s0 = await sessionsCount();
+    const v = await post(A, 'auth/mfa/verify', { challenge, code: gate.code });
+    const body = await v.clone().json();
+    assert.equal(v.status, 400, 'the replayed code must still be rejected after a restart, got ' + v.status);
+    assert.equal(body.error.code, 'EBADTOTP');
+    assert.equal(v.headers.has('set-cookie'), false);
+    assert.equal(await sessionsCount(), s0, 'a post-restart replay must not create a session');
   });
 
   await ok('a lockout created on A blocks login on B', async () => {
