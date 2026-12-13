@@ -143,8 +143,10 @@ try {
     assert.ok([403, 404].includes(denied.status), 'tenant B must not write tenant A: ' + denied.status);
     const after = (await admin.query('SELECT count(*)::int AS c FROM youst_revisions')).rows[0].c;
     assert.equal(after, before, 'a refused write must not add a revision');
-    const row = (await admin.query("SELECT title FROM youst_pages WHERE id = 'page_a'")).rows[0];
-    assert.notEqual(row.title, 'B was here', 'the record must be untouched');
+    const A = globalThis.S.A;
+    const own = await call('websites/web_a/pages/page_a', { session: A });
+    assert.equal(own.status, 200);
+    assert.equal(own.json.record.title, 'A title', 'the record must be untouched');
   });
 
   await ok('the runtime role cannot read another organization rows even if authorization is bypassed', async () => {
