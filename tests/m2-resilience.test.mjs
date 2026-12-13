@@ -229,7 +229,8 @@ try {
     await sys.end();
     admin = new Pool({ connectionString: url, max: 2 });
     admin2 = new Pool({ connectionString: bakUrl, max: 2 });
-    assert.deepEqual(await counts(admin2, bakDb), gate.srcCounts, 'the restored copy must hold identical row counts');
+    const strip = (o) => { const { db, ...rest } = o; return rest; };   // the database name is the one intended difference
+    assert.deepEqual(strip(await counts(admin2, bakDb)), strip(gate.srcCounts), 'the restored copy must hold identical row counts');
   });
 
   await ok('2.5b restore: audit digests and the chain are identical in the restored database', async () => {
