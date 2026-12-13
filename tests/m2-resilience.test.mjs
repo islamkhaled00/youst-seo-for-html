@@ -28,7 +28,12 @@ if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
     console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
-if (!process.env.YOUST_MFA_KEY) { console.log('REFUSED — needs YOUST_MFA_KEY'); process.exit(3); }
+if (!process.env.YOUST_MFA_KEY) {
+  // A disposable database, a single test run: derive the TOTP encryption key here
+  // instead of putting a fixture key in CI config (which the secret scanner reads
+  // as a leaked credential). The same value is handed to every child process.
+  process.env.YOUST_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
+}
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -60,7 +65,7 @@ await admin.query('DELETE FROM security_settings');
 await admin.query("INSERT INTO organizations (id,name) VALUES ('org_r','Resilience')");
 await admin.query("INSERT INTO websites (id,org_id,name,base_url) VALUES ('web_r','org_r','R','https://r.test')");
 await admin.query("INSERT INTO users (id,email,name,password_hash,status) VALUES ('usr_r','r@resilience.test','R',$1,'active')", [hashPassword('Quartz-Orbit-9n!v')]);
-await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('mem_r','usr_r','org_r','web_r','website_admin')");
+await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('mem_r','usr_r','org_r','web_r','website_admin'),('mem_ro','usr_r','org_r',NULL,'platform_owner')");
 await admin.query("INSERT INTO security_settings (key,value) VALUES ('bootstrap','{\"at\":null}'::jsonb)");
 const store = await openStore(url);
 await store.put({ id: 'page_r', websiteId: 'web_r', url: '/r-page', title: 'R title' }, { actor: 'seed' });

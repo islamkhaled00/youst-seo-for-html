@@ -41,6 +41,14 @@ class Api {
       const match = this._match(method, path);
       if (!match) return this._json(res, 404, { error: { code: 'NOT_FOUND', message: 'no such endpoint', requestId } }, requestId);
 
+      // The readiness probe is not an application request: it must not go through
+      // the session lookup or the PostgreSQL rate-limit table, otherwise a database
+      // outage turns the honest 503 into a 500 from the limiter itself.
+      if (path === 'readyz') {
+        const out = await readyHandler();
+        return this._json(res, out.status || 200, out.body !== undefined ? out.body : out, requestId);
+      }
+
       // PostgreSQL identity: pick up writes from other processes before deciding anything
       if (typeof this.identity.refresh === 'function') {
         try { await this.identity.refresh(); } catch { /* a failed refresh surfaces as 503 on /readyz */ }
