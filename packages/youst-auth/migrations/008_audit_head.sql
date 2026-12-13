@@ -20,7 +20,7 @@ CREATE OR REPLACE FUNCTION youst_audit_head() RETURNS TEXT
   STABLE
   SECURITY DEFINER
   SET search_path = public, pg_temp
-AS $$ SELECT hash FROM audit_logs ORDER BY seq DESC LIMIT 1 $$;
+AS $$ SELECT hash FROM public.audit_logs ORDER BY seq DESC LIMIT 1 $$;
 
 REVOKE ALL ON FUNCTION youst_audit_head() FROM PUBLIC;
 

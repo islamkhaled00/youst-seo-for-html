@@ -58,7 +58,8 @@
     "test:m2-contract": "node tests/m2-api-contract.test.mjs",
     "verify:pg": "node scripts/verify-postgres.mjs",
     "parity": "node scripts/parity-stats.mjs",
-    "accept:m2": "node scripts/accept-m2.mjs"
+    "accept:m2": "node scripts/accept-m2.mjs",
+    "test:m2-audit-head": "node tests/m2-audit-head.test.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",

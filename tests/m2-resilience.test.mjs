@@ -243,6 +243,22 @@ try {
     assert.equal(chain.length, gate.srcChain.length, 'restored chain must cover every audited row');
   });
 
+  await ok('2.5c restore preserves tenant data, security state and the restricted runtime grants', async () => {
+    const q = async (sql) => (await admin2.query(sql)).rows;
+    const priv = await q("SELECT has_table_privilege('youst_runtime','youst_pages','SELECT') AS sel, has_table_privilege('youst_runtime','audit_logs','UPDATE') AS upd");
+    assert.equal(priv[0].sel, true, 'the runtime role keeps its grants after the restore');
+    assert.equal(priv[0].upd, true);
+    const rls = await q("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'youst_pages'::regclass");
+    assert.equal(rls[0].relrowsecurity, true, 'RLS is still enabled on the restored tables');
+    assert.equal(rls[0].relforcerowsecurity, true, 'and still forced');
+    const tenants = await q('SELECT w.org_id, count(p.id)::int AS pages FROM youst_pages p JOIN websites w ON w.id = p.website_id GROUP BY w.org_id ORDER BY w.org_id');
+    assert.deepEqual(tenants.map((r) => [r.org_id, r.pages]), [['org_r', 1]], 'tenant ownership of the restored rows is intact');
+    const sec = await q('SELECT count(*)::int AS members, (SELECT count(*)::int FROM sessions) AS sessions, (SELECT count(*)::int FROM api_keys) AS keys FROM memberships');
+    assert.ok(sec[0].members >= 2 && sec[0].sessions >= 1 && sec[0].keys >= 1, JSON.stringify(sec[0]));
+    const step = await q("SELECT totp_step, totp_secret IS NOT NULL AS has_secret FROM users WHERE id = 'usr_r'");
+    assert.ok(Number(step[0].totp_step) > 0 && step[0].has_secret, 'the replay marker and the encrypted secret survive');
+  });
+
   await ok('2.6 restart on the restored database: sessions and API keys survive', async () => {
     B = await startChild(boot(bakRuntimeUrl));
     const st = await call(B, 'auth/state', { headers: { cookie: gate.cookie } });
