@@ -89,8 +89,11 @@ export class SqlIdentityRepository {
     // head before either inserts. A transaction-scoped advisory lock serialises
     // the whole append (and works on an empty table too).
     await client.query('SELECT pg_advisory_xact_lock(982451653)');
-    const last = await client.query('SELECT hash FROM audit_logs ORDER BY seq DESC LIMIT 1');
-    const prev = last.rows.length ? last.rows[0].hash : 'GENESIS';
+    // The head is read through a SECURITY DEFINER function: RLS hides tenant rows
+    // from callers without tenant context, and a hidden head forks the chain
+    // (see migration 008). The function returns one hash, never a row.
+    const last = await client.query('SELECT youst_audit_head() AS hash');
+    const prev = last.rows.length && last.rows[0].hash ? last.rows[0].hash : 'GENESIS';
     const body = {
       actorId: entry.actorId || null, actorType: entry.actorType || 'system',
       orgId: entry.orgId || null, websiteId: entry.websiteId || null,
@@ -109,18 +112,27 @@ export class SqlIdentityRepository {
   async audit(entry) { return this.tx((c) => this._audit(c, entry)); }
 
   async verifyAuditChain() {
-    const rows = (await this.q('SELECT actor_id, actor_type, org_id, website_id, resource, resource_id, op, result, request_id, details, prev_hash, hash FROM audit_logs ORDER BY seq ASC')).rows;
-    let prev = 'GENESIS';
-    for (const r of rows) {
+    const rows = (await this.q(`SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result,
+                                        request_id, details, prev_hash, hash FROM audit_logs ORDER BY seq ASC`)).rows;
+    // A caller whose scope hides tenant rows can still verify the VISIBLE window,
+    // but it cannot certify the global chain: the anchor it would need is a row it
+    // is not allowed to read. Report that instead of claiming a full verification.
+    const firstSeq = rows.length ? Number(rows[0].seq) : 0;
+    const partial = rows.length > 0 && firstSeq !== 1;
+    let prev = partial ? rows[0].prev_hash : 'GENESIS';
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
       const body = {
         actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id,
         resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result,
         requestId: r.request_id, details: r.details, prevHash: prev,
       };
-      if (r.prev_hash !== prev || sha(JSON.stringify(canon(body))) !== r.hash) return { ok: false, length: rows.length, brokenAt: rows.indexOf(r) };
+      if (r.prev_hash !== prev || sha(JSON.stringify(canon(body))) !== r.hash) {
+        return { ok: false, length: rows.length, brokenAt: i, firstSeq, lastSeq: Number(r.seq), partial, anchored: !partial };
+      }
       prev = r.hash;
     }
-    return { ok: true, length: rows.length };
+    return { ok: true, length: rows.length, firstSeq, lastSeq: rows.length ? Number(rows[rows.length - 1].seq) : 0, partial, anchored: !partial };
   }
 
   async listAudit({ orgIds = null, limit = 100 } = {}) {

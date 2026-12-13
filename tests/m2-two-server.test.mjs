@@ -226,6 +226,7 @@ try {
     const chain = await repo.verifyAuditChain();
     await repo.close();
     assert.equal(chain.ok, true, 'the audit chain must stay intact: ' + JSON.stringify(chain) + ' ' + JSON.stringify(await chainReport()));
+    assert.equal(chain.anchored, true, 'verification must be anchored at GENESIS, not a scoped window: ' + JSON.stringify(chain));
   });
 
   await ok('replay protection survives an application restart', async () => {
