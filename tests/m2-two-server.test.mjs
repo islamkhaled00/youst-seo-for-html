@@ -71,6 +71,32 @@ const gate = { userId: null, secret: null, code: null, step: null, winnerCookie:
 const sessionsCount = async () => (await admin.query('SELECT count(*)::int AS n FROM sessions WHERE user_id = $1', [gate.userId])).rows[0].n;
 const auditCount = async () => (await admin.query('SELECT count(*)::int AS n FROM audit_logs')).rows[0].n;
 
+/** Field-by-field audit-chain report (used to explain a broken chain, not to hide it). */
+async function chainReport(limit = 4) {
+  const { hashToken } = await import(path.join(root, 'packages/youst-auth/src/tokens.mjs'));
+  const canon = (v) => Array.isArray(v) ? v.map(canon)
+    : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {}) : v;
+  const rows = (await admin.query(`SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result,
+                                     request_id, details, prev_hash, hash FROM audit_logs ORDER BY seq ASC`)).rows;
+  let prev = 'GENESIS';
+  return rows.slice(0, limit).map((r) => {
+    const body = {
+      actorId: r.actor_id, actorType: r.actor_type, orgId: r.org_id, websiteId: r.website_id,
+      resource: r.resource, resourceId: r.resource_id, op: r.op, result: r.result,
+      requestId: r.request_id, details: r.details, prevHash: prev,
+    };
+    const expect = hashToken(JSON.stringify(canon(body)));
+    const out = {
+      seq: Number(r.seq), op: r.op, resource: r.resource, prevMatches: r.prev_hash === prev,
+      hashMatches: expect === r.hash, storedPrev: String(r.prev_hash).slice(0, 10),
+      storedHash: String(r.hash).slice(0, 10), expectHash: expect.slice(0, 10),
+      details: r.details, requestId: r.request_id,
+    };
+    prev = r.hash;
+    return out;
+  });
+}
+
 let A, B;
 try {
   A = await startChild();
@@ -199,7 +225,7 @@ try {
     const repo = new SqlIdentityRepository({ connectionString: url });
     const chain = await repo.verifyAuditChain();
     await repo.close();
-    assert.equal(chain.ok, true, 'the audit chain must stay intact: ' + JSON.stringify(chain));
+    assert.equal(chain.ok, true, 'the audit chain must stay intact: ' + JSON.stringify(chain) + ' ' + JSON.stringify(await chainReport()));
   });
 
   await ok('replay protection survives an application restart', async () => {
