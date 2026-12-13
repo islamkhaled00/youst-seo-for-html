@@ -61,7 +61,9 @@
     "accept:m2": "node scripts/accept-m2.mjs",
     "test:m3-installer": "node tests/m3-installer.test.mjs",
     "test:m3-sdk": "node tests/m3-plugin-sdk.test.mjs",
-    "test:m3-host": "node tests/m3-plugin-host.test.mjs"
+    "test:m3-host": "node tests/m3-plugin-host.test.mjs",
+    "test:m2-audit-head": "node tests/m2-audit-head.test.mjs",
+    "test:m3-plugin-pg": "node tests/m3-plugin-pg.test.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",

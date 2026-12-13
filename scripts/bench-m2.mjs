@@ -28,7 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-bench-'));
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
-const PAGES = Number(process.env.YOUST_BENCH_PAGES || 200);
+const SIZE_LIST = String(process.env.YOUST_BENCH_SIZES || '100,1000,10000').split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
 
 execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
@@ -46,10 +46,7 @@ await admin.query("INSERT INTO users (id,email,name,password_hash,status) VALUES
 await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('mem_b','usr_b','org_b','web_b','website_admin'),('mem_bo','usr_b','org_b',NULL,'platform_owner')");
 await admin.query("INSERT INTO security_settings (key,value) VALUES ('bootstrap','{\"at\":null}'::jsonb)");
 const store = await openStore(url);
-for (let i = 0; i < PAGES; i++) {
-  await store.put({ id: 'page_' + i, websiteId: 'web_b', url: '/p/' + i, title: 'Page ' + i }, { actor: 'seed' });
-}
-if (store.close) await store.close();
+if (store.close) await store.close();          // schema only; rows are seeded per dataset size below
 execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
 if (!process.env.YOUST_MFA_KEY) process.env.YOUST_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
@@ -85,9 +82,10 @@ async function measure(name, n, fn, ceilingMs, pre) {
     t.push(performance.now() - t0);
   }
   t.sort((a, b) => a - b);
-  const row = { path: name, n, p50: pct(t, 0.5), p95: pct(t, 0.95), p99: pct(t, 0.99), max: t[t.length - 1] };
+  const m = /^\[(\d+) pages\] (.*)$/.exec(name);
+  const row = { dataset: m ? m[1] : 'small', path: m ? m[2] : name, n, p50: pct(t, 0.5), p95: pct(t, 0.95), p99: pct(t, 0.99), max: t[t.length - 1] };
   rows.push(row);
-  console.log('·', name.padEnd(34), 'n=' + String(n).padStart(3), 'p50=' + row.p50.toFixed(1) + 'ms', 'p95=' + row.p95.toFixed(1) + 'ms', 'p99=' + row.p99.toFixed(1) + 'ms');
+  console.log('·', name.padEnd(44), 'n=' + String(n).padStart(3), 'p50=' + row.p50.toFixed(1) + 'ms', 'p95=' + row.p95.toFixed(1) + 'ms', 'p99=' + row.p99.toFixed(1) + 'ms');
   assert.ok(row.p99 <= ceilingMs, name + ' p99 ' + row.p99.toFixed(1) + 'ms exceeds the ' + ceilingMs + 'ms ceiling');
   return row;
 }
@@ -96,6 +94,18 @@ const call = (p, o = {}) => fetch(srv.url + '/api/v1/' + p, o);
 const post = (p, body, extra = {}) => call(p, { method: 'POST', body: JSON.stringify(body), headers: Object.assign({ 'content-type': 'application/json' }, extra) });
 const timed = async (p, o) => { const r = await call(p, o); await r.arrayBuffer(); return r; };
 const clearBucket = (b) => admin.query('DELETE FROM rate_limits WHERE bucket LIKE $1', [b + ':%']);
+
+const seedPages = async (n) => {
+  await admin.query('DELETE FROM youst_pages');
+  await admin.query(
+    `INSERT INTO youst_pages (id, website_id, content_type, url, version, record)
+     SELECT 'page_' || i, 'web_b', 'page', '/p/' || i, 1,
+            jsonb_build_object('id', 'page_' || i, 'websiteId', 'web_b', 'url', '/p/' || i,
+                               'title', 'Page ' || i, 'contentType', 'page', 'version', 1)
+       FROM generate_series(0, $1::int - 1) AS i`, [n]);
+  const c = await admin.query('SELECT count(*)::int AS n FROM youst_pages');
+  assert.equal(c.rows[0].n, n, 'seeding must produce exactly ' + n + ' pages');
+};
 
 try {
   srv = await startChild();
@@ -109,7 +119,6 @@ try {
   const csrf = lj.csrf;
 
   await measure('session validate (/auth/state)', 150, () => timed('auth/state', { headers: { cookie } }), 1000);
-  await measure('page list (50 of ' + PAGES + ')', 150, () => timed('websites/web_b/pages?limit=50', { headers: { cookie } }), 2000);
 
   const en = await post('auth/mfa/enroll', {}, { cookie, 'x-csrf-token': csrf });
   const { secret } = await en.json();
@@ -129,10 +138,17 @@ try {
     assert.ok([400, 429].includes(r.status), 'the probe must be rejected, got ' + r.status);
   }, 5000, freshChallenge);
 
-  console.log('\n| path | n | p50 | p95 | p99 | max |');
-  console.log('|---|---|---|---|---|---|');
-  for (const r of rows) console.log('| ' + r.path + ' | ' + r.n + ' | ' + r.p50.toFixed(1) + 'ms | ' + r.p95.toFixed(1) + 'ms | ' + r.p99.toFixed(1) + 'ms | ' + r.max.toFixed(1) + 'ms |');
-  console.log('\nALL LATENCY MEASUREMENTS COMPLETED (' + rows.length + ' paths, ' + PAGES + ' pages seeded)');
+  for (const size of SIZE_LIST) {
+    await seedPages(size);
+    await measure('[' + size + ' pages] list 50', 100, () => timed('websites/web_b/pages?limit=50', { headers: { cookie } }), 2000);
+    await measure('[' + size + ' pages] list 200', 50, () => timed('websites/web_b/pages?limit=200', { headers: { cookie } }), 3000);
+    await measure('[' + size + ' pages] get by id', 100, () => timed('websites/web_b/pages/page_' + Math.floor(size / 2), { headers: { cookie } }), 1000);
+  }
+
+  console.log('\n| dataset | path | n | p50 | p95 | p99 | max |');
+  console.log('|---|---|---|---|---|---|---|');
+  for (const r of rows) console.log('| ' + (r.dataset || '-') + ' | ' + r.path + ' | ' + r.n + ' | ' + r.p50.toFixed(1) + 'ms | ' + r.p95.toFixed(1) + 'ms | ' + r.p99.toFixed(1) + 'ms | ' + r.max.toFixed(1) + 'ms |');
+  console.log('\nALL LATENCY MEASUREMENTS COMPLETED (' + rows.length + ' rows, datasets ' + SIZE_LIST.join('/') + ')');
 } finally {
   try { if (srv) await stopChild(srv); } catch {}
   await admin.end();
