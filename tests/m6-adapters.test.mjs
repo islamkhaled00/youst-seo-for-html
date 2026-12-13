@@ -12,6 +12,7 @@ import { openStore, resolveMetadata } from '@youst/store';
 import {
   ADAPTER_NAMES, CONTRACT_VERSION, createMetadataSource, assertAdapter,
   appMetadata, pagesProps, expressMetadata, injectResolved, nextAdapter, expressAdapter,
+  serializeJsonLd, jsonLdScript, jsonLdText,
 } from '@youst/adapters';
 
 let n = 0;
@@ -155,6 +156,19 @@ try {
     const json = await get('/json');
     assert.equal(json.body, '{"ok":true}', 'non-HTML responses are untouched');
     await new Promise((r) => server.close(r));
+  });
+
+  await ok('JSON-LD is serialized so it cannot close its own script element', async () => {
+    const schema = { '@type': 'Product', name: '</script><script>alert(1)</script>', note: 'a & b \u2028 c' };
+    const json = serializeJsonLd(schema);
+    assert.ok(!json.includes('</script>'), 'no literal closing tag: ' + json);
+    assert.ok(!json.includes('<script'), 'no literal opening tag');
+    assert.ok(json.includes('\\u003c'), 'angle brackets are escaped');
+    const el = jsonLdScript({ schema });
+    assert.match(el, /^<script type="application\/ld\+json">.*<\/script>$/);
+    assert.equal((el.match(/<\/script>/g) || []).length, 1, 'exactly one closing tag');
+    assert.equal(jsonLdScript({ schema: null }), '', 'nothing is invented when there is no schema');
+    assert.equal(jsonLdText(schema), json);
   });
 
   await ok('a failing resolution serves the original HTML and reports the failure', async () => {

@@ -13,6 +13,7 @@ export default function About({ youst }) {
     <Head><title>{youst.title}</title>
       <meta name="description" content={youst.description || ''} />
       {youst.canonical ? <link rel="canonical" href={youst.canonical} /> : null}
+      {youst.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: youst.jsonLd }} /> : null}
     </Head>
     <p>Statically generated page with ISR.</p></main>);
 }

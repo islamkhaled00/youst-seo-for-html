@@ -54,6 +54,10 @@ jobs:
         if: matrix.node == '24'
         timeout-minutes: 15
         run: npm run test:m6-next
+      - name: real Express — packed artifacts, res.send/res.end, compression, failure safety
+        if: matrix.node == '24'
+        timeout-minutes: 10
+        run: npm run test:m6-express
       - run: node scripts/parity-stats.mjs --check
 
   postgres:

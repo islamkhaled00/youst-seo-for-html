@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/entry.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -72,7 +72,8 @@
     "test:m5-apply": "node tests/m5-apply.test.mjs",
     "test:m5-apply-pg": "node tests/m5-apply-pg.test.mjs",
     "test:m6-adapters": "node tests/m6-adapters.test.mjs",
-    "test:m6-next": "node tests/m6-next.test.mjs"
+    "test:m6-next": "node tests/m6-next.test.mjs",
+    "test:m6-express": "node tests/m6-express.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",

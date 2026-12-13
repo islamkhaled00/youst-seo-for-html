@@ -5,6 +5,7 @@
  * decided, and this file only maps it into the shapes Next understands.
  */
 import { assertAdapter, CONTRACT_VERSION } from './contract.mjs';
+import { serializeJsonLd } from './jsonld.mjs';
 
 const asArray = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 const robotsValue = (r) => {
@@ -55,8 +56,8 @@ export function appMetadata({ source, metadataBase = null, pathFor = null }) {
       meta.alternates.languages = meta.alternates.languages || {};
       meta.alternates.languages[alt.hreflang] = alt.href;
     }
-    // JSON-LD: emitted once, only when the resolver produced a schema object.
-    if (resolved.schema) meta.other['application/ld+json'] = JSON.stringify(resolved.schema);
+    // Structured data is NOT a metadata field: Next would render it as a <meta>, which is
+    // not valid JSON-LD. Render `jsonLdScript(resolved)` in the page instead.
     if (!Object.keys(meta.other).length) delete meta.other;
     return meta;
   };
@@ -79,6 +80,7 @@ export function pagesProps({ source, revalidate = false, notFoundOnMissing = tru
         og: resolved.og,
         twitter: resolved.twitter,
         schema: resolved.schema,
+        jsonLd: resolved.schema ? serializeJsonLd(resolved.schema) : '',
         hreflang: resolved.hreflang,
         provenance: resolved.provenance,
       },

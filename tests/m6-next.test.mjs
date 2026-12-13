@@ -47,7 +47,13 @@ await store.putSiteSettings('web_m6', {
   templates: { page: { title: '%%title%% %%sep%% %%sitename%%' } },
   defaults: { description: 'Default description for the M6 site.', robots: 'index,follow' },
 });
-await store.put({ id: 'm6_nx1', websiteId: 'web_m6', url: '/product/bottles/', contentType: 'page', slug: 'bottles' }, { actor: 'seed' });
+const HOSTILE = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: 'Bottles </script><script>alert(1)</script>',
+  description: 'Ampersands & <b>bold</b> \u2028 line separators',
+};
+await store.put({ id: 'm6_nx1', websiteId: 'web_m6', url: '/product/bottles/', contentType: 'page', slug: 'bottles', schema: HOSTILE }, { actor: 'seed' });
 await store.put({ id: 'm6_nx2', websiteId: 'web_m6', url: '/legacy/manual/', contentType: 'page', slug: 'manual', title: 'Written by a human', states: { title: 'override' } }, { actor: 'seed' });
 await store.put({ id: 'm6_nx3', websiteId: 'web_m6', url: '/about/', contentType: 'page', slug: 'about' }, { actor: 'seed' });
 await store.close();
@@ -131,6 +137,19 @@ try {
     const { html } = await raw('/product/bottles/');
     assert.equal(titleOf(html), 'Beta Renamed', 'the dynamic route re-reads settings: ' + titleOf(html));
     assert.match(html, /content="Renamed default\."/);
+  });
+
+  await ok('structured data is a real ld+json script, escaped, and never a <meta>', async () => {
+    const { html } = await raw('/product/bottles/');
+    assert.equal(count(html, /<script type="application\/ld\+json">/g), 1, 'exactly one JSON-LD script');
+    assert.equal(count(html, /(name|property)="application\/ld\+json"/g), 0, 'JSON-LD must not be a meta tag');
+    const body = (html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1] || '';
+    const parsed = JSON.parse(body.replace(/\\u003c/g, '<').replace(/\\u003e/g, '>').replace(/\\u0026/g, '&').replace(/\\u2028/g, '\u2028'));
+    assert.equal(parsed['@type'], 'Product');
+    assert.match(parsed.name, /alert\(1\)/);
+    assert.ok(body.includes('\\u003c/script\\u003e') || !body.includes('</script>'), 'the payload must not contain a literal closing tag');
+    assert.equal(count(html, /<script>alert\(1\)<\/script>/g), 0, 'no injected script element');
+    assert.equal(count(html, /<script/g), count(html, /<\/script>/g), 'every script tag is balanced');
   });
 
   await ok('no SEO tag is emitted twice and nothing depends on client JavaScript', async () => {

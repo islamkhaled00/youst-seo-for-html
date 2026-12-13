@@ -8,8 +8,10 @@
  *   • idempotent — applying twice produces identical output
  *   • state 'disabled' removes the tag instead of writing it
  */
-const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-const ATTR = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Attribute values must not carry raw angle brackets: an author-supplied title can contain
+// `"><script>`, and a strict re-parse of the document must not find markup there.
+const ATTR = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const TAGS = [
   { key: 'title', kind: 'title', build: (v) => '<title>' + esc(v) + '</title>' },
