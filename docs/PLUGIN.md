@@ -82,3 +82,56 @@ npx youst-next --site dist --base https://client.example [--schema] [--overwrite
 | تشغيل ثانٍ على نفس الملفات | **0** تغييرات (idempotent) |
 | 300 صفحة من موقع محسَّن مسبقاً | **0** تغييرات (لا يعبث بما هو سليم) |
 | الاختبارات | `youst-core` 5 ✓ · `youst-next` 8 ✓ |
+
+---
+
+## Plugin SDK (M3)
+
+حزمة `@youst/plugin-sdk` تعرّف عقد الإضافة: بيانات (manifest) + معالجات (handlers)، والخطافات ثابتة ومغلقة.
+
+```js
+import { definePlugin, createRegistry, loadPlugin } from '@youst/plugin-sdk';
+
+const registry = createRegistry({ timeoutMs: 2000, maxPlugins: 50 });
+
+registry.register(definePlugin({
+  name: 'title-guard',            // 3–40 حرفاً: a-z 0-9 -
+  version: '1.0.0',               // semver
+  hooks: ['metadata:validate'],
+  permissions: ['metadata.read'],
+  order: 10,                      // الأصغر أولاً، ثم الاسم
+  handlers: {
+    'metadata:validate': async (page) => ({ ok: true }),
+  },
+}));
+
+const results = await registry.run('metadata:validate', { page: { id: 'p1' } });
+// [{ plugin: 'title-guard', ok: true, ms: 3, output: {...} }]
+```
+
+### الخطافات المسموحة (لا تُوسَّع من الإضافة)
+
+`install:afterPlan` · `page:beforeRender` · `page:afterRender` · `metadata:validate` ·
+`analysis:afterRun` · `audit:append`
+
+### الضمانات
+
+1. **التحقق أولاً:** `validateManifest` يفحص الاسم/الإصدار/`main`/الخطافات/الصلاحيات ويعيد قائمة أخطاء دقيقة.
+2. **الصلاحيات بلا تفويض:** الإضافة لا تحصل على صلاحية لم يمنحها المضيف (`allowedPermissions`, والافتراضي هو كتالوج محدود).
+3. **الحِمل مجمَّد:** كل معالج يستلم نسخة عميقة مجمَّدة — محاولة التعديل لا تمس حالة المضيف.
+4. **العزل:** إضافة تُرمي استثناءً أو تعلّق ⇒ نتيجة `ok:false` مع `error.code`، وبقية الإضافات والمضيف يكملون العمل (`EPLUGIN_TIMEOUT` عند تجاوز المهلة).
+5. **لا هروب من المسار:** `loadPlugin` يرفض `main` خارج مجلد الإضافة ويقرأ `youst-plugin.json` فقط منه.
+6. **الترتيب حتمي:** (`order`, ثم الاسم) — نفس النتيجة في كل تشغيل.
+
+### ملف `youst-plugin.json`
+
+```json
+{
+  "name": "title-guard",
+  "version": "1.0.0",
+  "main": "index.mjs",
+  "hooks": ["metadata:validate"],
+  "permissions": ["metadata.read"],
+  "order": 10
+}
+```

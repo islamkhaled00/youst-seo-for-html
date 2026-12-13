@@ -2,6 +2,36 @@
 
 > ثلاث حالات: CLI لإضافة البناء · Next.js · المستودع نفسه (تطوير).
 
+
+## 0) الأمر الواحد (M3 — Universal Installer)
+
+```bash
+# 1) خطّة فقط — لا يكتب شيئاً، ويعرض كل خطوة وسببها
+npx youst-install --root . --base https://client.example --name "اسم الموقع"
+
+# 2) تنفيذ الخطوات الإضافية فقط
+npx youst-install --root . --base https://client.example --name "اسم الموقع" --apply
+
+# 3) أو JSON للربط مع أي أداة
+npx youst-install --root . --base https://client.example --json
+```
+
+يكتشف المشروع بنفسه ويعرض الدليل: **WordPress** (`wp-config.php`/`wp-content`) ·
+**Next.js** (`next` في الاعتماديات أو `next.config.*`) · **موقع ثابت** (`dist/out/public/_site/build`) · **عام**.
+
+ما يكتبه (إضافي فقط، ودائماً داخل المشروع):
+
+| المسار | لماذا |
+|---|---|
+| `.youst/config.json` | مصدر واحد للحقيقة: النوع، الرابط الأساسي، اسم الموقع |
+| `.youst/ci-youst.yml` | مقطع CI جاهز للصق (apply/verify أو youst-next) |
+| `.youst/README.md` | الخطوات اليدوية المتبقية، مكتوبة حيث ستُوجد |
+| `wp-content/mu-plugins/youst-seo/youst-seo.php` | (WordPress) يُدرج المحرك فقط إذا كان `youst-engine.js` موجوداً |
+
+ما يرفضه صراحةً: تعديل ملف موجود بمحتوى مختلف (إلا بـ`--force`) · الكتابة خارج جذر المشروع ·
+`baseUrl` غير مطلق أو غير http/https · مجلد غير موجود. وإعادة التشغيل **لا تُغيّر بايتاً** (idempotent).
+نسخ `youst-engine.js` يبقى **خطوة يدوية** معلنة — لا يجلب المثبِّت شيئاً من الشبكة ولا يلمس موقعاً حياً.
+
 ## 1) أي موقع ثابت (الأسرع)
 
 ```bash

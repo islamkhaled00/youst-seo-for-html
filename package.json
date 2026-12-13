@@ -25,7 +25,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -58,7 +58,9 @@
     "test:m2-contract": "node tests/m2-api-contract.test.mjs",
     "verify:pg": "node scripts/verify-postgres.mjs",
     "parity": "node scripts/parity-stats.mjs",
-    "accept:m2": "node scripts/accept-m2.mjs"
+    "accept:m2": "node scripts/accept-m2.mjs",
+    "test:m3-installer": "node tests/m3-installer.test.mjs",
+    "test:m3-sdk": "node tests/m3-plugin-sdk.test.mjs"
   },
   "dependencies": {
     "buffer": "^6.0.3",
