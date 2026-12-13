@@ -266,8 +266,12 @@ try {
     assert.equal(body.error.code, 'EBADTOTP', JSON.stringify(body));
     assert.equal(replay.headers.has('set-cookie'), false, 'a replay must never yield a session');
 
-    // a genuinely fresh step still authenticates — the guard is not a blanket denial
-    for (let i = 0; i < 45 && Math.floor(Date.now() / 30000) <= step; i++) await sleep(1000);
+    // a genuinely fresh step still authenticates — the guard is not a blanket denial.
+    // Wait for the exact boundary: the stored step was advanced one ahead of the
+    // confirmation, so the next accepted code is only valid after it starts.
+    const waitMs = Math.max(0, (step + 1) * 30000 + 500 - Date.now());
+    assert.ok(waitMs <= 70000, 'the next TOTP step must be within reach, wait=' + waitMs + 'ms');
+    if (waitMs) await sleep(waitMs);
     const l2 = await post(B, 'auth/login', { email: EMAIL, password: PASS });
     assert.equal(l2.status, 202);
     const { challenge: ch2 } = await l2.json();
