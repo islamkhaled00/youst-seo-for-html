@@ -20,6 +20,11 @@ const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-instpg-'));
 
 const { main: installMain, plan } = await import(pathToFileURL(path.join(root, 'packages/youst-installer/src/index.mjs')).href);
 execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+// the SEO store schema + its RLS grants, exactly as a deployment does before the first start
+const { openStore } = await import(pathToFileURL(path.join(root, 'packages/youst-store/src/index.mjs')).href);
+const storeInit = await openStore(url);
+if (storeInit.close) await storeInit.close();
+execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
 const SITE = path.join(work, 'site');
 fs.mkdirSync(path.join(SITE, 'dist'), { recursive: true });
