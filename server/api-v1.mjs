@@ -45,7 +45,7 @@ class Api {
       // the session lookup or the PostgreSQL rate-limit table, otherwise a database
       // outage turns the honest 503 into a 500 from the limiter itself.
       if (path === 'readyz') {
-        const out = await readyHandler();
+        const out = await match.route.handler();        // the probe handler, no ctx needed
         return this._json(res, out.status || 200, out.body !== undefined ? out.body : out, requestId);
       }
 
