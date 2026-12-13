@@ -180,10 +180,12 @@ await ok('json data survives a reopen', async () => {
   await b.close();
 });
 
-await ok('postgres adapter refuses loudly instead of pretending', async () => {
+await ok('postgres adapter fails loudly when no server is reachable (never pretends)', async () => {
   let e2 = null;
-  try { await openStore('postgres://user@localhost/db'); } catch (e) { e2 = e; }
-  assert.ok(e2 && e2.code === 'ENOTIMPL', 'expected ENOTIMPL');
+  try { await openStore('postgres://user@127.0.0.1:1/db'); } catch (e) { e2 = e; }
+  assert.ok(e2, 'must throw');
+  assert.ok(['ENODEP', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN'].includes(e2.code) || /connect|refused|timeout/i.test(e2.message),
+    'unexpected error: ' + e2.code + ' ' + e2.message);
 });
 
 console.log('\nALL ' + n + ' CHECKS PASSED');

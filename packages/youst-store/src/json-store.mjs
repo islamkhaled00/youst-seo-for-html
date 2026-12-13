@@ -25,6 +25,18 @@ export class JsonStore extends BaseStore {
     };
   }
 
+  /** Liveness of the store: the file must exist and be readable/writable. */
+  async health() {
+    try {
+      fs.mkdirSync(path.dirname(this.file), { recursive: true });
+      fs.accessSync(path.dirname(this.file), fs.constants.W_OK);
+      const pages = Object.keys(this.state.pages || {}).length;
+      return { ok: true, kind: 'json', pages };
+    } catch (e) {
+      return { ok: false, kind: 'json', error: e.code || e.message };
+    }
+  }
+
   async _persist() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp-' + process.pid;

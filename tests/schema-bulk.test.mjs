@@ -82,7 +82,13 @@ for (const p of ['factories/a', 'factories/b', 'blog/c']) { fs.mkdirSync(path.jo
 const snap = (p) => fs.readFileSync(path.join(dir, p, 'index.html'), 'utf8');
 const PORT = 4800 + (process.pid % 150);
 const srv = spawn('node', [path.resolve('server/serve.mjs'), '--site', dir, '--port', String(PORT)], { stdio: 'ignore' });
-await new Promise((r) => setTimeout(r, 1200));
+// wait until the server actually listens (a fixed sleep is flaky under load)
+const B0 = 'http://127.0.0.1:' + PORT;
+let up = false;
+for (let i = 0; i < 60 && !up; i++) {
+  try { const r = await fetch(B0 + '/__youst/admin'); up = r.ok; } catch { await new Promise((r) => setTimeout(r, 250)); }
+}
+if (!up) { console.error('server did not start on ' + PORT); process.exit(1); }
 try {
   const B = 'http://127.0.0.1:' + PORT;
   const tok = (await (await fetch(B + '/__youst/admin.js')).text()).match(/TOKEN = '([a-f0-9]{32})'/)[1];
