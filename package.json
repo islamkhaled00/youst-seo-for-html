@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/entry.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -88,13 +88,10 @@
     "yoastseo": "3.7.0"
   },
   "devDependencies": {
-    "@types/node": "20.17.6",
-    "@types/react": "19.3.3",
     "esbuild": "^0.25.0",
     "next": "^15.5.29",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "typescript": "5.8.2"
+    "react-dom": "^19.3.1"
   },
   "workspaces": [
     "packages/*"
