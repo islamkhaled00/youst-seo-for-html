@@ -568,14 +568,17 @@ export class SqlIdentityRepository {
                                  RETURNING user_id`, [sha(challenge)]);
       if (!ch.rows.length) throw err('ECHALLENGE', 'challenge invalid or expired');
       const userId = ch.rows[0].user_id;
-      const r = await c.query('SELECT * FROM users WHERE id = $1 FOR UPDATE', [userId]);
+      const r = await c.query('SELECT * FROM users WHERE id = $1', [userId]);
       const u = r.rows[0];
       if (!u || u.status !== 'active') throw err('EBADCREDENTIALS', 'account unavailable');
       const secret = decryptSecret(u.totp_secret, this._mfaKeys());
       const step = verifyTotp(secret, code);
       if (step === null) throw err('EBADTOTP', 'code rejected');
-      if (u.totp_step !== null && step <= Number(u.totp_step)) throw err('EBADTOTP', 'code already used');   // replay
-      await c.query('UPDATE users SET totp_step = $1 WHERE id = $2', [step, userId]);
+      // Atomic replay check: only ONE transaction can advance totp_step to this value.
+      const adv = await c.query(
+        'UPDATE users SET totp_step = $1 WHERE id = $2 AND (totp_step IS NULL OR totp_step < $1) RETURNING id',
+        [step, userId]);
+      if (!adv.rows.length) throw err('EBADTOTP', 'code already used');
       await c.query('UPDATE mfa_challenges SET used_at = now() WHERE user_id = $1 AND used_at IS NULL', [userId]);
       return this._issueSession(c, u, { ip, ua, requestId });
     });
