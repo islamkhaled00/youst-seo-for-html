@@ -1,4 +1,4 @@
-# REMAINING TASKS — نقطة استئناف M2.1
+# REMAINING TASKS — نقطة استئناف M2.1 / M3
 
 > حدّث هذا الملف بعد كل زيادة meaningful. أي جلسة جديدة تبدأ من هنا، لا من إعادة الفحص.
 
@@ -6,13 +6,33 @@
 
 | البند | القيمة |
 |---|---|
-| المرحلة | **Gates 1–4 مُغلقة ✅** · التالي: Gate 5 (الوسم + M3) |
-| الفرع | `m2-auth` |
-| آخر commit | `3a67ea0` (قبل تحديث الوثائق) |
-| آخر CI | **success · 4/4** → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49109716960 |
-| Tag | `m2.1-rc` يُنشأ بعد تثبيت مصفوفة Gate 4 على CI أخضر |
-| multi-instance | **معطّل** حتى قبول WP-D |
+| المرحلة | **M2.1 موسوم (`m2.1-rc`) ✅ · M3 قيد القبول** |
+| الفرع الحالي | `m3-installer` (من الوسم `m2.1-rc`) |
+| آخر commit | `0c11755` |
+| آخر CI | **success** → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49113122038 |
+| `m2-auth` | مغلق: Gates 1–4 + الوسم `m2.1-rc` على `0fa1684` |
 | `main` | لم يُمس |
+| multi-instance | **معطّل** حتى قبول WP-D |
+
+## M3 — Universal Installer + Plugin SDK
+
+**المُنجز والمُتحقَّق في CI:**
+
+| الحزمة | الاختبار | النتيجة |
+|---|---|---|
+| `packages/youst-installer` | `tests/m3-installer.test.mjs` | **15/15** |
+| `packages/youst-plugin-sdk` | `tests/m3-plugin-sdk.test.mjs` | **10/10** |
+| ربط المضيف (`metadata:validate`) | `tests/m3-plugin-host.test.mjs` | **5/5** |
+
+- **المثبِّت:** يكتشف WordPress / Next / موقع ثابت / عام **بدليل**، ويخطّط خطوات معلنة، ويطبّق ملفات **إضافية فقط** داخل المشروع؛ `--dry-run` هو الافتراضي؛ يرفض تعديل ملف موجود بمحتوى مختلف (إلا `--force`) والكتابة خارج الجذر و`baseUrl` غير http/https. إعادة التشغيل لا تُغيّر بايتاً. مُولَّد WordPress يجتاز `php -l`، ولا يُدرج المحرك إن لم يكن `youst-engine.js` موجوداً (لا سكربت مكسور).
+- **SDK:** تحقق صارم من `youst-plugin.json`، كتالوج خطافات مغلق، صلاحيات الإضافة ⊆ ما منحه المضيف، حِمل مجمَّد لكل معالج، ترتيب حتمي، وعزل كامل (إضافة تُرمي أو تعلق ⇒ نتيجة `ok:false`، والمضيف يكمل).
+- **المضيف:** `YOUST_PLUGIN_DIRS` / `YOUST_PLUGIN_PERMISSIONS` اختيارية؛ إضافة معطوبة **تمنع بدء الخادم** برسالة واضحة؛ إضافة ترفض (`{ok:false}`) على `metadata:validate` ⇒ **400 EVALID قبل أي كتابة** (لا نسخة، لا إصدار جديد).
+
+**المتبقي قبل قبول M3 والانتقال إلى M4:**
+
+- ⬜ تشغيل المثبِّت على شجرة WordPress حقيقية (WP-CLI/موقع فعلي) والتأكد من تحميل المحرك في المتصفح — غير ممكن في هذه البيئة (لا WP runtime)، فالمُثبت مُتحقَّق على fixtures + `php -l` فقط.
+- ⬜ تحميل إضافة على خادم بوضع PostgreSQL (اختبار المضيف الحالي على الوضع JSON).
+- ⬜ M4 (Embedded SEO Editor) **لم يبدأ** — يبدأ بعد قبول M3 أعلاه.
 
 ## Gate 1 — مُغلق بأدلة مُنفَّذة (10/10)
 
