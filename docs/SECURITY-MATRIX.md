@@ -18,6 +18,55 @@ No row is PASS without a run that executed it.
 | Audit chain **forked silently** under RLS (tenant row hidden from the head read → `prev_hash='GENESIS'`) | run [49103387975](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49103387975): field-by-field report showed row 2 chained to `GENESIS` with a non-matching hash | `migrations/008_audit_head.sql` — `SECURITY DEFINER` head function returning one hash; `verifyAuditChain` now reports `partial`/`anchored` |
 | A database blip **killed the server process** (no `pool.on('error')`), so an outage could never degrade to 503 and recover | run [49108700098](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49108700098): `Connection terminated unexpectedly` as an uncaught exception during 2.4a | error listeners on every pg Pool (identity, rate limiter, SEO store, legacy store); `/readyz` also stopped going through the rate-limit table (outage reported 500 by the limiter itself) |
 
+## Why 39 rows for 35 requirements
+
+The approved set is **35 requirements**. Rows 35–39 split three of them into separately testable
+parts (isolation of real SEO rows, concurrency over HTTP, outage/recovery, backup/restore, restart);
+no requirement was added, and no row is a new milestone. Consolidation: rows 35+36 belong to
+requirement "cross-tenant isolation of stored SEO resources", rows 37+38+39 to requirement
+"operational acceptance (degradation, backup, restart)".
+
+## The one remaining PARTIAL — row 18 (deny by default)
+
+Row 18 is **not** about a missing control; it is about the *scope of proof*. The database layer is
+proven: RLS is enabled and forced on the tenant tables, `verify-rls` shows "no context → 0 rows",
+"context does not leak when a pooled connection is reused", and a cross-tenant insert is refused by
+the policy. What is missing is an exhaustive request-by-request matrix over **every** tenant-scoped
+route asserting a deny for a foreign resource. Rows 14 and 35 prove this for the routes that expose
+SEO data (read, list, modify, rollback, revisions, audit); the matrix does not claim it for all 44
+routes. It stays PARTIAL until that matrix exists — deliberately, because marking it PASS would be
+a claim without a run.
+
+## Review of the single privileged helper — `youst_audit_head()`
+
+The only SECURITY DEFINER function in the schema, added by migration 008 because the audit chain had
+to stay globally linear under RLS (a system row written without tenant context must chain onto a
+tenant row the writer cannot read). Reviewed by `tests/m2-audit-head.test.mjs`, **8/8 executed**
+(CI run 49116991063):
+
+| Property | Assertion |
+|---|---|
+| Trusted ownership | `prosecdef = true`; owner is the migrator, **never** `youst_runtime`; the owner is superuser or `rolbypassrls` (otherwise the head would not be global) |
+| Fixed `search_path` | `proconfig` pins `search_path`; body references `public.audit_logs`, schema-qualified |
+| No dynamic SQL | body has no `EXECUTE`, no `format(`, and is `LANGUAGE sql` (no plpgsql escape hatch) |
+| PUBLIC revoked | an unrelated role (`youst_probe`) is refused with `42501` |
+| Minimum grant | `youst_runtime` holds `EXECUTE` and nothing else on it |
+| No record disclosure | returns **one hash**; with no tenant context the runtime role sees 1 of 2 audit rows while the function returns the true global head |
+| No writes | 25 calls leave the row count and the digest of every `(seq, hash)` unchanged; the body contains no `INSERT/UPDATE/DELETE/TRUNCATE/GRANT/CREATE` |
+| Chain integrity | a system write after a hidden tenant row chains onto the hidden row's hash; `verifyAuditChain` stays `ok` and `anchored` |
+
+No additional privileged helper was introduced.
+
+## Backup/restore fidelity (row 38)
+
+`tests/m2-resilience.test.mjs` snapshots the live database into a **separate clean database**
+(`<db>_bak`, template copy with zero attached clients) and then asserts, against the restored copy:
+identical row counts · identical digest over every `(seq, prev_hash, hash)` · chain verifies and is
+anchored · tenant ownership of the restored SEO rows is intact · memberships/sessions/API keys
+survive · `totp_step` and the **encrypted** TOTP secret survive (they decrypt only with the same
+`YOUST_MFA_KEY`, so "restore + same key" is proven by a successful second-factor login on the
+restored database) · RLS is still enabled **and forced**, and `youst_runtime` keeps its grants.
+
 ## Matrix
 
 | # | Requirement | Implementation | Test / evidence | Status |
@@ -62,21 +111,36 @@ No row is PASS without a run that executed it.
 | 38 | Backup + restore into a clean database | template snapshot + verification | `m2-resilience` 2.5/2.5b: identical row counts, identical digest over every `(seq, prev_hash, hash)`, chain verifies and is anchored | PASS |
 | 39 | Restart persistence | shared PostgreSQL state | `m2-resilience` 2.6/2.6b: pre-restart session and API key work on the restored database, TOTP replay marker survives, a fresh step still authenticates; `accept:m1` 16/16 | PASS |
 
-## Measurements (Gate 4)
+## Measurements (Gate 4) — executed at 100 / 1,000 / 10,000 pages
 
-CI run [49109716960](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49109716960),
-`scripts/bench-m2.mjs`, real PostgreSQL 16 in the same job, 200 pages seeded, one server process:
+CI run [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063),
+`scripts/bench-m2.mjs`, PostgreSQL 16 in the same job, one server process, datasets seeded with a
+single bulk insert so the measurement is the read path and not the seeding path.
 
-| Path | n | p50 | p95 | p99 |
+| path | n | p50 | p95 | p99 |
 |---|---|---|---|---|
-| login (scrypt + audit) | 30 | 63.7 ms | 70.2 ms | 75.2 ms |
-| session validate (`/auth/state`) | 150 | 2.2 ms | 2.7 ms | 3.1 ms |
-| page list (50 of 200) | 150 | 4.8 ms | 5.8 ms | 8.0 ms |
-| MFA verify, rejected code (decrypt + HMAC + queries) | 30 | 3.0 ms | 3.4 ms | 3.9 ms |
+| login (scrypt + audit) | 30 | 94.6 ms | 98.8 ms | 99.4 ms |
+| session validate (`/auth/state`) | 150 | 3.2 ms | 4.4 ms | 6.1 ms |
+| MFA verify, rejected code (decrypt + HMAC + queries) | 30 | 3.5 ms | 4.3 ms | 4.4 ms |
 
-The benchmark fails only on pathological ceilings (5 s for login/MFA, 1 s for session
-validation, 2 s for the page list) so a loaded runner cannot turn a measurement into a
-flaky red; the numbers above are reported, not asserted against a target.
+Per dataset (page list and single-page read):
+
+| dataset | path | n | p50 | p95 | p99 |
+|---|---|---|---|---|---|
+| 100 pages | list 50 | 100 | 1.5 ms | 2.5 ms | 3.8 ms |
+| 100 pages | list 200 | 50 | 1.5 ms | 2.2 ms | 3.3 ms |
+| 100 pages | get by id | 100 | 1.4 ms | 2.2 ms | 5.6 ms |
+| 1,000 pages | list 50 | 100 | 1.3 ms | 2.1 ms | 4.1 ms |
+| 1,000 pages | list 200 | 50 | 1.3 ms | 1.9 ms | 5.1 ms |
+| 1,000 pages | get by id | 100 | 1.3 ms | 1.7 ms | 2.0 ms |
+| 10,000 pages | list 50 | 100 | 1.3 ms | 1.7 ms | 2.4 ms |
+| 10,000 pages | list 200 | 50 | 1.3 ms | 1.5 ms | 1.7 ms |
+| 10,000 pages | get by id | 100 | 1.3 ms | 2.0 ms | 2.3 ms |
+
+Reading is flat from 100 to 10,000 pages: the page list is an indexed range read on the primary
+key with a website filter, so latency does not grow with the dataset. The benchmark fails only on
+pathological ceilings (5 s login/MFA, 1 s session, 2–3 s list), so a loaded runner cannot turn a
+measurement into a flaky red — the numbers above are reported, not asserted against a target.
 
 ## Evidence runs
 
@@ -85,7 +149,12 @@ flaky red; the numbers above are reported, not asserted against a target.
 | Gate 1 — concurrent MFA replay across two servers | [49104771773](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49104771773) | `ALL 10 TWO-SERVER CHECKS PASSED` |
 | Gate 2 — real cross-tenant SEO isolation + concurrency | [49104771773](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49104771773) | tenant-http 8/8 (existing rows, runtime role) |
 | Gate 3 — outage / recovery / snapshot / restart | [49109109795](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49109109795) | `ALL 7 RESILIENCE CHECKS PASSED` |
-| Gate 4 — measurements | [49109716960](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49109716960) | 4 paths measured, ceilings respected |
+| Gate 4 — measurements | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | login/session/MFA + 100/1k/10k page paths, ceilings respected |
+| Audit-chain helper review | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | `ALL 8 AUDIT-HEAD SECURITY CHECKS PASSED` |
+| Restore fidelity (separate clean DB) | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | counts/digest/chain + tenant data, security state, RLS forced, grants |
+| Plugin SDK on PostgreSQL | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | `ALL 6 POSTGRES PLUGIN CHECKS PASSED` |
+| Installer end-to-end (packed artifacts) | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | `ALL 12 END-TO-END INSTALL CHECKS PASSED` |
+| Installer on a PostgreSQL host | [49116991063](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49116991063) | `ALL 3 POSTGRES INSTALL CHECKS PASSED` |
 
 Reproduce locally (PostgreSQL required; Docker was down in the authoring environment, so every
 PostgreSQL result above comes from the CI service container):
