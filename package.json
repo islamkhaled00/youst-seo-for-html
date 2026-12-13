@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/entry.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -25,7 +25,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:parity && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18 && npm run test:ci-workflow",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -75,7 +75,8 @@
     "test:m6-next": "node tests/m6-next.test.mjs",
     "test:m6-express": "node tests/m6-express.test.mjs",
     "test:m6-row18": "node tests/m6-row18.test.mjs",
-    "test:m6-row18-pg": "node tests/m6-row18-pg.test.mjs"
+    "test:m6-row18-pg": "node tests/m6-row18-pg.test.mjs",
+    "test:ci-workflow": "node tests/ci-workflow.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
@@ -94,7 +95,8 @@
     "esbuild": "^0.25.0",
     "next": "^15.5.29",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "yaml": "^2.9.1"
   },
   "workspaces": [
     "packages/*"
