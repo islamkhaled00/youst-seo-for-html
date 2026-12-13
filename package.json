@@ -74,7 +74,8 @@
     "test:m6-adapters": "node tests/m6-adapters.test.mjs",
     "test:m6-next": "node tests/m6-next.test.mjs",
     "test:m6-express": "node tests/m6-express.test.mjs",
-    "test:m6-row18": "node tests/m6-row18.test.mjs"
+    "test:m6-row18": "node tests/m6-row18.test.mjs",
+    "test:m6-row18-pg": "node tests/m6-row18-pg.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
