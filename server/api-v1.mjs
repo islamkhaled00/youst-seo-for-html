@@ -92,6 +92,8 @@ class Api {
       const map = { EFORBIDDEN: 403, EBADCREDENTIALS: 401, EUNKNOWN: 401, ENOTFOUND: 404, EVALID: 400, EALREADY: 409, EDUPLICATE: 409, EWEAK: 400, EEXPIRED: 401, EINVITE: 400, ERESET: 400, ECONFLICT: 409, EROLE: 400, EORG: 400, EBADTOTP: 400, ECHALLENGE: 400, EBADRECOVERY: 400, ENOMFA: 400, ENOKEY: 500 };
       const status = map[e.code] || 500;
       const body = { error: { code: e.code || 'INTERNAL', message: status === 500 ? 'internal error' : e.message, requestId } };
+      if (process.env.YOUST_DIAG === '1') console.log('DIAG http ' + requestId + ' code=' + (e.code || e.name) + ' mapped=' + status +
+        ' constraint=' + (e.constraint || '-') + ' table=' + (e.table || '-') + ' pid=' + process.pid);
       if (status === 500) console.error('[api]', requestId, e.message);
       this._json(res, status, body, requestId);
     }

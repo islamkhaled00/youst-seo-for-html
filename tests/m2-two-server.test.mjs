@@ -132,6 +132,14 @@ try {
       post(A, 'auth/mfa/verify', { challenge: chA, code }),
       post(B, 'auth/mfa/verify', { challenge: chB, code }),
     ]);
+    // DIAG (temporary): both HTTP outcomes, translated code, cookie presence, server pid.
+    const d = await Promise.all([r1, r2].map(async (r, i) => ({
+      server: i ? 'B' : 'A',
+      status: r.status,
+      code: (await r.clone().json().catch(() => ({}))).error?.code ?? null,
+      cookie: r.headers.has('set-cookie'),
+    })));
+    console.log('DIAG loser', JSON.stringify(d));
     const okCount = [r1, r2].filter((r) => r.status === 200).length;
     const badCount = [r1, r2].filter((r) => r.status === 400).length;
     assert.deepEqual([okCount, badCount], [1, 1], 'got ' + r1.status + '/' + r2.status);
