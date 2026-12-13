@@ -40,7 +40,7 @@ await admin.query("INSERT INTO websites (id,org_id,name,base_url) VALUES ('web_a
 for (const [id, email] of [['usr_a', 'a@tenant.test'], ['usr_b', 'b@tenant.test']]) {
   await admin.query("INSERT INTO users (id,email,name,password_hash,status) VALUES ($1,$2,'U',$3,'active')", [id, email, hashPassword('Quartz-Orbit-9n!v')]);
 }
-await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('m_a','usr_a','org_a','web_a','owner'),('m_b','usr_b','org_b','web_b','website_admin')");
+await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('m_a','usr_a','org_a','web_a','website_admin'),('m_b','usr_b','org_b','web_b','website_admin')");
 
 const store = await openStore(url);
 await store.put({ id: 'page_a', websiteId: 'web_a', url: '/a/', title: 'A title', slug: 'a', contentType: 'page' }, { actor: 'seed' });
