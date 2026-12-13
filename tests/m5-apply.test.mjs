@@ -52,12 +52,15 @@ try {
   });
 
   await ok('a template that renders empty falls back instead of leaving a dangling separator', async () => {
+    // %%keyphrase%% with no keyphrase renders to nothing → the default title must win,
+    // and the empty template must not leave a dangling separator before the default.
     const d = dump();
-    d.site.templates.page = { description: '%%excerpt%%' };
+    d.site.defaults.title = 'Site default title';
+    d.site.templates.page = { title: '%%keyphrase%% %%sep%%' };
     fs.writeFileSync(dumpPath, JSON.stringify(d, null, 2));
     assert.equal(await main(['apply', '--site', SITE, '--store', STORE, '--base', 'https://apply.test']), 0);
     const html = fs.readFileSync(path.join(SITE, 'plain/index.html'), 'utf8');
-    assert.match(html, /<meta name="description" content="Default description for this site\."/);
+    assert.match(html, /<title>Site default title<\/title>/, 'an empty template falls back to the default: ' + (html.match(/<title>[^<]*<\/title>/) || [])[0]);
   });
 
   await ok('apply is idempotent: a second run changes nothing', async () => {
