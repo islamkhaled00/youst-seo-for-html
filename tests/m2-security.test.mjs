@@ -315,10 +315,14 @@ await ok('21. logout revokes the session immediately', async () => {
   cookie = saved;
 });
 
-await ok('22. unsupported capabilities return an explicit 501, not a fake success', async () => {
+await ok('22. unsupported capabilities return an explicit 501 to a signed-in caller, 401 to an anonymous one', async () => {
   const r = await call('GET', 'jobs', { csrf: ownerCsrf });
   assert.equal(r.status, 501);
   assert.equal(r.json.error.code, 'NOT_IMPLEMENTED');
+  const saved = cookie; cookie = '';
+  const anon = await call('GET', 'jobs', {});
+  cookie = saved;
+  assert.equal(anon.status, 401, 'an unimplemented route is still not a public hole');
 });
 
 /* ---------------- config gate ---------------- */
