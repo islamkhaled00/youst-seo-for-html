@@ -45,12 +45,21 @@ function startChild() {
   return new Promise((resolve, reject) => {
     const p = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: Object.assign({}, process.env, boot) });
     let out = '';
+    let ready = false;
     const onData = (d) => {
       out += d;
+      if (ready) return;                                  // already resolved: keep a sink so the child never blocks
       const line = out.split('\n').find((l) => l.trim().startsWith('{'));
-      if (line) { p.stdout.off('data', onData); const j = JSON.parse(line); resolve({ proc: p, url: j.url, pid: j.pid }); }
+      if (line) {
+        ready = true;
+        const j = JSON.parse(line);
+        resolve({ proc: p, url: j.url, pid: j.pid });
+      }
     };
-    p.stdout.on('data', onData);
+    p.stdout.on('data', (d) => {                          // DIAG (temporary): forward child stdout to the job log
+      if (ready && process.env.YOUST_DIAG === '1') for (const l of String(d).split('\n')) if (l.trim()) console.log('[out' + p.pid + '] ' + l);
+      onData(d);
+    });
     p.stderr.on('data', (d) => { process.stderr.write('[child] ' + d); });
     p.on('exit', (c) => reject(new Error('child exited ' + c + ' :: ' + out.slice(0, 300))));
     setTimeout(() => reject(new Error('child start timeout')), 30000);
