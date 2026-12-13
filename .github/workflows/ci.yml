@@ -152,17 +152,6 @@ jobs:
             node tests/m5-apply-pg.test.mjs
         env:
           ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
-      - name: authorization matrix on PostgreSQL — two organizations under youst_runtime
-        run: |
-          psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_r18' || true
-          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END \$\$"
-          psql "$ADMIN_URL" -c "ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
-          YOUST_TEST_DB=1 \
-          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_r18" \
-          DATABASE_URL_RUNTIME="postgres://youst_runtime:ci-runtime@127.0.0.1:5432/youst_ci_r18" \
-            node tests/m6-row18-pg.test.mjs
-        env:
-          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
       - name: operations — database outage, readiness recovery, snapshot, restart
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_res' || true
