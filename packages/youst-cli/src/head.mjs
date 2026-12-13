@@ -47,6 +47,18 @@ function render(tag, value) {
  * @param states optional map: { title:'disabled' } forces removal
  * @returns { html, applied[], removed[] }
  */
+export const textOf = (html) => String(html).replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+export const firstSentence = (html) => {
+  const body = (String(html).match(/<body\b[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || html;
+  const t = textOf(body);
+  const s = t.split(/(?<=[.!؟])\s/)[0] || t;
+  return s.length > 158 ? s.slice(0, 158).replace(/\s\S*$/, '') : s;
+};
+export const h1Of = (html) => {
+  const m = String(html).match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  return m ? textOf(m[1]) : '';
+};
+
 export function setHead(html, values, states = {}) {
   const headMatch = String(html).match(/<head\b[^>]*>[\s\S]*?<\/head>/i);
   if (!headMatch) return { html, applied: [], removed: [], error: 'no <head>' };
@@ -104,4 +116,4 @@ export function valuesFromResolved(resolved) {
   };
 }
 
-export default { setHead, valuesFromResolved };
+export default { setHead, valuesFromResolved, h1Of, firstSentence };

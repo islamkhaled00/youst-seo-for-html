@@ -47,6 +47,13 @@ jobs:
       - name: CLI apply writes resolved metadata (templates, separator, defaults) into HTML
         if: matrix.node == '24'
         run: npm run test:m5-apply
+      - name: framework adapters — contract, caching, failure safety
+        if: matrix.node == '24'
+        run: npm run test:m6-adapters
+      - name: real Next.js build — App Router, Pages Router, SSG/ISR, raw HTML
+        if: matrix.node == '24'
+        timeout-minutes: 15
+        run: npm run test:m6-next
       - run: node scripts/parity-stats.mjs --check
 
   postgres:

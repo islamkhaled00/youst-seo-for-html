@@ -30,8 +30,10 @@ export function renderTemplate(tpl, ctx = {}) {
     .replace(/\s+/g, ' ')
     .trim();
   // An empty placeholder must not leave a dangling separator ("| Site" / "Page |").
-  const esc = sep.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  out = out.replace(new RegExp('^(?:\\s*' + esc + '\\s*)+'), '').replace(new RegExp('(?:\\s*' + esc + '\\s*)+$'), '');
+  const esc = sep.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (esc) {
+    out = out.replace(new RegExp('^(?:\\s*' + esc + '\\s*)+'), '').replace(new RegExp('(?:\\s*' + esc + '\\s*)+$'), '');
+  }
   out = out.replace(/^[|·–—-]+/, '').trim();
   return out.replace(/\s+/g, ' ');
 }

@@ -27,7 +27,7 @@ async function siteSettings(store, websiteId, cache) {
   return merged;
 }
 import { analyzePage, measure } from '@youst/core';
-import { setHead, valuesFromResolved } from './head.mjs';
+import { setHead, valuesFromResolved, h1Of, firstSentence } from './head.mjs';
 
 const SKIP = new Set(['_next', 'assets', 'img', 'media', 'fonts', 'static', 'node_modules', '.git']);
 
@@ -50,17 +50,7 @@ const typeOf = (url) => {
   return ({ factories: 'factory', industrial_products: 'product', products: 'product', projects: 'project', news: 'article', offers: 'offer', tenders: 'tender', 'tender-item': 'tender', awards: 'award', events: 'event', governorates: 'governorate', 'industrial-zones': 'zone', en: 'page' })[seg] || 'page';
 };
 
-const textOf = (html) => html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-const firstSentence = (html) => {
-  const body = (html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i) || [])[1] || html;
-  const t = textOf(body);
-  const s = t.split(/(?<=[.!؟])\s/)[0] || t;
-  return s.length > 158 ? s.slice(0, 158).replace(/\s\S*$/, '') : s;
-};
-const h1Of = (html) => {
-  const m = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-  return m ? textOf(m[1]) : '';
-};
+
 
 /* ------------------------------------------------------------------ */
 

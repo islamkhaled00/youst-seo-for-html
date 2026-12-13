@@ -1,0 +1,10 @@
+{
+  "name": "@youst/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework adapters (Next App/Pages Router, Express) for Youst resolved metadata",
+  "exports": {
+    ".": "./src/index.mjs"
+  }
+}
