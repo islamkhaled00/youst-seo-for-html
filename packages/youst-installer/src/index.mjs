@@ -182,6 +182,7 @@ export function plan({ root, baseUrl, siteName = '', dataDir = '.youst', lang = 
   };
 
   steps.push({ id: 'config-dir', kind: 'mkdir', path: dir, why: 'holds the install plan and configuration' });
+  steps.push({ id: 'data-dir', kind: 'mkdir', path: path.join(dir, 'data'), why: 'default data directory named by env.example' });
   steps.push({ id: 'config', kind: 'write', path: path.join(dir, 'config.json'), content: JSON.stringify(config, null, 2) + '\n', why: 'single source of truth for the installed site' });
   steps.push({ id: 'env', kind: 'write', path: path.join(dir, 'env.example'), content: 'YOUST_DATA=.youst/data\nYOUST_STORAGE=\nYOUST_IDENTITY=json\nYOUST_PUBLIC_URL=' + base + '\n', why: 'names the environment variables, never their values' });
   steps.push({ id: 'ci', kind: 'write', path: path.join(dir, 'ci-youst.yml'), content: CI_SNIPPET(ctx), why: 'copy into CI so the metadata step cannot be skipped' });

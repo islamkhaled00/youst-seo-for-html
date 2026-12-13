@@ -91,6 +91,7 @@ await ok('apply adds only .youst and leaves every existing source file byte-iden
   for (const f of ['config.json', 'manifest.json', 'env.example', 'ci-youst.yml', 'README.md']) {
     assert.ok(fs.existsSync(path.join(SITE, '.youst', f)), 'missing .youst/' + f);
   }
+  assert.ok(fs.existsSync(path.join(SITE, '.youst', 'data')), 'the default data directory must exist');
   const cfg = JSON.parse(fs.readFileSync(path.join(SITE, '.youst', 'config.json'), 'utf8'));
   assert.equal(cfg.baseUrl, 'https://e2e.test');
   assert.equal(cfg.kind, 'static');
