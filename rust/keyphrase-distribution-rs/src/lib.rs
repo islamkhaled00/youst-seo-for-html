@@ -115,35 +115,11 @@ impl Distribution {
     }
 }
 
-/// Arabic normalisation that must not merge distinct words:
-/// tatweel is removed, diacritics are removed, alef variants are folded to bare alef,
-/// alef maqsura is folded to ya, and ta marbuta is *kept* (folding it would merge real words).
-pub fn normalize_arabic(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    let mut prev_space = false;
-    for ch in input.chars() {
-        let folded = match ch {
-            '\u{0640}' => continue,                             // tatweel
-            '\u{064B}'..='\u{065F}' => continue,                // harakat
-            '\u{0670}' => continue,                             // superscript alef
-            '\u{0622}' | '\u{0623}' | '\u{0625}' => '\u{0627}', // alef variants → alef
-            '\u{0649}' | '\u{06CC}' => '\u{064A}',              // alef maqsura / farsi yeh → ya
-            _ => ch,
-        };
-        if folded.is_whitespace() || folded == '\u{00A0}' {
-            if !prev_space && !out.is_empty() {
-                out.push(' ');
-            }
-            prev_space = true;
-            continue;
-        }
-        prev_space = false;
-        for lower in folded.to_lowercase() {
-            out.push(lower);
-        }
-    }
-    out.trim_end().to_string()
-}
+pub mod arabic;
+pub use arabic::{
+    contains_phrase as contains_phrase_shared, count_phrase as count_phrase_shared,
+    normalize as normalize_arabic, tokenize, word_count,
+};
 
 fn normalize(input: &str, lang: &str) -> String {
     if lang.eq_ignore_ascii_case("ar") {
