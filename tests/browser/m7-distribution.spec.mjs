@@ -122,6 +122,38 @@ for (const [lang, cases] of Object.entries(CASES)) {
     }
 
 
+
+    test('content and metadata findings render from the Rust engine', async ({ page }) => {
+      await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 8));
+      await typeInto(page, '#ye-keyphrase', 'PET bottles');
+      if (await page.locator('#ye-title').count()) await typeInto(page, '#ye-title', 'PET bottles for export to Europe');
+      if (await page.locator('#ye-description').count()) await typeInto(page, '#ye-description', 'Food-grade PET bottles made in Egypt for European bottlers with full traceability from the line to the dock.');
+
+      const rows = page.locator('[data-finding=content]');
+      await expect(rows.first()).toBeVisible();
+      for (const id of ['title', 'description', 'contentLength', 'h1', 'readability']) {
+        await expect(page.locator(`[data-finding=content][data-assessment="${id}"]`)).toHaveCount(1);
+      }
+      // Every row carries its source, and none carries third-party branding.
+      for (const row of await rows.all()) {
+        await expect(row).toHaveAttribute('data-engine', 'rust-wasm');
+        const text = await row.innerText();
+        expect(text).not.toMatch(/yoast|yoa\.st/i);
+      }
+      // Data the editor cannot supply must not be reported as a defect.
+      for (const id of ['images', 'links']) {
+        const row = page.locator(`[data-finding=content][data-assessment="${id}"]`);
+        if (await row.count()) {
+          await expect(row).toHaveAttribute('data-state', 'needs_site');
+          await expect(row).toHaveAttribute('data-informational', '1');
+        }
+      }
+      const site = page.locator('[data-finding=content][data-assessment="siteWideChecks"]');
+      await expect(site).toHaveAttribute('data-state', 'needs_site');
+      await expect(site).toHaveAttribute('data-informational', '1');
+      await page.screenshot({ path: path.join(EVIDENCE, `${lang}-content-assessments.png`) });
+    });
+
     test('the keyphrase group renders its diagnostics', async ({ page }) => {
       await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 6));
       await typeInto(page, '#ye-keyphrase', 'PET bottles');

@@ -19,6 +19,14 @@ pub struct Row {
     pub recommendation: String,
 }
 
+/// Fields the caller could not supply arrive as a single sentinel item, which must not be read as
+/// "zero images" or "zero links" — those are real findings, absence of data is not.
+const UNKNOWN: &str = "\u{2}";
+
+fn is_unknown(list: &[String]) -> bool {
+    list.len() == 1 && list[0] == UNKNOWN
+}
+
 fn ar(lang: &str) -> bool {
     lang.eq_ignore_ascii_case("ar")
 }
@@ -253,6 +261,10 @@ fn structure_assess(headings: &[String], paragraphs: usize, words: usize, lang: 
 }
 
 fn image_assess(alts: &[String], kp_norm: &str, lang: &str) -> Row {
+    if is_unknown(alts) {
+        return Row { id: "images", state: "needs_site", score: 0, detail: "alt inventory not supplied".into(),
+            recommendation: pick(lang, "The editor did not supply the page's images; this check runs where the HTML is parsed.", "المحرّر لم يوفّر صور الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.") };
+    }
     let total = alts.len();
     if total == 0 {
         return Row {
@@ -322,6 +334,10 @@ fn image_assess(alts: &[String], kp_norm: &str, lang: &str) -> Row {
 }
 
 fn link_assess(anchors: &[String], hosts: &[String], lang: &str) -> Row {
+    if is_unknown(anchors) {
+        return Row { id: "links", state: "needs_site", score: 0, detail: "link inventory not supplied".into(),
+            recommendation: pick(lang, "The editor did not supply the page's links; this check runs where the HTML is parsed.", "المحرّر لم يوفّر روابط الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.") };
+    }
     let total = anchors.len();
     if total == 0 {
         return Row {

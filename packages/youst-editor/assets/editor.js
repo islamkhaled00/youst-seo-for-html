@@ -325,6 +325,28 @@
           + '<span class="ye-counter" data-el="kp-checks">' + esc((k.length || '') + (checks.length ? ' · ' + checks.join(', ') : '')) + '</span></div>';
       }
     }
+    // Content, metadata, structure, image, link and readability findings from the independent
+    // engine. `needs_site` is rendered as information, never as a confirmed problem.
+    var contentRows = (a.contentAssessments || []);
+    if (state.tab === 'seo' && contentRows.length) {
+      rows += '<div class="ye-empty" style="padding:8px 0">'
+        + esc(state.lang === 'ar' ? 'فحوص المحتوى وبيانات الميتا' : 'Content and metadata checks') + '</div>';
+      for (var ci = 0; ci < contentRows.length; ci++) {
+        var c = contentRows[ci];
+        var isInfo = c.state === 'needs_site' || c.state === 'not_applicable';
+        var label = c.state === 'needs_site'
+          ? (state.lang === 'ar' ? 'يحتاج بيانات الموقع' : 'needs site data')
+          : c.state === 'not_applicable'
+            ? (state.lang === 'ar' ? 'غير قابل للتقييم' : 'N/A')
+            : c.state;
+        rows += '<div class="ye-finding" data-finding="content" data-assessment="' + esc(c.id) + '" data-state="' + esc(c.state) + '" data-engine="' + esc(c.engine || '') + '"'
+          + (isInfo ? ' data-informational="1"' : '') + '>'
+          + '<span class="ye-pill" data-rating="' + ratingOf(isInfo ? 'ok' : (c.state === 'good' ? 'good' : c.state === 'bad' || c.state === 'missing' ? 'bad' : 'ok')) + '">'
+          + esc(label) + '</span>'
+          + '<span class="ye-text">' + esc(c.recommendation || '') + '</span>'
+          + '<span class="ye-counter" data-el="content-metrics">' + esc((c.score != null && !isInfo ? c.score + '/100 · ' : '') + (c.detail || '')) + '</span></div>';
+      }
+    }
     var recs = (a.recommendations || []);
     var recHtml = '<div class="ye-body" style="border-top:1px solid var(--ye-line)"><strong>' + esc(t('recs')) + '</strong>'
       + (recs.length ? '<ul class="ye-recs">' + recs.map(function (r) {

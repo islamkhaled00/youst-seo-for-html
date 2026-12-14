@@ -140,12 +140,13 @@ export function assessKeyphrases(instance, { text = '', title = '', description 
  * Site-wide checks come back with state `needs_site` — the component refuses to guess duplicate
  * titles or broken links from a single page.
  */
-export function assessContent(instance, { text = '', title = '', description = '', headings = [], alts = [], anchors = [], anchorHosts = [], lang = 'en', keyphrase = '' } = {}) {
+export function assessContent(instance, { text = '', title = '', description = '', headings = [], alts, anchors, anchorHosts = [], lang = 'en', keyphrase = '' } = {}) {
   const api = instance.exports;
   if (typeof api.youst_content !== 'function') {
     throw Object.assign(new Error('artifact lacks youst_content — rebuild the wasm'), { code: 'EOLDWASM' });
   }
-  const list = (xs) => xs.map((x) => String(x).replace(/[\u0000\u0001]/g, ' ')).join('\u0001');
+  // undefined means "the caller has no inventory", which is not the same as an empty page.
+  const list = (xs) => xs === undefined ? '\u0002' : xs.map((x) => String(x).replace(/[\u0000\u0001\u0002]/g, ' ')).join('\u0001');
   const fields = [text, title, description, list(headings), list(alts), list(anchors), list(anchorHosts), lang, keyphrase];
   const payload = Buffer.from(fields.join('\u0000'), 'utf8');
   const inPtr = api.youst_alloc(payload.length);

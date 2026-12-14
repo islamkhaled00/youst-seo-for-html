@@ -683,8 +683,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
         .concat(extra.map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)));
       out.contentAssessments = assessContent(instance, {
         text: content, title: base.title || '', description: base.description || '',
-        headings: Array.isArray(b.headings) ? b.headings : [], alts: Array.isArray(b.alts) ? b.alts : [],
-        anchors: Array.isArray(b.anchors) ? b.anchors : [], anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
+        headings: Array.isArray(b.headings) ? b.headings : [], alts: Array.isArray(b.alts) ? b.alts : undefined,
+        anchors: Array.isArray(b.anchors) ? b.anchors : undefined, anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
         lang, keyphrase,
       });
       out.keyphrases = assessKeyphrases(instance, {
