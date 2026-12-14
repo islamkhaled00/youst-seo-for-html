@@ -13,6 +13,8 @@ export default async function handler(req, res) {
   const known = await (await metadataSource()).resolve({ url: path });
   if (!known) { res.status(403).json({ error: 'not a website route' }); return; }
   await reloadSource();
-  await res.revalidate(path);
-  res.json({ revalidated: true, path, via: 'pages-router' });
+  // Manifest keys are stored without the trailing slash: '/about/' would regenerate nothing.
+  const target = path.replace(/\/+$/, '') || '/';
+  await res.revalidate(target);
+  res.json({ revalidated: true, path, target, via: 'pages-router' });
 }

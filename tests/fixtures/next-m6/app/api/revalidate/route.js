@@ -23,6 +23,6 @@ export async function POST(request) {
     return Response.json({ error: 'not a website route' }, { status: 403 });
   }
   await reloadSource();
-  revalidatePath(path);
+  revalidatePath(path.replace(/\/+$/, '') || '/');
   return Response.json({ revalidated: true, path });
 }

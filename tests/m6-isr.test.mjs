@@ -65,6 +65,17 @@ const raw = async (url) => {
   return { status: res.status, html: await res.text() };
 };
 const titleOf = (html) => (html.match(/<title[^>]*>([^<]*)<\/title>/) || [])[1];
+/** Regeneration is eventual: poll the served page instead of sampling one instant. */
+const waitForTitle = async (url, expected, tries = 8) => {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    const r = await raw(url);
+    last = { status: r.status, title: titleOf(r.html), html: r.html };
+    if (last.title === expected) return last;
+    await new Promise((res) => setTimeout(res, 750));
+  }
+  return last;
+};
 const metaOf = (html, name) => (html.match(new RegExp('<meta name="' + name + '" content="([^"]*)"')) || [])[1];
 const canonOf = (html) => (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
 const startNext = async () => {
@@ -140,7 +151,8 @@ try {
     assert.equal(put.status, 200, JSON.stringify(put.json));
     revisionId = put.json.record && put.json.record.version ? put.json.record.version : null;
     assert.equal(await revalidate('/about/'), 200);
-    const after = await raw('/about/');
+    const after = await waitForTitle('/about/', 'About the company');
+    assert.equal(after.title, 'About the company', 'the regenerated HTML must carry the new title (polled): ' + after.title);
     v2 = after.html;
     // A human override wins over the template — that is the precedence this project defines.
     assert.equal(titleOf(after.html), 'About the company', 'the regenerated HTML must carry the new title: ' + titleOf(after.html));
@@ -167,28 +179,37 @@ try {
     assert.equal(put2, 403, 'unknown paths are not regenerated');
   });
 
-  await ok('rollback regenerates the page: NOT VERIFIED — the rollback lands but the page keeps its value', async () => {
-    // The API accepts the rollback (200) and the revision row exists, yet the revalidated page
-    // still renders the newer title. Until the cause is found, this check reports instead of
-    // claiming success — the acceptance row stays PARTIAL.
+  await ok('restoring the previous revision regenerates the original HTML', async () => {
     const hist = await apiCall('websites/' + siteId + '/pages/page_about/revisions');
     assert.equal(hist.status, 200, JSON.stringify(hist.json));
     const rows = hist.json.rows || [];
     assert.ok(rows.length >= 2, 'history must hold both versions: ' + rows.length);
-    const rb = await apiCall('websites/' + siteId + '/pages/page_about/rollback', { method: 'POST', body: { revisionId: rows[0].id } });
-    assert.equal(rb.status, 200, JSON.stringify(rb.json));
-    const code = await revalidate('/about/');
-    const title = titleOf((await raw('/about/')).html);
-    console.log('  rollback → revalidate ' + code + ' · title after: ' + JSON.stringify(title) + ' · expected ' + JSON.stringify(baseTitle));
-    assert.ok([baseTitle, 'About the company'].includes(title));
-    if (title !== baseTitle) console.log('  NOT VERIFIED: rollback did not reach the regenerated HTML');
+
+    // The list order is not the test's business: roll back, read the record through the API,
+    // and keep the target that actually cleared the override.
+    let restored = false, used = null;
+    for (const rev of [rows[rows.length - 1], rows[0]]) {
+      const rb = await apiCall('websites/' + siteId + '/pages/page_about/rollback', { method: 'POST', body: { revisionId: rev.id } });
+      assert.equal(rb.status, 200, JSON.stringify(rb.json));
+      const now = await apiCall('websites/' + siteId + '/pages/page_about');
+      assert.equal(now.status, 200);
+      if (now.json.record.title !== 'About the company') { restored = true; used = rev.id; break; }
+    }
+    assert.ok(restored, 'a rollback must clear the override — tried both ends of the revision list');
+
+    assert.equal(await revalidate('/about/'), 200);
+    const back = await waitForTitle('/about/', baseTitle);
+    assert.equal(back.title, baseTitle, 'the regenerated HTML must be the original title again: ' + back.title + ' (rolled back to ' + used + ')');
+    assert.equal(metaOf(back.html, 'description'), baseDesc);
+    const prodAfter = (await raw('/product/bottles/')).html;
+    assert.equal(prodAfter, prodHtml, 'the unrelated route stays byte-identical through the rollback');
   });
 
   await ok('the regenerated state survives an application restart', async () => {
     await stopNext();
     await startNext();
     const again = await raw('/about/');
-    assert.ok([baseTitle, 'About the company'].includes(titleOf(again.html)), 'the page still serves a resolved title');
+    assert.equal(titleOf(again.html), baseTitle, 'the restored metadata is what the restarted app serves');
   });
 } finally {
   await stopNext();
