@@ -194,3 +194,58 @@ mod tests {
         assert_eq!(word_count(""), 0);
     }
 }
+/// Count non-overlapping occurrences of any of several forms in one pass.
+///
+/// A single scan is what prevents double counting: when a keyphrase and one of its synonyms both
+/// match at the same position, the longest form wins and the cursor moves past it, so one piece of
+/// text can never contribute two hits.
+pub fn count_any_phrase(haystack_norm: &str, forms: &[String]) -> usize {
+    let hay = tokenize(haystack_norm);
+    let needles: Vec<Vec<&str>> = forms
+        .iter()
+        .map(|f| tokenize(f))
+        .filter(|t| !t.is_empty())
+        .collect();
+    if hay.is_empty() || needles.is_empty() {
+        return 0;
+    }
+    let mut i = 0;
+    let mut hits = 0;
+    while i < hay.len() {
+        let mut matched = 0;
+        for needle in &needles {
+            if needle.len() <= hay.len() - i && hay[i..i + needle.len()] == needle[..] {
+                matched = matched.max(needle.len());
+            }
+        }
+        if matched > 0 {
+            hits += 1;
+            i += matched;
+        } else {
+            i += 1;
+        }
+    }
+    hits
+}
+
+#[cfg(test)]
+mod count_any_tests {
+    use super::*;
+
+    #[test]
+    fn overlapping_forms_count_once() {
+        let hay = normalize("زجاجات بلاستيكية للتصدير");
+        let forms = vec![normalize("زجاجات بلاستيكية"), normalize("زجاجات")];
+        assert_eq!(count_any_phrase(&hay, &forms), 1);
+        let en = normalize("pet bottles for export");
+        let f = vec![normalize("pet bottles"), normalize("pet")];
+        assert_eq!(count_any_phrase(&en, &f), 1);
+    }
+
+    #[test]
+    fn separate_occurrences_still_count() {
+        let hay = normalize("pet bottles and more pet bottles");
+        let f = vec![normalize("pet bottles")];
+        assert_eq!(count_any_phrase(&hay, &f), 2);
+    }
+}

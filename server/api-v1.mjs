@@ -672,10 +672,20 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
     // the legacy result is kept and the source is reported honestly.
     try {
-      const { loadDistributionWasm, assessDistribution, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
+      const { loadDistributionWasm, assessDistribution, assessKeyphrases, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
       const instance = await loadDistributionWasm();
       const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
       attachDistribution(out, verdict);
+      // The keyphrase group: extra keyphrases are diagnostics only, the primary one drives the
+      // distribution verdict and the aggregate above.
+      const extra = Array.isArray(b.keyphrases) ? b.keyphrases : [];
+      const specs = [{ phrase: keyphrase, synonyms: Array.isArray(b.synonyms) ? b.synonyms : [] }]
+        .concat(extra.map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)));
+      out.keyphrases = assessKeyphrases(instance, {
+        text: content, title: base.title || '', description: base.description || '',
+        headings: b.headings != null ? String(b.headings) : '', slug: base.slug || '',
+        alt: b.alt != null ? String(b.alt) : '', lang, keyphrases: specs,
+      });
       // `aggregate` is exported by the engine entry, not by the package index.
       // The engine entry is CommonJS: named exports are not statically detectable, so read the
       // namespace default.
@@ -705,6 +715,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       // part of that object — mutating `out` upstream is not enough.
       distribution: out.distribution || null,
       feature: out.premium || null,
+      keyphrases: out.keyphrases || [],
       input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
       scores: {
         seo: { score: out.scores.seo, rating: scoreRating(out.scores.seo) },

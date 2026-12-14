@@ -303,6 +303,28 @@
           : dist.score + '/100 · ' + dist.regionsWithHit + '/' + dist.regionsTotal)
         + '</span></div>';
     }
+    // The keyphrase group: one row per keyphrase, diagnostics only. These rows carry a different
+    // attribute than the distribution finding so the matrix assertions stay unambiguous.
+    var kpRows = (a.keyphrases || []);
+    if (state.tab === 'seo' && kpRows.length >= 1) {
+      rows += '<div class="ye-empty" style="padding:8px 0">'
+        + esc(state.lang === 'ar' ? 'تحليل العبارات المفتاحية' : 'Keyphrase analysis') + '</div>';
+      for (var ki = 0; ki < kpRows.length; ki++) {
+        var k = kpRows[ki];
+        var checks = [];
+        if (k.inTitle) checks.push(state.lang === 'ar' ? 'العنوان' : 'title');
+        if (k.inDescription) checks.push(state.lang === 'ar' ? 'الوصف' : 'description');
+        if (k.inIntroduction) checks.push(state.lang === 'ar' ? 'المقدمة' : 'intro');
+        if (k.inHeadings) checks.push(state.lang === 'ar' ? 'العناوين' : 'headings');
+        if (k.inSlug) checks.push('slug');
+        if (k.inAlt) checks.push(state.lang === 'ar' ? 'البديل' : 'alt');
+        rows += '<div class="ye-finding" data-finding="keyphrase" data-kp="' + esc(k.phrase) + '" data-state="' + esc(k.state) + '" data-length="' + esc(k.length) + '">'
+          + '<span class="ye-pill" data-rating="' + ratingOf(k.state === 'even' ? 'good' : (k.state === 'missing' || k.state === 'overused') ? 'bad' : 'ok') + '">'
+          + esc(k.state === 'not_applicable' ? (state.lang === 'ar' ? 'غير قابل للتقييم' : 'N/A') : k.state) + '</span>'
+          + '<span class="ye-text">' + esc(k.phrase + ' · ' + k.hits + (state.lang === 'ar' ? ' مرة · ' : ' hits · ') + k.density + '%') + '</span>'
+          + '<span class="ye-counter" data-el="kp-checks">' + esc((k.length || '') + (checks.length ? ' · ' + checks.join(', ') : '')) + '</span></div>';
+      }
+    }
     var recs = (a.recommendations || []);
     var recHtml = '<div class="ye-body" style="border-top:1px solid var(--ye-line)"><strong>' + esc(t('recs')) + '</strong>'
       + (recs.length ? '<ul class="ye-recs">' + recs.map(function (r) {

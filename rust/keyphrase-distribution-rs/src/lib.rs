@@ -116,6 +116,7 @@ impl Distribution {
 }
 
 pub mod arabic;
+pub mod keyphrases;
 pub use arabic::{
     contains_phrase as contains_phrase_shared, count_phrase as count_phrase_shared,
     normalize as normalize_arabic, tokenize, word_count,
@@ -367,4 +368,94 @@ pub unsafe extern "C" fn youst_assess(ptr: *const u8, len: usize) -> *mut u8 {
     let framed_ptr = framed.as_mut_ptr();
     std::mem::forget(framed);
     framed_ptr
+}
+
+/// Batched keyphrase analysis over the same allocation contract as `youst_assess`.
+///
+/// Input (NUL separated): text, title, description, headings, slug, alt, lang, then one record per
+/// keyphrase (`phrase`, then a `|`-separated synonym list). Output: one line per keyphrase,
+/// tab separated: phrase, state, score, hits, density, inTitle, inDescription, inIntro, inHeadings,
+/// inSlug, inAlt, length, recommendation. A tab/line format keeps the boundary dependency-free and
+/// makes the payload readable in a failing test.
+///
+/// # Safety
+///
+/// `ptr` must point to `len` readable bytes that remain valid for the duration of the call; the
+/// caller owns the bytes. The returned pointer is an allocation from `youst_alloc` and must be
+/// released with `youst_free(out, 4 + length)`.
+#[no_mangle]
+pub unsafe extern "C" fn youst_keyphrases(ptr: *const u8, len: usize) -> *mut u8 {
+    let input = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let raw = match std::str::from_utf8(input) {
+        Ok(s) => s,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let mut fields = raw.split('\u{0}');
+    let text = fields.next().unwrap_or("");
+    let title = fields.next().unwrap_or("");
+    let description = fields.next().unwrap_or("");
+    let headings = fields.next().unwrap_or("");
+    let slug = fields.next().unwrap_or("");
+    let alt = fields.next().unwrap_or("");
+    let lang = fields.next().unwrap_or("en");
+    let rest: Vec<&str> = fields.collect();
+
+    let doc = keyphrases::Document {
+        text,
+        title,
+        description,
+        headings,
+        slug,
+        alt,
+    };
+    let mut specs = Vec::new();
+    let mut i = 0;
+    while i < rest.len() {
+        let phrase = rest[i];
+        let synonyms = rest.get(i + 1).copied().unwrap_or("");
+        specs.push(keyphrases::KeyphraseSpec {
+            phrase: phrase.to_string(),
+            synonyms: synonyms
+                .split('|')
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+                .collect(),
+        });
+        i += 2;
+    }
+
+    let results = keyphrases::analyse(&doc, &specs, lang);
+    let mut body = String::new();
+    for r in results {
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        body.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{:.1}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
+            r.phrase.replace(['\t', '\n'], " "),
+            r.state,
+            r.score,
+            r.hits,
+            r.density,
+            r.in_title as u8,
+            r.in_description as u8,
+            r.in_introduction as u8,
+            r.in_headings as u8,
+            r.in_slug as u8,
+            r.in_alt as u8,
+            r.length_state,
+            r.recommendation.replace(['\t', '\n'], " ")
+        ));
+    }
+    let bytes = body.as_bytes();
+    let total = 4 + bytes.len();
+    let out = youst_alloc(total);
+    if out.is_null() {
+        return out;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping((bytes.len() as u32).to_le_bytes().as_ptr(), out, 4);
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.add(4), bytes.len());
+    }
+    out
 }

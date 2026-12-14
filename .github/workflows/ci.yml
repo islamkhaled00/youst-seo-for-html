@@ -329,7 +329,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm ci || npm install
+      - run: npm ci
       - run: npx playwright install --with-deps chromium
       # The suite starts its own server on a controlled port, with a disposable data directory
       # and synthetic credentials, and logs in through the real form before it runs.

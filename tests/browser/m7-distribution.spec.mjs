@@ -103,6 +103,22 @@ for (const [lang, cases] of Object.entries(CASES)) {
       });
     }
 
+
+    test('the keyphrase group renders its diagnostics', async ({ page }) => {
+      await page.fill('#ye-content', doc(EN, 'PET bottles', 6));
+      await page.fill('#ye-keyphrase', 'PET bottles');
+      const row = page.locator('[data-finding=keyphrase]').first();
+      await expect(row).toBeVisible();
+      await expect(row).toHaveAttribute('data-state', 'even');
+      await expect(row).toHaveAttribute('data-length', 'good');
+      const checks = await row.locator('[data-el=kp-checks]').innerText();
+      // The row labels follow the interface language.
+      expect(checks).toMatch(/title|headings|slug|العنوان|العناوين/);
+      // The distribution finding stays a single row; the group rows are a different attribute.
+      await expect(page.locator('[data-finding=keyphraseDistribution]')).toHaveCount(1);
+      await page.screenshot({ path: path.join(EVIDENCE, 'en-keyphrase-group.png') });
+    });
+
     test('content and keyphrase changes are re-analysed in one session', async ({ page }) => {
       const finding = page.locator('[data-finding=keyphraseDistribution]');
       await page.fill('#ye-content', doc(EN, 'PET bottles', 6));

@@ -96,3 +96,40 @@ export function rescoreWithDistribution(out, aggregate, assessment) {
   if (contributors.length) out.scores = Object.assign({}, out.scores, { seo: aggregate(contributors) });
   return out;
 }
+
+/**
+ * The keyphrase feature group in one call: every keyphrase, every check, one batched pass.
+ *
+ * `keyphrases` is `[{ phrase, synonyms: [] }]`. Rows come back in input order; a repeated keyphrase
+ * (or one reached through a synonym) is reported with state `duplicate` instead of being counted
+ * twice, and per-keyphrase rows never enter the aggregate score.
+ */
+export function assessKeyphrases(instance, { text = '', title = '', description = '', headings = '', slug = '', alt = '', lang = 'en', keyphrases = [] }, file) {
+  const api = instance.exports;
+  if (typeof api.youst_keyphrases !== 'function') {
+    throw Object.assign(new Error('artifact lacks youst_keyphrases — rebuild the wasm'), { code: 'EOLDWASM' });
+  }
+  const fields = [text, title, description, headings, slug, alt, lang];
+  for (const kp of keyphrases) {
+    fields.push(kp.phrase || '', (kp.synonyms || []).join('|'));
+  }
+  const payload = Buffer.from(fields.join('\u0000'), 'utf8');
+  const inPtr = api.youst_alloc(payload.length);
+  new Uint8Array(api.memory.buffer, inPtr, payload.length).set(payload);
+  const outPtr = api.youst_keyphrases(inPtr, payload.length);
+  if (!outPtr) { api.youst_free(inPtr, payload.length); return []; }
+  const len = new DataView(api.memory.buffer).getUint32(outPtr, true);
+  const body = Buffer.from(new Uint8Array(api.memory.buffer, outPtr + 4, len)).toString('utf8');
+  api.youst_free(outPtr, 4 + len);
+  api.youst_free(inPtr, payload.length);
+  if (!body) return [];
+  return body.split('\n').map((line) => {
+    const [phrase, state, score, hits, density, inTitle, inDescription, inIntroduction, inHeadings, inSlug, inAlt, length, recommendation] = line.split('\t');
+    return {
+      phrase, state, score: Number(score), hits: Number(hits), density: Number(density),
+      inTitle: inTitle === '1', inDescription: inDescription === '1', inIntroduction: inIntroduction === '1',
+      inHeadings: inHeadings === '1', inSlug: inSlug === '1', inAlt: inAlt === '1',
+      length: length, recommendation,
+    };
+  });
+}
