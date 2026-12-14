@@ -1,6 +1,7 @@
 /* Youst SEO admin — a WordPress-style admin served by server/serve.mjs at /__youst/admin.
  * Screens: all pages (per-page SEO/readability), page editor (visual/HTML editor + SEO box underneath), authors, bulk, settings.
- * Analysis: the bundled engine (dist/youst-engine.js). No third-party logos or assets. */
+ * Analysis: server-side (the independent Rust/WASM engine). The bundle (dist/youst-engine.js)
+ * carries the head-tag helpers and localisation only. No third-party logos or assets. */
 (function () {
   'use strict';
   var TOKEN = '__YOUST_TOKEN__';
@@ -284,7 +285,13 @@
     });
   }
   function analyze() {
-    if (!window.Youst || !S.page || S.screen !== 'edit') return;
+    if (!S.page || S.screen !== 'edit') return;
+    // The bundle ships the head-tag helpers only: analysis runs on the server (the editor calls
+    // POST /api/v1/websites/:wid/pages/:pid/analysis). Say so instead of rendering nothing.
+    if (!window.Youst || typeof window.Youst.analyze !== 'function') {
+      var note = $('hdsc'); if (note) note.textContent = 'التحليل يجري على الخادم';
+      return;
+    }
     var content = currentContent(); S.region = content; S.h1 = h1Text(content) || S.h1;
     if (!content) { S.res = null; return; }
     var seoHtml = seoContent(content);
@@ -995,7 +1002,11 @@
     $('scanBtn').onclick = scanAll;
   }
   function scanAll() {
-    if (S.scanning || !window.Youst) return;
+    if (S.scanning) return;
+    if (!window.Youst || typeof window.Youst.analyze !== 'function') {
+      toast('الفحص داخل المتصفح لم يعد متاحاً — التحليل يجري على الخادم');
+      return;
+    }
     var list = S.info.pages.filter(function (p) { return S.sec === 'all' || p.section === S.sec; });
     if (list.length > 300 && !confirm('فحص ' + list.length + ' صفحة داخل المتصفح يستغرق تقديرياً ' + Math.round(list.length / 60) + ' دقيقة. تريد المتابعة؟ (يمكنك الفحص لقطاع واحد من الفلاتر)')) return;
     S.scanning = true;

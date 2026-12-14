@@ -17,8 +17,12 @@ this program. If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
 
 Third-party notices
 
-This project bundles and depends on `yoastseo` (Yoast SEO), which is licensed
-under GPL-3.0-or-later. The analyzer in `engine/` is a thin adapter around that
-package: same assessors, same scoring, run against static HTML.
+Earlier versions of this project bundled and depended on `yoastseo` (Yoast SEO),
+licensed under GPL-3.0-or-later, and the analyzer in `engine/` was a thin adapter
+around it. That dependency has been removed: the analyser is now the independent
+Rust/WASM component in `rust/keyphrase-distribution-rs`, and `engine/` contains
+only pure helpers (head tags, localisation, Arabic text). No Yoast code is
+bundled, installed or executed any more; this notice is kept as a record of the
+earlier engine and of the GPL-3.0-or-later terms it came under.
 
 Full license text: https://www.gnu.org/licenses/gpl-3.0.txt

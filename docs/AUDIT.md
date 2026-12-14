@@ -18,7 +18,8 @@
 - **41 مساراً** في `server/serve.mjs`، منها **33 نقطة API**:
   `page · pages · pages-info · save · restore · rollback · changes · bulk-plan · bulk-apply · cross · schema · schema-preview · seo-meta-all · title-width · redirects · link-suggest · fetch · crawl · psi · gsc · media · media-meta · media-del · upload · product-save · product-del · products · factories · projects · authors · site · page-scan`.
 - **19 حزمة اختبار** — `npm run test:all` → **exit=0** (قياس: 18 سطر «PASSED» + parity + bundle smoke).
-- الاعتماديات: `yoastseo@3.7.0` فقط (محرك Yoast الرسمي) + `esbuild` للبناء.
+- الاعتماديات: `esbuild` للبناء فقط. محرّك التحليل مكوّن Rust/WASM داخل المستودع؛ حزمة `yoastseo` أُزيلت
+  من الشجرة ومن وقت التشغيل (u3)، ولم يبقَ سوى ذكر تاريخي في ملفات القياس المؤرَّخة.
 
 ## 2. ما تغيّر في هذه الجولة (إثبات الاستقلال)
 

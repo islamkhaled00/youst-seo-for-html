@@ -10,7 +10,9 @@
 
 مستودع عامل بإصدار v28 يعمل على 8,378 صفحة حقيقية:
 
-- `engine/` — محلّل يستخدم حزمة **yoastseo** الرسمية + طبقة عربية (همزة/تاء/ياء/تشكيل/سوابق).
+- `engine/` — واجهات مساعدة بلا محرّك: وسوم الرأس (`patch.js`)، التعريب (`i18n.js`)، النص العربي (`ar.js`)،
+  قراءة الحقول (`html.js`)، ومدخل حزمة المتصفح (`browser.js`). التحليل نفسه في `@youst/core` — مكوّن Rust/WASM
+  (`packages/youst-core/src/lib/independent-analysis.mjs`).
 - `lib/` — قياس النص **المرئي**، منطقة المحتوى من خريطة الموقع، فحص شامل، مدقق Schema، CDP للقياس بالبكسل، GSC/PSI.
 - `cli/` — `init` · `cross-audit` · `fix-issues` · `dedupe-titles` · `title-width` · `crawl` · `gsc` · `psi`.
 - `server/` + `admin/` — لوحة إدارة عربية RTL بنمط ووردبريس، تحرير وحفظ آمن (`.bak`).

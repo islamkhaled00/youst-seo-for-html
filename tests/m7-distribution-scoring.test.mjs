@@ -1,81 +1,90 @@
 #!/usr/bin/env node
 /**
- * Keyphrase Distribution contributes to the SEO aggregate exactly once.
+ * The keyphrase distribution contributes to the SEO score exactly once, from the Rust scorer.
  *
- * The engine aggregates before the Rust verdict exists, so without rescoring the legacy check
- * keeps its weight and the Rust score carries none. These checks pin the correction.
+ * This file used to pin a correction: the vendor engine aggregated its own checks, the Rust verdict
+ * was attached afterwards, and the aggregate had to be recomputed so the check did not carry both
+ * weights. There is no second aggregate to correct any more — the Rust scorer is handed the
+ * contributions once. What is pinned here is that this stays true: the verdict counts once, it moves
+ * the score in the right direction, a not-applicable verdict is out of the denominator rather than a
+ * zero, site-wide rows are excluded instead of guessed, and no second engine can answer in its place.
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzePage } from '@youst/core';
-import engineEntry from '../packages/youst-core/src/engine/entry.js';
-const { aggregate } = engineEntry;
-import { loadDistributionWasm, assessDistribution, attachDistribution, rescoreWithDistribution } from '../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs';
+import { analyzeIndependent } from '@youst/core';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
 
-const para = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the record travelling with the goods.';
-const body = (kp, n, hits) => Array.from({ length: n }, (_, i) => `${i < hits ? kp + ' ' : ''}Line ${i} — ${para}`).join('\n\n');
-const html = (kp, n, hits) => `<html lang="en"><head><title>${kp} for export | Alfa</title><meta name="description" content="Food-grade ${kp} made in Egypt for European bottlers with traceability."></head><body><h1>${kp}</h1>${body(kp, n, hits).split('\n\n').map((p) => `<p>${p}</p>`).join('')}</body></html>`;
-
-const instance = await loadDistributionWasm(path.join(root, 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm'));
-const run = (kp, n, hits, lang = 'en') => {
-  const res = analyzePage(html(kp, n, hits), { keyphrase: kp, lang, premium: true });
-  const verdict = assessDistribution(instance, { text: body(kp, n, hits), keyphrase: kp, lang });
-  const before = res.scores.seo;
-  attachDistribution(res, verdict);
-  rescoreWithDistribution(res, aggregate, verdict);
-  return { res, verdict, before };
-};
-
 let n = 0;
-const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
+const ok = async (name, fn) => { await fn(); n++; console.log('\u2713', name); };
 
-ok('the legacy check is gone after replacement, so its weight cannot survive', () => {
-  const { res } = run('PET bottles', 8, 6);
-  const ids = Object.values(res.seo).map((c) => c && c.id);
-  assert.equal(ids.includes('keyphraseDistribution'), false, 'legacy check ids: ' + ids.join(','));
+const para = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the record travelling with the goods, so every delivery can be traced back to its resin lot and its signed audit sheet.';
+const body = (kp, size, hits) => Array.from({ length: size }, (_, i) => `${i < hits ? kp + ' ' : ''}Line ${i} \u2014 ${para}`).join('\n\n');
+const OPTIONS = {
+  keyphrase: 'PET bottles',
+  title: 'PET bottles for export | Alfa',
+  description: 'Food-grade PET bottles made in Egypt for European bottlers with full traceability.',
+  lang: 'en',
+};
+const run = (kp, size, hits, extra = {}) =>
+  analyzeIndependent({ ...OPTIONS, ...extra, keyphrase: kp, content: body(kp, size, hits) });
+
+await ok('the distribution is a scored contribution, and only once', async () => {
+  const res = await run('PET bottles', 8, 6);
+  const counted = res.scoring.seo.counted;
+  assert.equal(counted.filter((id) => id === 'keyphraseDistribution').length, 1, 'counted: ' + counted.join(','));
+  assert.ok(!res.checks.seo.some((c) => c.id === 'keyphraseDistribution'), 'the verdict is not also a check row');
 });
 
-ok('one authoritative contribution: the Rust score moves the aggregate', () => {
-  const even = run('PET bottles', 8, 6);
-  const none = run('PET bottles', 8, 0);          // missing keyphrase → Rust score 0
-  assert.equal(even.verdict.state, 'even');
-  assert.equal(none.verdict.state, 'missing');
-  assert.ok(even.res.scores.seo > none.res.scores.seo, `even ${even.res.scores.seo} vs missing ${none.res.scores.seo}`);
+await ok('a better distributed keyphrase scores higher than a concentrated one', async () => {
+  const even = await run('PET bottles', 8, 6);
+  const concentrated = await analyzeIndependent({ ...OPTIONS, content: body('PET bottles', 1, 1) + '\n\n' + body('', 7, 0) });
+  assert.equal(even.distribution.state, 'even');
+  assert.equal(concentrated.distribution.state, 'concentrated', JSON.stringify(concentrated.distribution));
+  assert.ok(even.scores.seo > concentrated.scores.seo, `even ${even.scores.seo} vs concentrated ${concentrated.scores.seo}`);
 });
 
-ok('not applicable is out of the denominator, not a zero', () => {
-  const short = run('PET bottles', 1, 1);
-  const { res, verdict } = short;
-  assert.equal(verdict.applicable, false);
-  const remaining = Object.values(res.seo).filter((c) => c && Number.isFinite(c.score));
-  assert.equal(Object.keys(res.seo).length, remaining.length, 'no synthetic contributor was added');
-  assert.equal(res.scores.seo, aggregate(remaining));
-  assert.ok(res.scores.seo >= 0);
+await ok('a missing keyphrase drops the score further, and says so', async () => {
+  const concentrated = await analyzeIndependent({ ...OPTIONS, content: body('PET bottles', 1, 1) + '\n\n' + body('', 7, 0) });
+  const missing = await run('recycling', 8, 0, { keyphrase: 'recycling' });
+  assert.equal(missing.distribution.state, 'missing');
+  assert.ok(missing.scores.seo < concentrated.scores.seo, `missing ${missing.scores.seo} vs concentrated ${concentrated.scores.seo}`);
 });
 
-ok('no double counting: the aggregate equals a single pass over the remaining checks', () => {
-  const { res, verdict } = run('PET bottles', 8, 6);
-  const remaining = Object.values(res.seo).filter((c) => c && Number.isFinite(c.score));
-  assert.equal(res.scores.seo, aggregate([...remaining, { score: verdict.score, rating: 'good' }]));
+await ok('not applicable is out of the denominator, not a zero', async () => {
+  const short = await run('PET bottles', 1, 1);
+  assert.equal(short.distribution.applicable, false);
+  assert.equal(short.scoring.seo.counted.includes('keyphraseDistribution'), false,
+    'counted: ' + short.scoring.seo.counted.join(','));
+  assert.ok(short.scores.seo >= 0 && short.scores.seo <= 100, 'score in range: ' + short.scores.seo);
 });
 
-ok('stays inside 0–100 in both languages, including the hostile cases', () => {
-  for (const [kp, lang] of [['PET bottles', 'en'], ['زجاجات بلاستيكية', 'ar']]) {
-    for (const [npar, hits] of [[1, 0], [3, 1], [8, 8], [8, 0]]) {
-      const { res } = run(kp, npar, hits, lang);
-      assert.ok(res.scores.seo >= 0 && res.scores.seo <= 100, `${lang} ${npar}/${hits} → ${res.scores.seo}`);
+await ok('site-wide checks are excluded, never guessed from one page', async () => {
+  const res = await run('PET bottles', 8, 6);
+  for (const id of ['images:needs_site', 'links:needs_site', 'siteWideChecks:needs_site']) {
+    assert.ok(res.scoring.seo.excluded.includes(id), id + ' must be excluded: ' + res.scoring.seo.excluded.join(','));
+    assert.ok(!res.scoring.seo.counted.includes(id), id + ' must not be counted');
+  }
+});
+
+await ok('the score stays inside 0-100 in both languages, including the hostile cases', async () => {
+  for (const [kp, lang] of [['PET bottles', 'en'], ['\u0632\u062c\u0627\u062c\u0627\u062a \u0628\u0644\u0627\u0633\u062a\u064a\u0643\u064a\u0629', 'ar']]) {
+    for (const [size, hits] of [[1, 0], [3, 1], [8, 8], [8, 0]]) {
+      const res = await run(kp, size, hits, { lang });
+      assert.ok(res.scores.seo === null || (res.scores.seo >= 0 && res.scores.seo <= 100), `${lang} ${size}/${hits} \u2192 ${res.scores.seo}`);
+      assert.equal(res.scoring.source, 'rust-score');
+      assert.equal(res.scoring.legacyContributions, false);
     }
   }
 });
 
-ok('the fallback path cannot masquerade as Rust success', () => {
-  const res = analyzePage(html('PET bottles', 8, 6), { keyphrase: 'PET bottles', lang: 'en', premium: true });
-  assert.equal(res.distribution, undefined, 'no verdict without the component');
-  assert.equal(Object.values(res.seo).map((c) => c.id).includes('keyphraseDistribution'), true, 'legacy check still present when nothing replaced it');
+await ok('there is no second scorer to fall back on', async () => {
+  const core = await import('@youst/core');
+  assert.equal('analyzePage' in core, false, 'the vendor entry point must be gone');
+  assert.equal('loadLegacyEngine' in core, false, 'no lazy loader may survive');
+  assert.equal(typeof core.analyzeIndependent, 'function', 'the independent analyser is the only one');
 });
 
 console.log('\nALL ' + n + ' SCORING CHECKS PASSED');

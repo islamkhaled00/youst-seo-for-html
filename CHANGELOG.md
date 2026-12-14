@@ -2,6 +2,47 @@
 
 كل إصدار يذكر: ما نُفِّذ · ما تغيّر · الاختبارات · دليل التثبيت · القيود · الأمان.
 
+## [M7-u3] — 2026-12-15 (فرع `hermes/u3-remove-yoast`)
+
+### تغيّر (إزالة محرّك المورّد نهائياً)
+- **حزمة `yoastseo` أُزيلت** من `package.json` و`packages/youst-core/package.json` و`package-lock.json`:
+  `npm ci` يثبّت 101 حزمة بلا `yoastseo`، و`npm ls yoastseo` يعيد `(empty)`.
+- **مسار تحليل واحد**: `server/api-v1.mjs` لم يبقَ فيه فرع قديم ولا مفتاح `YOUST_LEGACY_ENGINE`.
+  `analyzeIndependent` (Rust/WASM) هو التحليل الوحيد، و`analyzePage`/`loadLegacyEngine` حُذفا من `@youst/core`.
+- **حُذف**: `engine/entry.js` · `engine/perf.js` · نسختهما داخل `packages/youst-core/src/engine/`
+  · `tests/parity.mjs` (تكافؤ طبقة التسريع) · `cli/collect-strings.mjs` (يجمع رسائل المحرّك المحذوف)
+  · `cli/premium-probe{,2,3}.mjs` و`cli/profile{,2,3,4,5}.mjs` و`cli/scan.mjs.old` (تحقيقات على المحرّك المحذوف).
+- **`engine/browser.js`** بديل مدخل الحزمة: أدوات الوسوم والتعريب فقط (`readFields` · `patchHtml` ·
+  `pickMeta` · `contentRoot` · `translateText` · `hintFor`). الحزمة 3.9MB ← **60KB**، و`analyze` يرفض
+  صراحةً بنص يسمّي المسار المدعوم (`POST /api/v1/websites/:wid/pages/:pid/analysis`) بدل نتيجة فارغة.
+- `packages/youst-core/src/engine/html.js` — `pickMeta`/`contentRoot`/`stripToText`/`measureTitleWidth`
+  خرجت من `entry.js` إلى وحدة نقية بلا اعتماديات.
+- `cli/scan.mjs` و`scripts/bench-m1.mjs` انتقلا إلى `analyzeIndependent`.
+- `keyphrase-distribution-wasm.mjs`: حُذف `attachDistribution`/`rescoreWithDistribution` (طبقة لصق فوق
+  نتيجة المحرّك المحذوف).
+
+### الاختبارات (استُبدلت لا حُذفت)
+- `tests/run.mjs` (57 فحصاً): عقد المحرّك المستقل — فحوص ممتلئة، تصنيفات، توصيات، حالات التوزيع الأربع،
+  تعريب AR/EN، قياسات، ثبات المخرجات.
+- `tests/i18n.test.mjs`: كان يغطّي ترجمة رسائل المورّد؛ الآن يغطّي أن كل نص يصل للمستخدم بلغته (متن 20 صفحة).
+- `tests/m7-{distribution-integration,distribution-scoring}.test.mjs`: التقييم والتسجيل من Rust وحده،
+  والتحقق من أن التوزيع يُحتسب مرة واحدة وأن `needs_site` خارج المقام.
+- `tests/m7-independent-runtime.test.mjs` (8 فحوص): الحزمة غير معلنة ولا موجودة ولا مستوردة، والAPI يعطي
+  قيماً حقيقية مع حجب المواصفة، و`YOUST_LEGACY_ENGINE=1` لم يعد يغيّر شيئاً.
+- `tests/scan.test.mjs`: تسامح التوقيت صار 1.5× (بدل 1.05) لأن التحليل صار بالمللي ثانية فصار
+  زمن إقلاع العمّال هو الغالب؛ تطابق الصفوف لم يتغيّر.
+
+### النتائج
+```
+npm ci              added 101 packages (لا yoastseo)
+npm ls yoastseo     (empty) — exit 1
+npm test            ALL 57 CHECKS PASSED
+npm run test:all    exit 0 · 42 حزمة
+node tests/m7-independent-runtime.test.mjs   ALL 8 PASSED
+node tests/m7-content-intel.test.mjs         ALL 43 PASSED
+npx playwright test                          18 passed
+```
+
 ## [M2.0-rc] — 2026-12-11 (فرع `m2-auth`)
 
 ### أُضيف

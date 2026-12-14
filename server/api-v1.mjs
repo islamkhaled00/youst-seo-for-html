@@ -11,14 +11,8 @@
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
-// The legacy engine is loaded on demand: importing @youst/core pulls in engine/entry.js,
-// which requires yoastseo. Loading it eagerly would keep the dependency in the shipped path even
-// when the independent engine answers every request.
-let legacyCore = null;
-async function core() {
-  if (!legacyCore) legacyCore = await import('@youst/core');
-  return legacyCore;
-}
+// Pure localisation hint (no assessment code): the editor's own wording for a check id.
+import i18n from '../packages/youst-core/src/engine/i18n.js';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
 
@@ -678,91 +672,35 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       permalink,
       locale: lang === 'en' ? 'en_US' : 'ar',
     };
-    // Default is the independent engine: no Yoast assessor is constructed on this path.
-    // YOUST_LEGACY_ENGINE=1 keeps the old engine available for comparison only.
-    const useLegacy = process.env.YOUST_LEGACY_ENGINE === '1';
-    const localizeAnalysisOf = (c, contentIn, baseIn, langIn) => c.localizeAnalysis(c.analyzePage(contentIn, baseIn), langIn);
-    const out = useLegacy
-      ? localizeAnalysisOf(await core(), content, base, lang)
-      : await (await import('../packages/youst-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
-          content, title: base.title || '', description: base.description || '', slug: base.slug || '',
-          keyphrase, keyphrases: Array.isArray(b.keyphrases) ? b.keyphrases : (Array.isArray(rec.keyphrases) ? rec.keyphrases : []),
-          headings: Array.isArray(b.headings) ? b.headings : [],
-          headingsText: b.headings != null ? String(b.headings) : '',
-          alts: Array.isArray(b.alts) ? b.alts : undefined,
-          altText: b.alt != null ? String(b.alt) : '',
-          anchors: Array.isArray(b.anchors) ? b.anchors : undefined,
-          anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
-          lang, permalink,
-        });
-    // The independent Rust assessment replaces the legacy verdict, computed server-side so the
-    // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
-    // the legacy result is kept and the source is reported honestly.
-    if (!useLegacy) {
-      // Nothing else to do: scores, distribution, keyphrases and content rows came from the
-      // independent path above.
-    } else try {
-      const { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
-      const instance = await loadDistributionWasm();
-      const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
-      attachDistribution(out, verdict);
-      // The keyphrase group: extra keyphrases are diagnostics only, the primary one drives the
-      // distribution verdict and the aggregate above.
-      // Precedence: the request wins, the stored record is the fallback. Without this the editor
-      // would silently analyse only what it happens to have on screen.
-      const stored = Array.isArray(rec.keyphrases) ? rec.keyphrases : [];
-      const extra = Array.isArray(b.keyphrases) ? b.keyphrases : stored;
-      const specs = [{ phrase: keyphrase, synonyms: Array.isArray(b.synonyms) ? b.synonyms : (Array.isArray(rec.synonyms) ? rec.synonyms : []) }]
-        .concat(extra.map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)));
-      out.contentAssessments = assessContent(instance, {
-        text: content, title: base.title || '', description: base.description || '',
-        headings: Array.isArray(b.headings) ? b.headings : [], alts: Array.isArray(b.alts) ? b.alts : undefined,
-        anchors: Array.isArray(b.anchors) ? b.anchors : undefined, anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
-        lang, keyphrase,
-      });
-      out.keyphrases = assessKeyphrases(instance, {
-        text: content, title: base.title || '', description: base.description || '',
-        headings: b.headings != null ? String(b.headings) : '', slug: base.slug || '',
-        alt: b.alt != null ? String(b.alt) : '', lang, keyphrases: specs,
-      });
-      // The independent scoring contract is authoritative for this response. Contributions come
-      // from the Rust assessments only; the legacy checks are still computed for comparison and are
-      // explicitly excluded from the score, which the payload states instead of hiding.
-      const contributions = [{
-        id: 'keyphraseDistribution', category: 'seo',
-        score: verdict.applicable ? verdict.score : 0,
-        state: verdict.applicable ? (verdict.state === 'even' ? 'good' : verdict.state) : 'not_applicable',
-      }];
-      for (const row of (out.contentAssessments || [])) {
-        contributions.push({ id: row.id, category: row.id === 'readability' ? 'readability' : 'seo', score: row.score, state: row.state });
-      }
-      const scored = scoreAssessments(instance, contributions, lang);
-      out.scoring = {
-        source: 'rust-score',
-        seo: scored.seo,
-        readability: scored.readability,
-        legacyContributions: false,
-        note: 'Legacy checks are still computed for comparison but do not contribute to these scores.',
-      };
-      out.scores = { seo: scored.seo.score, readability: scored.readability.score, seoState: scored.seo.state, readabilityState: scored.readability.state };
-    } catch (e) {
-      out.distribution = out.distribution || null;
-      out.premium = Object.assign({}, out.premium, { keyphraseDistributionSource: 'legacy', distributionError: String(e && e.code || e && e.message || e) });
-    }
+    // The independent engine is the only analysis path: no switch, no fallback, no second engine.
+    // `analyzeIndependent` produces the scores, the distribution, the keyphrase group and the
+    // content rows in one pass, all from the Rust/WASM component.
+    const out = await (await import('../packages/youst-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
+      content, title: base.title || '', description: base.description || '', slug: base.slug || '',
+      keyphrase, keyphrases: Array.isArray(b.keyphrases) ? b.keyphrases : (Array.isArray(rec.keyphrases) ? rec.keyphrases : []),
+      headings: Array.isArray(b.headings) ? b.headings : [],
+      headingsText: b.headings != null ? String(b.headings) : '',
+      alts: Array.isArray(b.alts) ? b.alts : undefined,
+      altText: b.alt != null ? String(b.alt) : '',
+      anchors: Array.isArray(b.anchors) ? b.anchors : undefined,
+      anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
+      lang, permalink,
+    });
     const stripLinks = (t) => String(t == null ? '' : t).replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const packChecks = (arr) => (arr || []).map((r) => ({ id: r.id, score: typeof r.score === 'number' ? r.score : null, rating: r.rating, hasScore: r.hasScore !== false, text: stripLinks(r.text) }));
     const seo = packChecks(out.seo);
     const readability = packChecks(out.readability);
     const arabicLayer = (out.arabic || []).map((r) => ({ id: r.id, status: r.status || r.rating || null, text: stripLinks(r.text || r.message || '') }));
     const scoreRating = (score) => (score >= 71 ? 'good' : score >= 41 ? 'ok' : 'bad');
-    // Report the engine that actually produced the numbers. Claiming rust-score unconditionally
-    // would be false on the legacy comparison path (and when the wasm artifact fails to load).
-    const scoreSource = (out.scoring && out.scoring.source) || 'legacy';
+    // Report the source that actually produced the numbers instead of asserting it: if the wasm
+    // artifact failed to load, `analyzeIndependent` would have thrown and no number existed
+    // to report. There is no second engine that could answer in its place.
+    const scoreSource = (out.scoring && out.scoring.source) || 'unavailable';
     // Only scored verdicts are actionable; 'feedback' items are informational and
     // must not be dressed up as a red flag.
     const recommendations = [...(out.seo || []), ...(out.readability || [])]
       .filter((r) => r.hasScore !== false && r.rating && r.rating !== 'good')
-      .map((r) => ({ id: r.id, rating: r.rating, hint: (legacyCore ? legacyCore.analysisHint(r.id, lang) : null) || stripLinks(r.text) }));
+      .map((r) => ({ id: r.id, rating: r.rating, hint: i18n.hintFor(r.id, lang) || stripLinks(r.text) }));
     return {
       page: { id: rec.id, url: rec.url || null, websiteId: p.wid },
       language: lang,

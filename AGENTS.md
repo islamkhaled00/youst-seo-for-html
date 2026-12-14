@@ -6,7 +6,8 @@
 ## 1. بيئة التشغيل
 
 - Node ≥ 20 (تم التطوير على 24). Windows + git-bash، لكن الكود يجب أن يبقى متعدد الأنظمة.
-- لا تثبيت تلقائي لمكتبات ثقيلة. الاعتماديات الموجودة: `yoastseo`, `esbuild` فقط.
+- لا تثبيت تلقائي لمكتبات ثقيلة. الاعتماديات: `esbuild` للبناء و`@playwright/test` للاختبارات فقط.
+  محرّك التحليل مكوّن Rust/WASM داخل المستودع (`rust/keyphrase-distribution-rs`)، ولا حزمة تحليل خارجية.
 - كل شيء يعمل محلياً على `127.0.0.1`؛ لا مفاتيح ولا خدمات خارجية في الاختبارات.
 
 ## 2. قبل أي تعديل
@@ -38,7 +39,7 @@ npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
 
 | تريد | المكان |
 |---|---|
-| حكم تحليل جديد | `engine/entry.js` (+ طبقة عربية في `engine/ar.js`) |
+| حكم تحليل جديد | مكوّن Rust/WASM: `rust/keyphrase-distribution-rs/src/*.rs` ثم `packages/youst-core/src/lib/independent-analysis.mjs` |
 | قياس نص/كلمة/محتوى | `lib/render-text.mjs` · `lib/content-region.mjs` |
 | فحص عابر للصفحات | `lib/cross.mjs` (ثم أضف المؤشر في `admin/admin.js` → `renderCross`) |
 | تحقق بيانات مهيكلة | `lib/schema-validate.mjs` |
