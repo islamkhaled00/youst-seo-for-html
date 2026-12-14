@@ -49,7 +49,9 @@ const repoTarballRefs = (dir) => {
   const walk = (d) => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      if (e.isSymbolicLink()) { out.push(p); continue; }
+      // node_modules/.bin holds legitimate symlinks to installed binaries on POSIX;
+      // only links pointing at *packages* would prove a workspace dependency.
+      if (e.isSymbolicLink()) { if (!p.includes(path.sep + '.bin' + path.sep)) out.push(p); continue; }
       if (e.isDirectory() && !p.includes('node_modules' + path.sep + 'node_modules')) {
         if (fs.existsSync(path.join(p, 'node_modules'))) continue;
         walk(p);
