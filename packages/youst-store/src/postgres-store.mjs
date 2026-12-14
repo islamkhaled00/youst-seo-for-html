@@ -193,14 +193,10 @@ export class PostgresStore extends BaseStore {
       // it, and JSON/SQLite already expose it. Without this a client could list revisions on
       // PostgreSQL and then be told "revision not found" for every one of them.
       const r = await c.query(
-        'SELECT id, seq, record, created_at FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC',
+        'SELECT id, seq, record FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC',
         [pageId],
       );
-      return r.rows.map((x) => Object.assign({}, x.record, {
-        revisionId: x.id,
-        revisionSeq: x.seq,
-        revisionCreatedAt: x.created_at,
-      }));
+      return r.rows.map((x) => Object.assign({}, x.record, { revisionId: x.id, revisionSeq: x.seq }));
     });
   }
 
