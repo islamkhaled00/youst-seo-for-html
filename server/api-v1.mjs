@@ -672,7 +672,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
     // the legacy result is kept and the source is reported honestly.
     try {
-      const { loadDistributionWasm, assessDistribution, assessKeyphrases, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
+      const { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
       const instance = await loadDistributionWasm();
       const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
       attachDistribution(out, verdict);
@@ -681,6 +681,12 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       const extra = Array.isArray(b.keyphrases) ? b.keyphrases : [];
       const specs = [{ phrase: keyphrase, synonyms: Array.isArray(b.synonyms) ? b.synonyms : [] }]
         .concat(extra.map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)));
+      out.contentAssessments = assessContent(instance, {
+        text: content, title: base.title || '', description: base.description || '',
+        headings: Array.isArray(b.headings) ? b.headings : [], alts: Array.isArray(b.alts) ? b.alts : [],
+        anchors: Array.isArray(b.anchors) ? b.anchors : [], anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
+        lang, keyphrase,
+      });
       out.keyphrases = assessKeyphrases(instance, {
         text: content, title: base.title || '', description: base.description || '',
         headings: b.headings != null ? String(b.headings) : '', slug: base.slug || '',
@@ -716,6 +722,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       distribution: out.distribution || null,
       feature: out.premium || null,
       keyphrases: out.keyphrases || [],
+      contentAssessments: out.contentAssessments || [],
       input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
       scores: {
         seo: { score: out.scores.seo, rating: scoreRating(out.scores.seo) },

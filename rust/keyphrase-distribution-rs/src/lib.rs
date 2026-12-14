@@ -116,6 +116,7 @@ impl Distribution {
 }
 
 pub mod arabic;
+pub mod content;
 pub mod keyphrases;
 pub use arabic::{
     contains_phrase as contains_phrase_shared, count_phrase as count_phrase_shared,
@@ -450,6 +451,77 @@ pub unsafe extern "C" fn youst_keyphrases(ptr: *const u8, len: usize) -> *mut u8
     let bytes = body.as_bytes();
     let total = 4 + bytes.len();
     let out = youst_alloc(total);
+    if out.is_null() {
+        return out;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping((bytes.len() as u32).to_le_bytes().as_ptr(), out, 4);
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.add(4), bytes.len());
+    }
+    out
+}
+
+/// Content, metadata, structure, image, link and readability assessments.
+///
+/// Input (NUL separated): text, title, description, headings, alts, anchors, anchor hosts, lang,
+/// keyphrase. The four list fields join their entries with `\u{1}`. Output: one line per assessment,
+/// tab separated — id, state, score, detail, recommendation.
+///
+/// # Safety
+///
+/// `ptr` must point to `len` readable bytes valid for the call; the caller owns them. The returned
+/// pointer comes from `youst_alloc` and is released with `youst_free(out, 4 + length)`.
+#[no_mangle]
+pub unsafe extern "C" fn youst_content(ptr: *const u8, len: usize) -> *mut u8 {
+    let input = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let raw = match std::str::from_utf8(input) {
+        Ok(s) => s,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let mut f = raw.split('\u{0}');
+    let text = f.next().unwrap_or("");
+    let title = f.next().unwrap_or("");
+    let description = f.next().unwrap_or("");
+    let split_list = |s: &str| -> Vec<String> {
+        s.split('\u{1}')
+            .map(|x| x.to_string())
+            .filter(|x| !x.is_empty())
+            .collect()
+    };
+    let headings = split_list(f.next().unwrap_or(""));
+    let alts = split_list(f.next().unwrap_or(""));
+    let anchors = split_list(f.next().unwrap_or(""));
+    let hosts = split_list(f.next().unwrap_or(""));
+    let lang = f.next().unwrap_or("en");
+    let keyphrase = f.next().unwrap_or("");
+    let kp_norm = arabic::normalize(keyphrase);
+
+    let doc = content::Doc {
+        text,
+        title,
+        description,
+        headings: &headings,
+        alts: &alts,
+        anchors: &anchors,
+        anchor_hosts: &hosts,
+    };
+    let rows = content::run_all(&doc, &kp_norm, lang);
+    let mut body = String::new();
+    for r in rows {
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        body.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}",
+            r.id,
+            r.state,
+            r.score,
+            r.detail.replace(['\t', '\n'], " "),
+            r.recommendation.replace(['\t', '\n'], " ")
+        ));
+    }
+    let bytes = body.as_bytes();
+    let out = youst_alloc(4 + bytes.len());
     if out.is_null() {
         return out;
     }

@@ -133,3 +133,32 @@ export function assessKeyphrases(instance, { text = '', title = '', description 
     };
   });
 }
+
+/**
+ * Metadata, structure, image, link and readability assessments for one page.
+ *
+ * Site-wide checks come back with state `needs_site` — the component refuses to guess duplicate
+ * titles or broken links from a single page.
+ */
+export function assessContent(instance, { text = '', title = '', description = '', headings = [], alts = [], anchors = [], anchorHosts = [], lang = 'en', keyphrase = '' } = {}) {
+  const api = instance.exports;
+  if (typeof api.youst_content !== 'function') {
+    throw Object.assign(new Error('artifact lacks youst_content — rebuild the wasm'), { code: 'EOLDWASM' });
+  }
+  const list = (xs) => xs.map((x) => String(x).replace(/[\u0000\u0001]/g, ' ')).join('\u0001');
+  const fields = [text, title, description, list(headings), list(alts), list(anchors), list(anchorHosts), lang, keyphrase];
+  const payload = Buffer.from(fields.join('\u0000'), 'utf8');
+  const inPtr = api.youst_alloc(payload.length);
+  new Uint8Array(api.memory.buffer, inPtr, payload.length).set(payload);
+  const outPtr = api.youst_content(inPtr, payload.length);
+  api.youst_free(inPtr, payload.length);
+  if (!outPtr) return [];
+  const len = new DataView(api.memory.buffer).getUint32(outPtr, true);
+  const body = Buffer.from(new Uint8Array(api.memory.buffer, outPtr + 4, len)).toString('utf8');
+  api.youst_free(outPtr, 4 + len);
+  if (!body) return [];
+  return body.split('\n').map((line) => {
+    const [id, state, score, detail, recommendation] = line.split('\t');
+    return { id, state, score: Number(score), detail, recommendation, engine: 'rust-wasm' };
+  });
+}
