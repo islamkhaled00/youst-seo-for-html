@@ -1,7 +1,8 @@
 # Youst SEO for HTML
 
-نسخة تعمل على مواقع HTML الثابتة بنفس محرّك تحليل Yoast (حزمة `yoastseo` الرسمية 3.7.0، رخصة GPL-3.0).
-بلا ووردبريس، بلا PHP، بلا خادم: المحرّك نفسه يعمل داخل المتصفح، والفحص الدفعي يعمل من الطرفية.
+نسخة تعمل على مواقع HTML الثابتة بمنطق تحليل مكافئ لـ Yoast، بمحرّك Rust/WASM داخل المستودع (لا حزمة خارجية).
+بلا ووردبريس وبلا PHP: التحليل يجري على الخادم (المحرّر / الـ API) والفحص الدفعي من الطرفية.
+حزمة المتصفح (`dist/youst-engine.js`) تحمل أدوات قراءة الوسوم وتحريرها والتعريب فقط — لا محرّك تحليل ثانياً.
 
 ## جرّبه في دقيقة
 
@@ -90,12 +91,12 @@
 
 | خصيصة Premium | الحالة هنا | الدليل |
 |---|---|---|
-| العبارات المرتبطة (Add related keyphrase) | يعمل: 7 فحوص لكل عبارة + درجة | `premium-probe3` → عبارتان بدرجات 98 و60 |
-| توزيع العبارة (Keyphrase distribution) | يعمل | فحص `keyphraseDistribution` يظهر بنتيجة |
+| العبارات المرتبطة (Add related keyphrase) | يعمل: صف لكل عبارة داخل `keyphrases` | `tests/m7-keyphrase-group.test.mjs` |
+| توزيع العبارة (Keyphrase distribution) | يعمل | `tests/m7-distribution-integration.test.mjs` |
 | المرادفات (Synonyms) | يعمل | `Paper.synonyms` |
-| تعقيد الكلمات (Word complexity) | يعمل في en/de/es/fr فقط — ولا يُدّعى للعربية | `premium.wordComplexity = true` في صفحة EN |
-| محاذاة النص (Text alignment) | يعمل | يُسجَّل عبر بحث `getLongCenterAlignedTexts` |
-| عنوان الصفحة (Title) | يعمل | `textTitleAssessment` |
+| تعقيد الكلمات (Word complexity) | مدمج في صف `readability` (كلمات طويلة/تكرار) لا كفحص مستقل | `content.rs` → تفصيل صف `readability` |
+| محاذاة النص (Text alignment) | **لم يُنقل** بعد إلى المحرّك المستقل — لا يُدّعى له | `docs/limits.md` |
+| عنوان الصفحة (Title) | يعمل | الصف `title` داخل `checks.seo` |
 | مدير إعادة التوجيه / اقتراحات الربط / AI | **غير منقول** (خادم) | `docs/limits.md` |
 
 
@@ -105,7 +106,7 @@
 |---|---|
 | اختبارات المحرّك `npm test` | 53 فحصاً ناجحاً |
 | اختبار الحفظ `node tests/patch.test.mjs` | 29 فحصاً (عدم التغيير = بايت مطابق، لا تكرار، CRLF/BOM محفوظان، فشل صريح بلا `<head>`) |
-| تكافؤ الأداء `node tests/parity.mjs` | نتائج متطابقة 100% مع/بدون تسريع المحرّك |
+| تكافؤ الأداء `node tests/parity.mjs` | (تاريخي — أُزيل مع محرّك yoastseo؛ الآن محرّك واحد بلا طبقة تسريع) |
 | دخان الحزمة `node tests/bundle-smoke.mjs` | الحزمة تعمل في سياق فارغ وتنتج 22 فحص SEO + 7 قراءة |
 | صفحة مصنع حقيقية (41KB) | SEO 74 / قراءة 78 · 7 مشاكل · 4 تحسينات · 14 جيدة · عرض العنوان 568px |
 | فحص 214 صفحة مصنع مولّدة | متوسط SEO 86 · قراءة 86 · 254 ثانية |
@@ -120,10 +121,10 @@
 ## البنية
 
 ```
-engine/entry.js    analyze(html, options, mode) — نقطة واحدة لكل الواجهات
-engine/extract     pickMeta / contentRoot (داخل entry)
+engine/browser.js  مدخل حزمة المتصفح — أدوات الوسوم والتعريب فقط (بلا محرّك تحليل)
+engine/html.js     pickMeta / contentRoot / stripToText / measureTitleWidth
 engine/patch.js    patchHtml / readFields (كاتب وسوم <head>)
-engine/perf.js     تسريع المحرّك (تخزين مؤقت لدوال نقية) — مع اختبار تكافؤ
+packages/youst-core/src/lib/independent-analysis.mjs  التحليل نفسه (Rust/WASM)
 engine/i18n/       طبقة الترجمة العربية (المصدر معلن)
 dist/              الحزمة المبنية (esbuild)
 app/ cli/ tests/ proof/ docs/
@@ -131,5 +132,5 @@ app/ cli/ tests/ proof/ docs/
 
 ## الترخيص
 
-المحرّك `yoastseo` بترخيص GPL-3.0. هذه الأداة توزّع تحت GPL-3.0 مع `NOTICE` ينسب الحزمة الأصلية ويسرد التغييرات.
+هذه الأداة توزّع تحت GPL-3.0. لم تعد تعتمد على حزمة `yoastseo` ولا تضمّها؛ ملف `NOTICE` يبقى سجلاً تاريخياً للنسبة.
 اسم «Yoast» وشعاراته ليست جزءاً من هذا العمل، ولم يُستخدم أي كود من نسخة Premium المقرصنة.

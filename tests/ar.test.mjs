@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ar = require('../engine/ar.js');
-const { analyze } = require('../engine/entry.js');
+import { analyzeIndependent, stripToText } from '@youst/core';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 
@@ -61,16 +61,38 @@ ok('arabicChecks: absent keyword is reported as bad, not silent', () => {
   assert.equal(items.find((x) => x.id === 'ar/keyphraseDensity').rating, 'bad');
 });
 
-ok('analyze() returns the arabic block for ar pages and omits it for en', () => {
-  const html = '<html lang="ar" dir="rtl"><head><title>أبكو المتحدة للعبوات</title>' +
-    '<meta name="description" content="عبوات بلاستيكية من أبكو"><link rel="canonical" href="https://x.test/a/"></head>' +
-    '<body><main><h1>أبكو المتحدة للعبوات</h1><p>شركة أبكو المتحدة تنتج عبوات بلاستيكية في برج العرب.</p>' +
-    '<h2>المنتجات</h2><p>عبوات PET وHDPE.</p></main></body></html>';
-  const r = analyze(html, { keyword: 'ابكو المتحدة للعبوات', locale: 'ar', permalink: 'https://x.test/a/' });
-  assert.ok(Array.isArray(r.arabic) && r.arabic.length >= 4, 'arabic items present');
-  assert.ok(r.arabic.every((x) => /^ar\//.test(x.id)));
-  const en = analyze(html, { keyword: 'abco', locale: 'en' });
-  assert.deepEqual(en.arabic, []);
+/*
+ * The analyser has one shape for both languages: the findings carry the requested language, and
+ * there is no bolt-on `arabic` collection. This replaces the old assertion that a vendor-specific
+ * Arabic layer existed — the behaviour it protected (Arabic in, Arabic out, English in, English
+ * out, RTL declared) is what is pinned here.
+ */
+const AR_CONTENT = stripToText('<h1>أبكو المتحدة للعبوات</h1>'
+  + '<p>شركة أبكو المتحدة تنتج عبوات بلاستيكية في برج العرب، وتورّد عبوات PET وHDPE لمصانع الأغذية.'
+  + ' ويعمل المصنع على ثلاثة خطوط إنتاج، ويصدّر إلى عدة دول عربية وأفريقية.</p>'
+  + '<h2>المنتجات</h2><p>عبوات PET وHDPE وأغطية بلاستيكية بدرجات غذائية، مع شهادات جودة معتمدة.</p>');
+
+const arOut = await analyzeIndependent({
+  content: AR_CONTENT, keyphrase: 'ابكو المتحدة للعبوات', title: 'أبكو المتحدة للعبوات | صنع في مصر',
+  description: 'أبكو المتحدة للعبوات في برج العرب: عبوات PET وHDPE بجودة غذائية.', lang: 'ar',
+});
+const enOut = await analyzeIndependent({
+  content: AR_CONTENT, keyphrase: 'abco united', title: 'Abco United for packaging',
+  description: 'Abco United makes PET and HDPE bottles in Borg El Arab.', lang: 'en',
+});
+const textsOf = (r) => [...r.checks.seo, ...r.checks.readability].map((x) => x.text).join(' ');
+
+ok('the analyser answers an Arabic page in Arabic, with no separate arabic layer', () => {
+  assert.equal(arOut.direction, 'rtl');
+  assert.deepEqual(arOut.checks.arabic, [], 'the independent contract has no bolt-on Arabic array');
+  assert.match(textsOf(arOut), /[\u0600-\u06FF]/, 'Arabic findings expected');
+  assert.match(arOut.distribution.recommendation, /[\u0600-\u06FF]/, 'Arabic distribution advice expected');
+});
+
+ok('the same content analysed as English is English and left-to-right', () => {
+  assert.equal(enOut.direction, 'ltr');
+  assert.doesNotMatch(textsOf(enOut), /[\u0600-\u06FF]/, 'English findings expected');
+  assert.notEqual(textsOf(arOut), textsOf(enOut), 'the wording must follow the request, not the content');
 });
 
 console.log('\nALL ' + n + ' CHECKS PASSED');

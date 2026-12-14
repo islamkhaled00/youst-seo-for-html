@@ -370,7 +370,10 @@
   function schedule() { updateCounters(); clearTimeout(timer); timer = setTimeout(run, 320); }
 
   function run() {
-    if (!window.Youst) { $('engineNote').textContent = 'لم يُحمَّل المحرّك — شغّل npm run build.'; return; }
+    if (!window.Youst || typeof window.Youst.analyze !== 'function') {
+      $('engineNote').textContent = 'هذه الصفحة تعرض أدوات الوسوم فقط: التحليل يجري على الخادم (المحرّر أو الـ API).';
+      return;
+    }
     var content = $('content') ? $('content').value : state.contentHtml;
     if (!content) return;
     var res;

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openStore, resolveMetadata } from '@youst/store';
-import { analyzePage } from '@youst/core';
+import { analyzeIndependent } from '@youst/core';
 import { walkSite, urlOf, apply, verify, scan } from '@youst/cli/src/index.mjs';
 
 const SIZES = (process.argv[2] || '100,1000,10000').split(',').map(Number);
@@ -55,7 +55,8 @@ for (const n of SIZES) {
   const files = walkSite(site).slice(0, sample);
   for (const f of files) {
     const rec = store.byUrl(urlOf(f, site));
-    const res = analyzePage(fs.readFileSync(f, 'utf8'), {});
+    // One analyser: the independent Rust/WASM component, measured as the product runs it.
+    const res = await analyzeIndependent({ content: fs.readFileSync(f, 'utf8'), lang: 'ar' });
     await store.put(Object.assign({}, rec, { analysis: { engineVersion: 'youst-core@1.0.0', seo: res.seo, readability: res.readability, scores: res.scores, contentHash: rec.contentHash, at: new Date().toISOString() }, analysisStale: false }), { source: 'bench' });
   }
   const analyzeMs = ms(t);

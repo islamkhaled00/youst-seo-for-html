@@ -4,9 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
-const require = createRequire(import.meta.url);
-const { analyze, readFields } = require('../engine/entry.js');
+import { analyzeIndependent, readFields, contentRoot, stripToText } from '@youst/core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -43,23 +41,41 @@ await ok('engine reads the page exactly as written (title/description/canonical)
   assert.equal(f.robots.includes('index'), true);
 });
 
-await ok('analysis returns SEO items, readability items and the Arabic layer', async () => {
-  const r = analyze(html, { keyword: 'أبكو المتحدة للعبوات', locale: 'ar', permalink: 'https://example.test' + url });
-  assert.ok(r.seo.length > 5, 'seo items: ' + r.seo.length);
-  assert.ok(r.readability.length > 2, 'readability items: ' + r.readability.length);
-  assert.ok(r.arabic.length >= 4, 'arabic items: ' + r.arabic.length);
-  assert.equal(typeof r.scores.seo, 'number');
-  assert.equal(typeof r.scores.readability, 'number');
-  const bad = r.arabic.filter((x) => x.rating === 'bad').map((x) => x.id);
-  assert.ok(!bad.includes('ar/keyphraseFound'), 'keyphrase must be found: ' + bad.join(','));
-  assert.ok(!bad.includes('ar/keyphraseInTitle'));
+await ok('analysis returns findings in Arabic, from the one engine, on the real page', async () => {
+  const r = await analyzeIndependent({
+    content: stripToText(contentRoot(html)), keyphrase: 'أبكو المتحدة للعبوات', title: TITLE, description: DESC,
+    permalink: 'https://example.test' + url, lang: 'ar',
+  });
+  assert.equal(r.engine, 'rust-wasm', 'the analysis must name its engine');
+  assert.ok(r.checks.seo.length >= 9, 'seo items: ' + r.checks.seo.length);
+  assert.ok(r.checks.readability.length >= 1, 'readability items: ' + r.checks.readability.length);
+  // A short page may have nothing scored — that must read as "unavailable", never as a pass.
+  for (const k of ['seo', 'readability']) {
+    const v = r.scores[k];
+    assert.ok(v === null || (typeof v === 'number' && v >= 0 && v <= 100), k + ' score: ' + v);
+    assert.ok(v !== null || r.scores[k + 'State'] === 'unavailable', k + ' must declare itself unavailable, got ' + r.scores[k + 'State']);
+  }
+  assert.equal(r.direction, 'rtl');
+  const texts = [...r.checks.seo, ...r.checks.readability].map((x) => x.text).join(' ');
+  assert.match(texts, /[\u0600-\u06FF]/, 'Arabic findings expected');
+  const bad = [...r.checks.seo, ...r.checks.readability].filter((x) => x.rating === 'bad').map((x) => x.id);
+  assert.ok(!bad.includes('keyphrase:أبكو المتحدة للعبوات'), 'keyphrase must be found: ' + bad.join(','));
+  assert.ok(!bad.includes('title'), 'the title carries the keyphrase: ' + bad.join(','));
+  assert.ok(r.distribution && r.distribution.engine === 'rust-wasm', 'the distribution verdict is present');
 });
 
 await ok('a page that really lacks the keyphrase is reported as bad (no false pass)', async () => {
   const other = html.replace(/أبكو المتحدة للعبوات/g, 'شركة أخرى').replace(/عبوات بلاستيكية/g, 'منتجات معدنية');
-  const r = analyze(other, { keyword: 'عبوات بلاستيكية', locale: 'ar' });
-  const found = r.arabic.find((x) => x.id === 'ar/keyphraseFound');
-  assert.equal(found.rating, 'bad');
+  // Long enough for the distribution verdict to apply: a short text would be "not applicable",
+  // which is a different answer from "the keyphrase is missing from a page that could rank".
+  // The verdict needs regions, and a region is a paragraph: repeat the copy as separate lines.
+  const one = stripToText(contentRoot(other));
+  const long = Array.from({ length: 8 }, () => one).join('\n\n');
+  const r = await analyzeIndependent({
+    content: long, keyphrase: 'عبوات بلاستيكية', title: 'شركة أخرى', lang: 'ar',
+  });
+  assert.equal(r.distribution.state, 'missing', JSON.stringify(r.distribution));
+  assert.equal(r.checks.seo.find((x) => x.id.startsWith('keyphrase:')).rating, 'bad');
 });
 
 /* ---------- API write path ---------- */

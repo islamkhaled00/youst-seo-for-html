@@ -12,15 +12,12 @@
  * Writes <out>/scan-<stamp>.json and .csv, prints the first rows and a summary.
  * The keyphrase defaults to the first term of <meta name="keywords"> on that page.
  */
-import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-const require = createRequire(import.meta.url);
-const engine = require('../engine/entry.js');
+import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@youst/core';
 
 const SELF = fileURLToPath(import.meta.url);
 const args = process.argv.slice(2);
@@ -67,36 +64,42 @@ function keywordFor(html) {
 }
 
 /** Scans one file and returns its report row (never throws). */
-function scanOne(absPath) {
+async function scanOne(absPath) {
   let html;
   try { html = fs.readFileSync(absPath, 'utf8'); } catch (e) { return { absPath, error: e.message }; }
   try {
-    const canonical = engine.pickMeta(html).canonical;
+    const meta = pickMeta(html);
     const relDir = path.relative(target, path.dirname(absPath)).replace(/\\/g, '/');
     const slug = relDir ? relDir.split('/').filter(Boolean).pop() : '';
-    const res = engine.analyze(html, {
-      keyword: keywordFor(html),
-      locale,
-      permalink: canonical || ('https://local.test/' + relDir + '/'),
+    // The independent analyser is the only engine: it takes the visible text, not the markup, so
+    // tags never inflate the word count. Everything else (scores, ratings, states) comes from the
+    // Rust component — there is no vendor assessor to fall back to.
+    const res = await analyzeIndependent({
+      content: stripToText(contentRoot(html)),
+      keyphrase: keywordFor(html),
+      title: meta.title,
+      description: meta.description,
       slug,
-    }, { premium: true });
-    const all = res.seo.concat(res.readability).filter((r) => r.text);
+      permalink: meta.canonical || ('https://local.test/' + relDir + '/'),
+      lang: String(locale).split(/[-_]/)[0].toLowerCase(),
+    });
+    const all = [...(res.checks.seo || []), ...(res.checks.readability || [])].filter((r) => r.text);
     const by = (tag) => all.filter((r) => r.rating === tag);
     return {
       absPath,
       row: {
-        title: res.meta.title,
-        descriptionLength: res.meta.description.length,
-        hasCanonical: !!res.meta.canonical,
-        robots: res.meta.robots,
-        words: res.content.words,
+        title: meta.title,
+        descriptionLength: meta.description.length,
+        hasCanonical: !!meta.canonical,
+        robots: meta.robots,
+        words: res.measurements.wordCount,
         seoScore: res.scores.seo,
         readabilityScore: res.scores.readability,
         bad: by('bad').length,
         ok: by('ok').length,
         good: by('good').length,
         problems: by('bad').map((r) => r.id),
-        checks: res.seo.length + res.readability.length,
+        checks: (res.checks.seo || []).length + (res.checks.readability || []).length,
       },
     };
   } catch (e) {
@@ -108,7 +111,7 @@ function scanOne(absPath) {
 if (filesFile && workerOut) {
   const list = fs.readFileSync(filesFile, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean);
   const fd = fs.openSync(workerOut, 'w');
-  for (const absPath of list) fs.writeSync(fd, JSON.stringify(scanOne(absPath)) + '\n');
+  for (const absPath of list) fs.writeSync(fd, JSON.stringify(await scanOne(absPath)) + '\n');
   fs.closeSync(fd);
   process.exit(0);
 }
