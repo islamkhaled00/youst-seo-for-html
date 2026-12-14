@@ -189,8 +189,18 @@ export class PostgresStore extends BaseStore {
 
   async historyTenant(orgIds, pageId) {
     return this.withTenant(orgIds, async (c) => {
-      const r = await c.query('SELECT record FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC', [pageId]);
-      return r.rows.map((x) => x.record);
+      // The revision's own id has to travel with the row: `rollbackTenant` looks revisions up by
+      // it, and JSON/SQLite already expose it. Without this a client could list revisions on
+      // PostgreSQL and then be told "revision not found" for every one of them.
+      const r = await c.query(
+        'SELECT id, seq, record, created_at FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC',
+        [pageId],
+      );
+      return r.rows.map((x) => Object.assign({}, x.record, {
+        revisionId: x.id,
+        revisionSeq: x.seq,
+        revisionCreatedAt: x.created_at,
+      }));
     });
   }
 
