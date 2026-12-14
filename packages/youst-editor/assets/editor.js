@@ -286,6 +286,19 @@
           return '<div class="ye-finding" data-finding="ar-' + esc(c.id) + '"><span class="ye-pill" data-rating="feedback">ar</span><span class="ye-text">' + esc(c.text) + '</span></div>';
         }).join('');
     }
+    // The independent Rust assessment. The API returns one `distribution` object; the editor
+    // renders it as one finding so a legacy verdict can never appear beside it.
+    var dist = a.distribution;
+    if (state.tab === 'seo' && dist) {
+      var label = dist.state === 'not_applicable'
+        ? (state.lang === 'ar' ? 'غير قابل للتقييم' : 'not applicable')
+        : dist.state;
+      rows += '<div class="ye-finding" data-finding="keyphraseDistribution" data-engine="' + esc(dist.engine || '') + '" data-state="' + esc(dist.state) + '">'
+        + '<span class="ye-pill" data-rating="' + ratingOf(dist.state === 'even' ? 'good' : dist.state === 'missing' ? 'bad' : 'ok') + '">'
+        + esc(label) + '</span>'
+        + '<span class="ye-text">' + esc(dist.recommendation || '') + '</span>'
+        + '<span class="ye-counter" data-el="dist-metrics">' + esc(dist.score + '/100 · ' + dist.regionsWithHit + '/' + dist.regionsTotal) + '</span></div>';
+    }
     var recs = (a.recommendations || []);
     var recHtml = '<div class="ye-body" style="border-top:1px solid var(--ye-line)"><strong>' + esc(t('recs')) + '</strong>'
       + (recs.length ? '<ul class="ye-recs">' + recs.map(function (r) {
