@@ -110,6 +110,27 @@ jobs:
           YOUST_PG_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
           DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
 
+      - name: browser runtime for the PostgreSQL editor suite
+        run: npx playwright install --with-deps chromium
+      # A real browser session against the database created above: real login through the form,
+      # the seeded page in the editor, keyphrases with synonyms, live analysis, save, reload,
+      # revision restore and a stale save rejected with 409. No JSON/SQLite fallback and no skip:
+      # the seed script exits non-zero when the database is unreachable.
+      - name: browser acceptance on real postgres — login, keyphrases+synonyms, save, reload, revision restore, 409
+        run: npx playwright test tests/browser/pg-persistence.spec.mjs
+        env:
+          YOUST_PG_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/youst_ci_test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-browser-evidence
+          path: |
+            artifacts/evidence
+            artifacts/playwright-report
+            artifacts/playwright
+          if-no-files-found: warn
+
       - name: store tenant transaction — withTenant() isolation and no leakage
         run: |
           psql "$ADMIN_URL" -c 'CREATE DATABASE youst_ci_store' || true
