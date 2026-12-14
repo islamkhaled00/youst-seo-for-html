@@ -205,9 +205,9 @@ const ADAPTER_NEXT_PAGES = () => `// Pages Router: use inside getStaticProps / g
 import { pagesProps } from '@youst/adapters';
 import { metadataSource } from './youst.mjs';
 
-export async function youstProps(ctx, { revalidate = false } = {}) {
+export async function youstProps(ctx, { revalidate = false, title = null } = {}) {
   const source = await metadataSource();
-  return pagesProps({ source, revalidate })(ctx);
+  return pagesProps({ source, revalidate, title })(ctx);
 }
 `;
 
@@ -230,8 +230,9 @@ export async function POST(request) {
 }
 `;
 
-const ADAPTER_REVALIDATE_PAGES = () => `// pages/api/revalidate.js — authenticated on-demand revalidation (Pages Router)
-import { metadataSource } from '../../../.youst/adapters/youst.mjs';
+const ADAPTER_REVALIDATE_PAGES = () => `// Copy to pages/api/revalidate.js — authenticated on-demand revalidation (Pages Router)
+// (pages/api/ is two levels below the project root; the App Router variant sits three below.)
+import { metadataSource } from '../../.youst/adapters/youst.mjs';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });

@@ -68,11 +68,14 @@ export function appMetadata({ source, metadataBase = null, pathFor = null, title
 }
 
 /** Pages Router: `export const getStaticProps = pagesProps({ source, revalidate: 60 })`. */
-export function pagesProps({ source, revalidate = false, notFoundOnMissing = true }) {
+export function pagesProps({ source, revalidate = false, notFoundOnMissing = true, title = null }) {
   assertAdapter(source, 'metadata source');
   return async function getProps(ctx = {}) {
     const url = ctx.asPath || ctx.resolvedUrl || urlFor(ctx.params || {}, ctx);
-    const resolved = await source.resolve({ url, generated: { title: '', description: '' } });
+    // Same rule as the App Router hook: the props step never sees the rendered body, so the
+    // page title must be supplied or %%title%% renders empty.
+    const pageTitle = typeof title === 'function' ? title(ctx) : (title || '');
+    const resolved = await source.resolve({ url, generated: { title: pageTitle, description: '' } });
     if (!resolved) return notFoundOnMissing ? { notFound: true } : { props: { youst: null } };
     const payload = {
       youst: {
