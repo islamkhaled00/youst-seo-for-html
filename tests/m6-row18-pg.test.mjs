@@ -151,8 +151,6 @@ try {
 
   // Direct-RLS assertions live in the M2 tenant suite, which drives the repository layer with
   // its own settings; here the requirement is the HTTP surface, already proven above.
-} finally { client.release(); await runtime.end(); }
-  });
 } finally {
   try { server.proc.kill('SIGKILL'); } catch {}
   await admin.end();

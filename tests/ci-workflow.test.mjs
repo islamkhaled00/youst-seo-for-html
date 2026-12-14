@@ -34,14 +34,14 @@ ok('every step is either a run or a uses, and every run step is non-empty', () =
 
 ok('the PostgreSQL job runs the acceptance suites this project claims', () => {
   const runs = doc.jobs.postgres.steps.map((s) => String(s.run || '')).join('\n');
-  for (const cmd of ['m2-two-server.test.mjs', 'm5-apply-pg.test.mjs']) {
+  for (const cmd of ['m2-two-server.test.mjs', 'm5-apply-pg.test.mjs', 'm6-row18-pg.test.mjs']) {
     assert.ok(runs.includes(cmd), 'the postgres job must run ' + cmd);
   }
 });
 
 ok('if the row-18 matrix is wired, it carries both database URLs and the admin env', () => {
   const step = doc.jobs.postgres.steps.find((s) => String(s.run || '').includes('m6-row18-pg.test.mjs'));
-  if (!step) { console.log('  not wired yet — the matrix must pass standalone first'); return; }
+  assert.ok(step, 'the row-18 PostgreSQL matrix must be wired');
   assert.ok(/DATABASE_URL="/.test(step.run), 'needs DATABASE_URL');
   assert.ok(/DATABASE_URL_RUNTIME="/.test(step.run), 'needs DATABASE_URL_RUNTIME');
   assert.ok(step.env && step.env.ADMIN_URL, 'needs ADMIN_URL in env');
