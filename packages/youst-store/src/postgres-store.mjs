@@ -134,7 +134,16 @@ export class PostgresStore extends BaseStore {
       this._snapshot.set(row.id, JSON.stringify(row.record));
     }
     const revs = await pool.query('SELECT id, record FROM youst_revisions ORDER BY seq');
-    for (const row of revs.rows) { this.state.revisions.push(row.record); this._revSnapshot.add(row.id); }
+    // Load revisions as REVISIONS: the stored payload is the page record, whose `id` is the page,
+    // so pushing it raw put page records into the revision list under the page id — and the next
+    // persist tried to insert them as revisions.
+    for (const row of revs.rows) {
+      this.state.revisions.push(Object.assign({}, row.record, {
+        id: row.id,
+        pageId: (row.record && row.record.id) || null,
+      }));
+      this._revSnapshot.add(row.id);
+    }
   }
 
   /**
