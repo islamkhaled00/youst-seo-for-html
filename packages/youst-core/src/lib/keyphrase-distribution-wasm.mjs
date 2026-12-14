@@ -66,3 +66,25 @@ export function attachDistribution(result, assessment) {
   });
   return result;
 }
+
+/**
+ * Scoring: exactly one distribution contribution, and none when the assessment does not apply.
+ *
+ * The engine aggregates its own checks before this module runs, so the legacy verdict would keep
+ * its weight and the Rust verdict would carry none. This removes the legacy check, then adds the
+ * Rust score only when it is applicable — so a not-applicable assessment is out of the denominator
+ * instead of dragging the aggregate down.
+ */
+export function rescoreWithDistribution(out, aggregate, assessment) {
+  if (!out || !out.seo) return out;
+  for (const key of Object.keys(out.seo)) {
+    const c = out.seo[key];
+    if (c && (c.id === 'keyphraseDistribution' || c.assessment === 'keyphraseDistribution')) delete out.seo[key];
+  }
+  const remaining = Object.values(out.seo).filter((c) => c && Number.isFinite(c.score));
+  const contributors = assessment && assessment.applicable
+    ? [...remaining, { score: assessment.score, rating: assessment.state === 'even' ? 'good' : 'ok' }]
+    : remaining;
+  if (contributors.length) out.scores = Object.assign({}, out.scores, { seo: aggregate(contributors) });
+  return out;
+}

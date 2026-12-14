@@ -672,9 +672,16 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
     // the legacy result is kept and the source is reported honestly.
     try {
-      const { loadDistributionWasm, assessDistribution, attachDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
+      const { loadDistributionWasm, assessDistribution, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
       const instance = await loadDistributionWasm();
-      attachDistribution(out, assessDistribution(instance, { text: content, keyphrase, lang }));
+      const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
+      attachDistribution(out, verdict);
+      // `aggregate` is exported by the engine entry, not by the package index.
+      // The engine entry is CommonJS: named exports are not statically detectable, so read the
+      // namespace default.
+      const engineMod = await import('../packages/youst-core/src/engine/entry.js');
+      const aggregate = (engineMod.default || engineMod).aggregate;
+      rescoreWithDistribution(out, aggregate, verdict);
     } catch (e) {
       out.distribution = out.distribution || null;
       out.premium = Object.assign({}, out.premium, { keyphraseDistributionSource: 'legacy', distributionError: String(e && e.code || e && e.message || e) });
