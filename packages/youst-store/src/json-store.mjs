@@ -19,6 +19,7 @@ export class JsonStore extends BaseStore {
     this.state = {
       schemaVersion: data.schemaVersion || SCHEMA_VERSION,
       site: Object.assign({ id: 'site', name: '', baseUrl: '', defaults: {}, templates: {} }, data.site || {}),
+      sites: data.sites || {},          // per-website settings; `site` stays the single-site default
       pages: data.pages || {},
       revisions: data.revisions || [],
       urls: {},
@@ -44,6 +45,7 @@ export class JsonStore extends BaseStore {
       schemaVersion: SCHEMA_VERSION,
       updatedAt: new Date().toISOString(),
       site: this.state.site,
+      sites: this.state.sites || {},
       pages: this.state.pages,
       revisions: this.state.revisions,
     });

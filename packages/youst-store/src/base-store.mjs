@@ -70,13 +70,26 @@ export class BaseStore {
   getSite() { return this.state.site; }
 
   /** The JSON store is single-site: the website id is accepted and ignored. */
-  async settingsFor() {
-    const s = this.state.site || {};
+  /** Settings are per website in this adapter too; `state.site` remains the single-site default. */
+  async settingsFor(websiteId) {
+    const perSite = websiteId && this.state.sites ? this.state.sites[websiteId] : null;
+    const s = perSite || this.state.site || {};
     return { name: s.name || '', baseUrl: s.baseUrl || '', sep: s.sep || ' – ', defaults: s.defaults || {}, templates: s.templates || {} };
   }
 
   async putSiteSettings(websiteId, settings = {}) {
-    const s = this.state.site;
+    if (websiteId) {
+      this.state.sites = this.state.sites || {};
+      const scoped = (this.state.sites[websiteId] = Object.assign(
+        { name: '', baseUrl: '', sep: ' – ', defaults: {}, templates: {} },
+        this.state.sites[websiteId] || {},
+      ));
+      return this._mergeSettings(scoped, websiteId, settings);
+    }
+    return this._mergeSettings(this.state.site, websiteId, settings);
+  }
+
+  async _mergeSettings(s, websiteId, settings = {}) {
     if (settings.name !== undefined) s.name = settings.name;
     if (settings.baseUrl !== undefined) s.baseUrl = settings.baseUrl;
     if (settings.sep !== undefined) s.sep = settings.sep;

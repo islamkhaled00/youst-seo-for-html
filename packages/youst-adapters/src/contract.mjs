@@ -15,12 +15,13 @@ export const ADAPTER_NAMES = ['next-app', 'next-pages', 'express', 'static'];
  * A metadata source owns: store access, per-website settings, caching and failure safety.
  * It always answers with a resolved object or `null` — it never throws into a request.
  */
-export function createMetadataSource({ store, websiteId, baseUrl = '', ttlMs = 60_000, onError = null }) {
+export function createMetadataSource({ store, websiteId, baseUrl = '', ttlMs = 60_000, maxEntries = 500, onError = null }) {
   if (!store) throw new Error('createMetadataSource: store is required');
   if (!websiteId) throw new Error('createMetadataSource: websiteId is required');
 
-  const cache = new Map();      // key -> { resolved, at }
+  const cache = new Map();      // key -> { resolved, at } — bounded by maxEntries (insertion order)
   let settingsCache = null;     // { value, at }
+  let generation = 0;           // bumped by invalidate(): an older in-flight result must not land
   const inflight = new Map();
   const now = () => Date.now();
   const log = onError || ((e) => console.error('[youst] metadata source:', e && e.message ? e.message : e));
@@ -51,9 +52,13 @@ export function createMetadataSource({ store, websiteId, baseUrl = '', ttlMs = 6
     const hit = cache.get(key);
     if (hit && now() - hit.at < ttlMs) return hit.resolved;
     if (inflight.has(key)) return inflight.get(key);          // single-flight: one resolve per URL
+    const startedAt = generation;
     const job = (async () => {
       const rec = await record(url);
       if (!rec) return null;
+      // Defence in depth: an adapter may hand back a row from another website (the JSON store
+      // is site-agnostic), and a metadata source must never serve it.
+      if (rec.websiteId && rec.websiteId !== websiteId) return null;
       const site = await settings();
       const resolved = resolveMetadata(rec, site, {
         title: generated.title || rec.title || '',
@@ -61,7 +66,12 @@ export function createMetadataSource({ store, websiteId, baseUrl = '', ttlMs = 6
         canonical: site.baseUrl ? site.baseUrl.replace(/\/$/, '') + url : null,
         absoluteUrl: site.baseUrl ? site.baseUrl.replace(/\/$/, '') + url : null,
       });
-      cache.set(key, { resolved, at: now() });
+      // A resolution that began before an invalidation must not repopulate the cache with
+      // pre-change data: the generation counter is the tie-breaker.
+      if (generation === startedAt) {
+        cache.set(key, { resolved, at: now() });
+        while (cache.size > maxEntries) cache.delete(cache.keys().next().value);   // bounded
+      }
       return resolved;
     })()
       .catch((e) => { log(e); return hit ? hit.resolved : null; })   // failure safety: serve stale or nothing
@@ -77,12 +87,13 @@ export function createMetadataSource({ store, websiteId, baseUrl = '', ttlMs = 6
     resolve,
     /** Invalidate one URL, or everything (settings changes must drop page resolutions too). */
     invalidate(url = null) {
+      generation++;
       if (!url) { cache.clear(); settingsCache = null; return; }
       const prefix = url + '\u0000';
       for (const k of [...cache.keys()]) if (k === url || k.startsWith(prefix)) cache.delete(k);
     },
     get cachedUrls() { return [...cache.keys()].map((k) => k.split('\u0000')[0]); },
-    stats() { return { cached: cache.size, ttlMs }; },
+    stats() { return { cached: cache.size, ttlMs, maxEntries, generation }; },
   };
 }
 
