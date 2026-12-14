@@ -1,0 +1,116 @@
+/**
+ * Keyphrase Distribution in the real editor - ten cases, two languages, five states.
+ *
+ * A managed Chromium, a server started by the same job, and synthetic credentials: nothing here
+ * depends on the owner's browser, a saved profile, or an injected session. Content is typed into
+ * the editor's own textarea and the verdict is read from the rendered DOM, so a mocked analysis
+ * response cannot satisfy these assertions.
+ */
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const EMAIL = 'pw@youst.test';
+const PASS = 'Quartz-Orbit-9n!v';
+const EVIDENCE = path.join('artifacts', 'evidence');
+
+const EN = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the record travelling with the goods.';
+const AR = 'المصنع يورّد عبوات معتمدة إلى أوروبا، وكل دفعة تُراجَع قبل الشحن من الإسكندرية، ويُحفظ سجل المراجعة مع البضاعة حتى يمكن تتبع كل شحنة.';
+
+const doc = (para, kp, hits, n = 8) =>
+  Array.from({ length: n }, (_, i) => (i < hits ? kp + ' ' : '') + `Line ${i} - ${para}`).join('\n\n');
+const sparse = (para) => Array.from({ length: 7 }, (_, i) => `Other ${i} - ${para}`).join('\n\n');
+
+const CASES = {
+  en: [
+    { state: 'even', content: doc(EN, 'PET bottles', 6), keyphrase: 'PET bottles' },
+    { state: 'uneven', content: doc(EN, 'PET bottles', 2), keyphrase: 'PET bottles' },
+    { state: 'concentrated', content: doc(EN, 'PET bottles', 6, 1) + '\n\n' + sparse(EN), keyphrase: 'PET bottles' },
+    { state: 'missing', content: doc(EN, '', 0), keyphrase: 'recycling' },
+    { state: 'not_applicable', content: 'PET bottles are shipped.\n\nShort.', keyphrase: 'PET bottles' },
+  ],
+  ar: [
+    { state: 'even', content: doc(AR, 'زجاجات بلاستيكية', 6), keyphrase: 'زجاجات بلاستيكية' },
+    { state: 'uneven', content: doc(AR, 'زجاجات بلاستيكية', 2), keyphrase: 'زجاجات بلاستيكية' },
+    { state: 'concentrated', content: doc(AR, 'زجاجات بلاستيكية', 6, 1) + '\n\n' + sparse(AR), keyphrase: 'زجاجات بلاستيكية' },
+    { state: 'missing', content: doc(AR, '', 0), keyphrase: 'تعبئة' },
+    { state: 'not_applicable', content: 'زجاجات بلاستيكية تُشحن.\n\nقصير.', keyphrase: 'زجاجات بلاستيكية' },
+  ],
+};
+
+test.beforeAll(async ({ request }) => {
+  fs.mkdirSync(EVIDENCE, { recursive: true });
+  const setup = await request.post('/api/v1/auth/setup', {
+    data: { email: EMAIL, password: PASS, orgName: 'PW', website: { name: 'PW', baseUrl: 'https://pw.test' } },
+  });
+  expect([201, 409]).toContain(setup.status());
+
+  // The seed script created the account, the website and the analysed page.
+});
+
+async function openEditor(page, lang = 'en') {
+  // The session comes from the setup project; this only opens the editor in the case's language.
+  await page.goto('/editor?lang=' + lang);
+  await expect(page.locator('#ye-content'), 'the editor must be reachable').toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#ye-keyphrase')).toBeVisible();
+  await expect(page.locator('#ye-scores')).toBeVisible();
+}
+
+for (const [lang, cases] of Object.entries(CASES)) {
+  test.describe(`${lang.toUpperCase()} editor`, () => {
+    test.beforeEach(async ({ page }) => {
+      const logs = [];
+      page.on('console', (m) => logs.push(m.type() + ': ' + m.text()));
+      page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
+      page.youstLogs = logs;
+      await openEditor(page, lang);
+    });
+
+    for (const c of cases) {
+      test(`${c.state}`, async ({ page }) => {
+        await page.fill('#ye-content', c.content);
+        await page.fill('#ye-keyphrase', c.keyphrase);
+
+        const finding = page.locator('[data-finding=keyphraseDistribution]');
+        await expect(finding).toHaveCount(1);
+        await expect(finding).toHaveAttribute('data-state', c.state);
+        await expect(finding).toHaveAttribute('data-engine', 'rust-wasm');
+
+        const metrics = finding.locator('[data-el=dist-metrics]');
+        if (c.state === 'not_applicable') {
+          await expect(metrics).toHaveText(/N\/A|غير قابل للتقييم/);
+        } else {
+          await expect(metrics).toHaveText(/\d+\/100 · \d+\/\d+/);
+        }
+
+        const advice = (await finding.locator('.ye-text').innerText()).trim();
+        expect(advice.length).toBeGreaterThan(10);
+        if (lang === 'ar') expect(advice).toMatch(/[\u0600-\u06FF]/);
+        else expect(advice).toMatch(/[A-Za-z]/);
+        expect(advice).not.toMatch(/yoast|yoa\.st/i);
+
+        const dir = await page.evaluate(() => getComputedStyle(document.body).direction);
+        expect(dir).toBe(lang === 'ar' ? 'rtl' : 'ltr');
+
+        const seoText = await page.locator('#ye-scores').innerText();
+        expect(seoText).toMatch(/\d{1,3}/);
+
+        await page.screenshot({ path: path.join(EVIDENCE, lang + '-' + c.state + '.png') });
+        fs.writeFileSync(path.join(EVIDENCE, lang + '-' + c.state + '.json'), JSON.stringify({
+          lang, state: c.state, keyphrase: c.keyphrase, advice, metrics: await metrics.innerText(),
+          direction: dir, seoScores: seoText, console: page.youstLogs,
+        }, null, 2));
+      });
+    }
+
+    test('content and keyphrase changes are re-analysed in one session', async ({ page }) => {
+      const finding = page.locator('[data-finding=keyphraseDistribution]');
+      await page.fill('#ye-content', doc(EN, 'PET bottles', 6));
+      await page.fill('#ye-keyphrase', 'PET bottles');
+      await expect(finding).toHaveAttribute('data-state', 'even');
+      await page.fill('#ye-content', doc(EN, '', 0));
+      await page.fill('#ye-keyphrase', 'recycling');
+      await expect(finding).toHaveAttribute('data-state', 'missing');
+    });
+  });
+}

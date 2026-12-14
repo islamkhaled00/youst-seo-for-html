@@ -297,7 +297,11 @@
         + '<span class="ye-pill" data-rating="' + ratingOf(dist.state === 'even' ? 'good' : dist.state === 'missing' ? 'bad' : 'ok') + '">'
         + esc(label) + '</span>'
         + '<span class="ye-text">' + esc(dist.recommendation || '') + '</span>'
-        + '<span class="ye-counter" data-el="dist-metrics">' + esc(dist.score + '/100 · ' + dist.regionsWithHit + '/' + dist.regionsTotal) + '</span></div>';
+        + '<span class="ye-counter" data-el="dist-metrics">'
+        + esc(dist.applicable === false
+          ? (state.lang === 'ar' ? 'غير قابل للتقييم (N/A)' : 'N/A')
+          : dist.score + '/100 · ' + dist.regionsWithHit + '/' + dist.regionsTotal)
+        + '</span></div>';
     }
     var recs = (a.recommendations || []);
     var recHtml = '<div class="ye-body" style="border-top:1px solid var(--ye-line)"><strong>' + esc(t('recs')) + '</strong>'

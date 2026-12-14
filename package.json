@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/entry.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -88,7 +88,8 @@
     "test:m7-distribution": "node tests/m7-distribution-integration.test.mjs",
     "test:m7-distribution-http": "node tests/m7-distribution-http.test.mjs",
     "test:m7-distribution-scoring": "node tests/m7-distribution-scoring.test.mjs",
-    "test:m7-distribution-package": "node tests/m7-distribution-package.test.mjs"
+    "test:m7-distribution-package": "node tests/m7-distribution-package.test.mjs",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
@@ -104,6 +105,7 @@
     "yoastseo": "3.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.56.1",
     "esbuild": "^0.25.0",
     "next": "^15.5.29",
     "react": "^19.3.1",
