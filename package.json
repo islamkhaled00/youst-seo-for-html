@@ -76,7 +76,8 @@
     "test:m6-express": "node tests/m6-express.test.mjs",
     "test:m6-row18": "node tests/m6-row18.test.mjs",
     "test:m6-row18-pg": "node tests/m6-row18-pg.test.mjs",
-    "test:ci-workflow": "node tests/ci-workflow.test.mjs"
+    "test:ci-workflow": "node tests/ci-workflow.test.mjs",
+    "test:m6-isr": "node tests/m6-isr.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
