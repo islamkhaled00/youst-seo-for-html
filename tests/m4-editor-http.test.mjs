@@ -86,7 +86,10 @@ try {
     await srv.store.put({ id: 'page_m4', websiteId: site, url: '/m4', title: 'M4 page', keyphrase: 'seo editor', content: '<h1>SEO editor</h1><p>An embedded SEO editor with live analysis, previews and revisions. It analyses the content you are writing right now.</p>' }, { actor: 'seed' });
     const r = await call(page(site, 'page_m4') + '/analysis', { method: 'POST', body: { content: '<h1>SEO editor</h1><p>An embedded SEO editor with live analysis.</p>', keyphrase: 'seo editor', lang: 'en' } });
     assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 200));
-    assert.ok(r.json.checks.seo.length >= 10);
+    // Ten independent findings, of which the distribution verdict is delivered as `distribution`
+    // with its own row, so nine carry the checks collection.
+    assert.ok(r.json.checks.seo.length >= 9, 'checks, got ' + r.json.checks.seo.length);
+    assert.ok(r.json.distribution && r.json.distribution.engine === 'rust-wasm');
     assert.equal(r.json.direction, 'ltr');
   });
 
