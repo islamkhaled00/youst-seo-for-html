@@ -300,9 +300,19 @@ export class PostgresStore extends BaseStore {
       }
       for (const r of this.state.revisions) {
         if (this._revSnapshot.has(r.id)) continue;
+        // A revision written by putTenant stores the page record itself, so it carries `id` where
+        // an in-memory revision carries `pageId`. Reading only r.pageId sent NULL into a NOT NULL
+        // column; the page identity is the same either way.
+        const pageId = r.pageId || (r.record && (r.record.pageId || r.record.id)) || null;
+        if (!pageId) {
+          throw Object.assign(
+            new Error('revision without a page identity: ' + r.id + ' op=' + (r.op || '?') + ' source=' + (r.source || '?')),
+            { code: 'EVALID' },
+          );
+        }
         await client.query(
           'INSERT INTO youst_revisions (id, page_id, website_id, seq, op, actor, source, at, record) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING',
-          [r.id, r.pageId, r.websiteId || 'site', r.seq || 0, r.op || 'update', r.actor || 'system', r.source || 'manual', r.at, JSON.stringify(r)]);
+          [r.id, pageId, r.websiteId || 'site', r.seq || 0, r.op || 'update', r.actor || 'system', r.source || 'manual', r.at, JSON.stringify(r)]);
         this._revSnapshot.add(r.id);
       }
       await client.query("INSERT INTO youst_meta (key, value) VALUES ('site', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [JSON.stringify(this.state.site)]);
