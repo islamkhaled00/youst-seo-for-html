@@ -81,7 +81,8 @@
     "test:m6-cache": "node tests/m6-cache.test.mjs",
     "test:m6-installer": "node tests/m6-installer.test.mjs",
     "test:m6-installer-lifecycle": "node tests/m6-installer-lifecycle.test.mjs",
-    "test:m6-packaged": "node tests/m6-packaged.test.mjs"
+    "test:m6-packaged": "node tests/m6-packaged.test.mjs",
+    "test:m6-runtime": "node tests/m6-runtime.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",

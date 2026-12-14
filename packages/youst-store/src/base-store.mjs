@@ -67,7 +67,11 @@ export class BaseStore {
   }
 
   /* ---------------- site ---------------- */
-  getSite() { return this.state.site; }
+  /** The single-site view: `site` with the per-website record layered on top when present. */
+  getSite() {
+    const scoped = (this.state.sites && this.state.sites.site) || (this.state.sites && Object.values(this.state.sites)[0]) || null;
+    return scoped ? Object.assign({}, this.state.site, scoped) : this.state.site;
+  }
 
   /** The JSON store is single-site: the website id is accepted and ignored. */
   /** Settings are per website in this adapter too; `state.site` remains the single-site default. */
