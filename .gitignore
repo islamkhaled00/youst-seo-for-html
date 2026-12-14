@@ -27,3 +27,6 @@ cache/
 
 # stray lockfile from framework fixtures
 pnpm-lock.yaml
+
+# rust build output
+rust/**/target/
