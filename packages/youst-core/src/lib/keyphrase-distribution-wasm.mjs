@@ -163,3 +163,38 @@ export function assessContent(instance, { text = '', title = '', description = '
     return { id, state, score: Number(score), detail, recommendation, engine: 'rust-wasm' };
   });
 }
+
+/**
+ * The independent scoring contract.
+ *
+ * `contributions` is `[{ id, category, score, state }]`. Returns `{ seo, readability }` with
+ * `{ score, state, counted, excluded }`; `score` is null when nothing applicable was supplied, which
+ * callers must present as unavailable rather than as a pass.
+ */
+export function scoreAssessments(instance, contributions = [], lang = 'en') {
+  const api = instance.exports;
+  if (typeof api.youst_score !== 'function') {
+    throw Object.assign(new Error('artifact lacks youst_score — rebuild the wasm'), { code: 'EOLDWASM' });
+  }
+  const fields = [lang, ...contributions.map((c) => `${c.id}\t${c.category || 'seo'}\t${c.score}\t${c.state || 'good'}`)];
+  const payload = Buffer.from(fields.join('\u0000'), 'utf8');
+  const inPtr = api.youst_alloc(payload.length);
+  new Uint8Array(api.memory.buffer, inPtr, payload.length).set(payload);
+  const outPtr = api.youst_score(inPtr, payload.length);
+  api.youst_free(inPtr, payload.length);
+  if (!outPtr) return { seo: { score: null, state: 'unavailable', counted: [], excluded: [] }, readability: { score: null, state: 'unavailable', counted: [], excluded: [] } };
+  const len = new DataView(api.memory.buffer).getUint32(outPtr, true);
+  const body = Buffer.from(new Uint8Array(api.memory.buffer, outPtr + 4, len)).toString('utf8');
+  api.youst_free(outPtr, 4 + len);
+  const out = {};
+  for (const line of body.split('\n').filter(Boolean)) {
+    const [category, value, state, counted, excluded] = line.split('\t');
+    out[category] = {
+      score: value === '-' ? null : Number(value),
+      state,
+      counted: counted ? counted.split(',') : [],
+      excluded: excluded ? excluded.split(',') : [],
+    };
+  }
+  return out;
+}

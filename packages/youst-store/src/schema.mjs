@@ -24,8 +24,37 @@ export function pageIdFor(websiteId, sourceId) {
 
 /** Fields a caller may set directly; everything else is bookkeeping. */
 export const WRITABLE = ['title', 'description', 'canonical', 'robots', 'keyphrase',
-  'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang',
+  'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang',
   'cornerstone', 'locale', 'contentType', 'slug', 'status', 'states', 'url'];
+
+/**
+ * Extra keyphrases are stored beside the primary one, so a record written before this field
+ * existed keeps working: `keyphrase` stays the primary, `keyphrases` holds the rest with their
+ * own synonyms. Limits are enforced on write, not on read.
+ */
+export const MAX_KEYPHRASES = 10;
+export const MAX_KEYPHRASE_LEN = 120;
+
+export function normaliseKeyphrases(input, primary = '') {
+  const list = Array.isArray(input) ? input : [];
+  const seen = new Set(primary ? [primary.trim().toLowerCase()] : []);
+  const out = [];
+  for (const item of list) {
+    const raw = typeof item === 'string' ? { phrase: item } : (item || {});
+    const phrase = String(raw.phrase == null ? '' : raw.phrase).trim().slice(0, MAX_KEYPHRASE_LEN);
+    if (!phrase) continue;
+    const key = phrase.toLowerCase();
+    if (seen.has(key)) continue;            // duplicates collapse, first wins
+    seen.add(key);
+    const synonyms = [...new Set((Array.isArray(raw.synonyms) ? raw.synonyms : [])
+      .map((x) => String(x).trim().slice(0, MAX_KEYPHRASE_LEN))
+      .filter((x) => x && !seen.has(x.toLowerCase())))]; // a synonym equal to a keyphrase is dropped
+    synonyms.forEach((x) => seen.add(x.toLowerCase()));
+    out.push({ phrase, synonyms });
+    if (out.length >= MAX_KEYPHRASES) break;
+  }
+  return out;
+}
 
 export function emptyRecord(over = {}) {
   const now = new Date().toISOString();
@@ -39,6 +68,7 @@ export function emptyRecord(over = {}) {
     slug: '',
     locale: 'ar',
     keyphrase: '',
+    keyphrases: [],
     relatedKeyphrases: [],
     synonyms: [],
     title: null,

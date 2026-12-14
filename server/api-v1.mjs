@@ -619,7 +619,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const b = await body(ctx.req);
     const ifMatch = ctx.req.headers['if-match'];
     const expected = ifMatch ? Number(String(ifMatch).replace(/\D/g, '')) : null;
-    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'slug']);
+    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'slug']);
+    if (fields.keyphrases !== undefined) {
+      const { normaliseKeyphrases } = await import('../packages/youst-store/src/schema.mjs');
+      fields.keyphrases = normaliseKeyphrases(fields.keyphrases, fields.keyphrase != null ? String(fields.keyphrase) : String(rec.keyphrase || ''));
+    }
     for (const [k, v] of Object.entries(fields)) {
       if (k === 'canonical' && v && !isSafeUrl(v)) throw Object.assign(new Error('unsafe url'), { code: 'EVALID' });
       if ((k === 'title' || k === 'description') && typeof v === 'string' && v.length > 500) throw Object.assign(new Error('too long'), { code: 'EVALID' });
@@ -672,14 +676,17 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
     // the legacy result is kept and the source is reported honestly.
     try {
-      const { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
+      const { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
       const instance = await loadDistributionWasm();
       const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
       attachDistribution(out, verdict);
       // The keyphrase group: extra keyphrases are diagnostics only, the primary one drives the
       // distribution verdict and the aggregate above.
-      const extra = Array.isArray(b.keyphrases) ? b.keyphrases : [];
-      const specs = [{ phrase: keyphrase, synonyms: Array.isArray(b.synonyms) ? b.synonyms : [] }]
+      // Precedence: the request wins, the stored record is the fallback. Without this the editor
+      // would silently analyse only what it happens to have on screen.
+      const stored = Array.isArray(rec.keyphrases) ? rec.keyphrases : [];
+      const extra = Array.isArray(b.keyphrases) ? b.keyphrases : stored;
+      const specs = [{ phrase: keyphrase, synonyms: Array.isArray(b.synonyms) ? b.synonyms : (Array.isArray(rec.synonyms) ? rec.synonyms : []) }]
         .concat(extra.map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)));
       out.contentAssessments = assessContent(instance, {
         text: content, title: base.title || '', description: base.description || '',
@@ -692,12 +699,26 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
         headings: b.headings != null ? String(b.headings) : '', slug: base.slug || '',
         alt: b.alt != null ? String(b.alt) : '', lang, keyphrases: specs,
       });
-      // `aggregate` is exported by the engine entry, not by the package index.
-      // The engine entry is CommonJS: named exports are not statically detectable, so read the
-      // namespace default.
-      const engineMod = await import('../packages/youst-core/src/engine/entry.js');
-      const aggregate = (engineMod.default || engineMod).aggregate;
-      rescoreWithDistribution(out, aggregate, verdict);
+      // The independent scoring contract is authoritative for this response. Contributions come
+      // from the Rust assessments only; the legacy checks are still computed for comparison and are
+      // explicitly excluded from the score, which the payload states instead of hiding.
+      const contributions = [{
+        id: 'keyphraseDistribution', category: 'seo',
+        score: verdict.applicable ? verdict.score : 0,
+        state: verdict.applicable ? (verdict.state === 'even' ? 'good' : verdict.state) : 'not_applicable',
+      }];
+      for (const row of (out.contentAssessments || [])) {
+        contributions.push({ id: row.id, category: row.id === 'readability' ? 'readability' : 'seo', score: row.score, state: row.state });
+      }
+      const scored = scoreAssessments(instance, contributions, lang);
+      out.scoring = {
+        source: 'rust-score',
+        seo: scored.seo,
+        readability: scored.readability,
+        legacyContributions: false,
+        note: 'Legacy checks are still computed for comparison but do not contribute to these scores.',
+      };
+      out.scores = { seo: scored.seo.score, readability: scored.readability.score, seoState: scored.seo.state, readabilityState: scored.readability.state };
     } catch (e) {
       out.distribution = out.distribution || null;
       out.premium = Object.assign({}, out.premium, { keyphraseDistributionSource: 'legacy', distributionError: String(e && e.code || e && e.message || e) });
@@ -725,9 +746,10 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       contentAssessments: out.contentAssessments || [],
       input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
       scores: {
-        seo: { score: out.scores.seo, rating: scoreRating(out.scores.seo) },
-        readability: { score: out.scores.readability, rating: scoreRating(out.scores.readability) },
+        seo: { score: out.scores.seo, rating: out.scores.seo == null ? 'unavailable' : scoreRating(out.scores.seo), state: out.scores.seoState, source: 'rust-score' },
+        readability: { score: out.scores.readability, rating: out.scores.readability == null ? 'unavailable' : scoreRating(out.scores.readability), state: out.scores.readabilityState, source: 'rust-score' },
       },
+      scoring: out.scoring || null,
       checks: { seo, readability, arabic: arabicLayer },
       recommendations,
       measurements: { words: out.content.words, characters: out.content.characters, titleWidth: out.titleWidth == null ? null : out.titleWidth },

@@ -118,6 +118,7 @@ impl Distribution {
 pub mod arabic;
 pub mod content;
 pub mod keyphrases;
+pub mod score;
 pub use arabic::{
     contains_phrase as contains_phrase_shared, count_phrase as count_phrase_shared,
     normalize as normalize_arabic, tokenize, word_count,
@@ -518,6 +519,78 @@ pub unsafe extern "C" fn youst_content(ptr: *const u8, len: usize) -> *mut u8 {
             r.score,
             r.detail.replace(['\t', '\n'], " "),
             r.recommendation.replace(['\t', '\n'], " ")
+        ));
+    }
+    let bytes = body.as_bytes();
+    let out = youst_alloc(4 + bytes.len());
+    if out.is_null() {
+        return out;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping((bytes.len() as u32).to_le_bytes().as_ptr(), out, 4);
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.add(4), bytes.len());
+    }
+    out
+}
+
+/// The independent score for one page: `seo` and `readability`, computed from contributions.
+///
+/// Input (NUL separated): lang, then one record per assessment — `id\tcategory\tscore\tstate`.
+/// Output: `seo\t<score|->\t<state>\t<counted ids>\t<excluded>\nreadability\t...`. A score of `-`
+/// means nothing applicable was supplied: unavailable, not perfect.
+///
+/// # Safety
+///
+/// `ptr` must point to `len` readable bytes valid for the call; the caller owns them. The returned
+/// pointer comes from `youst_alloc` and is released with `youst_free(out, 4 + length)`.
+#[no_mangle]
+pub unsafe extern "C" fn youst_score(ptr: *const u8, len: usize) -> *mut u8 {
+    let input = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let raw = match std::str::from_utf8(input) {
+        Ok(s) => s,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let mut fields = raw.split('\u{0}');
+    let _lang = fields.next().unwrap_or("en");
+    let mut contributions = Vec::new();
+    for rec in fields {
+        let mut parts = rec.split('\t');
+        let id = parts.next().unwrap_or("");
+        let category = parts.next().unwrap_or("seo");
+        let score = parts
+            .next()
+            .unwrap_or("0")
+            .parse::<f64>()
+            .unwrap_or(f64::NAN);
+        let state = parts.next().unwrap_or("good");
+        if id.is_empty() {
+            continue;
+        }
+        contributions.push(score::Contribution {
+            id: id.to_string(),
+            category: category.to_string(),
+            score,
+            state: state.to_string(),
+        });
+    }
+
+    let mut body = String::new();
+    for category in ["seo", "readability"] {
+        let c = score::score_category(&contributions, category);
+        if !body.is_empty() {
+            body.push('\n');
+        }
+        let value = match c.score {
+            Some(v) => v.to_string(),
+            None => "-".to_string(),
+        };
+        body.push_str(&format!(
+            "{}\t{}\t{}\t{}\t{}",
+            category,
+            value,
+            c.state,
+            c.counted.join(","),
+            c.excluded.join(",").replace(['\t', '\n'], " ")
         ));
     }
     let bytes = body.as_bytes();
