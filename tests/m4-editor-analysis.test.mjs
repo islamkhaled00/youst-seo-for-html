@@ -55,7 +55,9 @@ try {
     assert.equal(j.language, 'ar');
     assert.equal(j.direction, 'rtl');
     assert.ok(j.scores.seo.score >= 0 && j.scores.seo.score <= 100, 'seo score in range');
-    assert.ok(j.checks.seo.length >= 10, 'the engine returns its checks, got ' + j.checks.seo.length);
+    // Ten independent findings, of which the distribution verdict is delivered as `distribution`
+    // (with its own row) rather than inside `checks`, so nine appear here — no duplicates.
+    assert.ok(j.checks.seo.length >= 9, 'the engine returns its checks, got ' + j.checks.seo.length);
     // The independent engine produces one readability assessment (it is a single finding), where
     // the legacy engine split the same idea across five checks. The requirement is that the
     // collection is populated and usable, not that it mirrors the old count.
@@ -92,9 +94,9 @@ try {
   await ok('Arabic and English requests return different check texts for the same content', async () => {
     const ar = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'عبوات', lang: 'ar' } });
     const en = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'عبوات', lang: 'en' } });
-    // `introductionKeyword` was a legacy id; the independent distribution finding is present for
-    // every keyphrase and carries language-specific wording, which is what this checks.
-    const pick = (j) => (j.checks.seo.find((c) => c.id === 'keyphraseDistribution') || {}).text || '';
+    // `introductionKeyword` was a legacy id; the distribution finding is present for every
+    // keyphrase and carries language-specific wording, which is what this checks.
+    const pick = (j) => ((j.distribution && j.distribution.recommendation) || '');
     assert.notEqual(pick(ar.json), pick(en.json), 'the same check must be localised per request');
     assert.match(pick(ar.json), /[\u0600-\u06FF]/, 'the Arabic response must carry Arabic text');
   });

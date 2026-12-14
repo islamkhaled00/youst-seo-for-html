@@ -22,15 +22,8 @@ function buildChecks(verdict, group, contentRows, lang) {
   const seo = [];
   const readability = [];
 
-  seo.push({
-    id: 'keyphraseDistribution',
-    rating: verdict.applicable ? RATING_OF_STATE(verdict.state) : 'ok',
-    hasScore: verdict.applicable,
-    text: verdict.recommendation,
-    score: verdict.applicable ? verdict.score : null,
-    state: verdict.applicable ? verdict.state : 'not_applicable',
-    source: 'rust-wasm',
-  });
+  // The distribution verdict is exposed as `distribution` and rendered by its own row, so it is NOT
+  // repeated in `checks.seo`: one assessment must not appear twice in the interface.
 
   for (const k of group) {
     seo.push({
