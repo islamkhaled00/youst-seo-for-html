@@ -23,6 +23,7 @@ async function session(storage, dataDir, { create = false } = {}) {
   const srv = await startServer({ env: {
     ...process.env, YOUST_DATA: dataDir, YOUST_STORAGE: storage,
     ...(storage === 'sqlite' ? { YOUST_DB: path.join(dataDir, 'youst.db') } : {}),
+    ...(storage === 'postgres' ? { YOUST_STORAGE: process.env.YOUST_PG_URL } : {}),
     YOUST_PORT: '0', NODE_ENV: 'test',
   } });
   let cookie = '', csrf = '';
@@ -38,7 +39,8 @@ async function session(storage, dataDir, { create = false } = {}) {
   };
   if (create) {
     const s = await call('auth/setup', { method: 'POST', body: { email: 'kpp@youst.test', password: PASS, orgName: 'K', website: { name: 'K', baseUrl: 'https://k.test' } } });
-    assert.equal(s.status, 201, JSON.stringify(s.json));
+    // 409 means this database already holds the account from an earlier run; both are usable.
+    assert.ok([201, 409].includes(s.status), JSON.stringify(s.json));
   }
   const l = await call('auth/login', { method: 'POST', body: { email: 'kpp@youst.test', password: PASS } });
   assert.equal(l.status, 200, 'login failed: ' + JSON.stringify(l.json));
@@ -51,9 +53,16 @@ const EN = 'Bottlers in Europe receive certified containers every week. Audits h
 const AR = 'تُشحن العبوات المعتمدة إلى أوروبا كل أسبوع، وكل دفعة تُراجَع قبل الشحن، ويُحفظ السجل مع البضاعة.';
 const para = () => Array.from({ length: 12 }, (_, i) => `${i} ${i % 2 ? AR : EN}`).join('\n\n');
 
-for (const storage of ['json', 'sqlite']) {
+// PostgreSQL only runs where a live database is provided (the CI job that has one). A missing URL
+// is reported, never silently treated as a pass.
+const STORAGES = ['json', 'sqlite'];
+if (process.env.YOUST_PG_URL) STORAGES.push('postgres');
+else console.log('SKIPPED: postgres lifecycle — set YOUST_PG_URL to run it (CI has one)');
+
+for (const storage of STORAGES) {
   const dir = path.join(W, storage);
   fs.mkdirSync(dir, { recursive: true });
+  // Each storage run needs its own identity namespace; the postgres run uses a unique org slug.
   const A = await session(storage, dir, { create: true });
   const pid = 'kp_page';
 

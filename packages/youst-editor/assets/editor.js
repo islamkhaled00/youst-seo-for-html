@@ -10,6 +10,7 @@
       signIn: 'دخول', needLogin: 'سجّل الدخول للمتابعة إلى المحرّر.', mfa: 'هذا الحساب يحتاج العامل الثاني — أكمل الدخول من لوحة الإدارة.',
       sites: 'الموقع', pages: 'الصفحة', noSites: 'لا يوجد موقع متاح لهذا الحساب.', noPages: 'لا صفحات في هذا الموقع بعد.',
       keyphrase: 'العبارة المفتاحية', keyphraseHint: 'العبارة التي تريد ترتيب الصفحة عليها', title: 'عنوان SEO', slug: 'الرابط (slug)',
+      moreKeyphrases: 'عبارات إضافية', moreKeyphrasesHint: 'عبارة في كل سطر: العبارة | مرادف، مرادف',
       description: 'وصف الميتا', content: 'المحتوى الذي يُحلَّل', contentHint: 'يُرسل للتحليل فقط ولا يُحفظ',
       chars: 'حرفًا', over: 'أطول من الموصى به', seoScore: 'SEO', readabilityScore: 'قابلية القراءة',
       tabSeo: 'تحليل SEO', tabReadability: 'قابلية القراءة', noAnalysis: 'لا تحليل بعد — اكتب العبارة المفتاحية والمحتوى.',
@@ -38,6 +39,7 @@
       description: 'Meta description', content: 'Content under analysis', contentHint: 'Sent for analysis only, never saved',
       chars: 'characters', over: 'longer than recommended', seoScore: 'SEO', readabilityScore: 'Readability',
       tabSeo: 'SEO analysis', tabReadability: 'Readability', noAnalysis: 'No analysis yet — add a keyphrase and content.',
+      moreKeyphrases: 'Additional keyphrases', moreKeyphrasesHint: 'One per line: phrase | synonym, synonym',
       recs: 'Actionable recommendations', noRecs: 'No recommendations: every scored check is green.',
       preview: 'Search appearance', desktop: 'Desktop', mobile: 'Mobile',
       save: 'Save', saving: 'Saving…', saved: 'Saved', unsaved: 'Unsaved changes', discard: 'Discard changes',
@@ -60,7 +62,7 @@
   var state = {
     lang: root.getAttribute('data-lang') === 'en' ? 'en' : 'ar',
     csrf: '', user: null, sites: [], site: null, pages: [], pageId: null, record: null,
-    fields: { keyphrase: '', title: '', slug: '', description: '' }, content: '',
+    fields: { keyphrase: '', title: '', slug: '', description: '' }, content: '', extraKeyphrases: [],
     analysis: null, analysisSeq: 0, analysisTimer: null, analysisInFlight: null,
     tab: 'seo', preview: 'desktop', dirty: false, saving: false, revs: [], error: '', notice: '', conflict: false,
     settings: null, settingsDraft: null, settingsOpen: false, settingsDirty: false, settingsSaving: false,
@@ -146,6 +148,21 @@
     return out;
   }
 
+  /** `phrase | syn1, syn2` per line: the storage format, kept deliberately boring. */
+  function parseKeyphrases(text) {
+    return String(text || '').split('\n').map(function (line) { return line.trim(); }).filter(Boolean).map(function (line) {
+      var parts = line.split('|');
+      var phrase = (parts.shift() || '').trim();
+      var synonyms = parts.join('|').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      return { phrase: phrase, synonyms: synonyms };
+    }).filter(function (k) { return k.phrase; });
+  }
+  function formatKeyphrases(list) {
+    return (list || []).map(function (k) {
+      return k.phrase + (k.synonyms && k.synonyms.length ? ' | ' + k.synonyms.join(', ') : '');
+    }).join('\n');
+  }
+
   function fieldsHtml() {
     var f = state.fields;
     var rec = state.record || {};
@@ -155,6 +172,7 @@
       + '<span class="ye-pill" data-rating="feedback">v' + esc(rec.version == null ? '—' : rec.version) + '</span></header>'
       + '<div class="ye-body">'
       + field('keyphrase', t('keyphrase'), 'text', f.keyphrase, t('keyphraseHint'))
+      + textarea('keyphrases', t('moreKeyphrases'), formatKeyphrases(state.extraKeyphrases), null, null, t('moreKeyphrasesHint'))
       + field('title', t('title'), 'text', f.title, null, titleLen, 60)
       + field('slug', t('slug'), 'text', f.slug, null, null, null, 'ye-code')
       + textarea('description', t('description'), f.description, descLen, 160)
@@ -477,6 +495,7 @@
   function onFieldInput(e) {
     var el = e.target, name = el.getAttribute('data-f');
     if (name === 'content') state.content = el.value;
+    else if (name === 'keyphrases') state.extraKeyphrases = parseKeyphrases(el.value);
     else state.fields[name] = el.value;
     if (name === 'description' || name === 'content') {
       var counter = root.querySelector('[data-count="' + name + '"]');
@@ -515,7 +534,8 @@
     state.analysisInFlight = ctrl;
     var body = {
       content: state.content, keyphrase: state.fields.keyphrase, title: state.fields.title,
-      description: state.fields.description, slug: state.fields.slug, lang: state.lang === 'en' ? 'en' : 'ar'
+      description: state.fields.description, slug: state.fields.slug, lang: state.lang === 'en' ? 'en' : 'ar',
+      keyphrases: state.extraKeyphrases
     };
     api('/websites/' + encodeURIComponent(state.site) + '/pages/' + encodeURIComponent(state.pageId) + '/analysis',
       { method: 'POST', body: body, signal: ctrl ? ctrl.signal : undefined })
@@ -596,6 +616,10 @@
         keyphrase: rec.keyphrase || '', title: rec.title || '',
         slug: rec.slug || (rec.url || '').replace(/^\//, ''), description: rec.description || ''
       };
+      // Persisted extra keyphrases load with the record, so editing continues where the last save left off.
+      state.extraKeyphrases = Array.isArray(rec.keyphrases) ? rec.keyphrases.map(function (k) {
+        return { phrase: k.phrase || '', synonyms: (k.synonyms || []).slice() };
+      }).filter(function (k) { return k.phrase; }) : [];
       state.content = rec.content || rec.text || '';
       state.conflict = false; state.error = ''; state.notice = '';
       setDirty(false);
@@ -700,7 +724,7 @@
     if (version != null) headers['if-match'] = '"v' + version + '"';
     api('/websites/' + encodeURIComponent(state.site) + '/pages/' + encodeURIComponent(state.pageId), {
       method: 'PUT', headers: headers,
-      body: { title: state.fields.title, description: state.fields.description, keyphrase: state.fields.keyphrase, slug: state.fields.slug }
+      body: { title: state.fields.title, description: state.fields.description, keyphrase: state.fields.keyphrase, keyphrases: state.extraKeyphrases, slug: state.fields.slug }
     }).then(function (r) {
       state.saving = false;
       if (r.status === 409) {                                        // never overwrite a newer revision

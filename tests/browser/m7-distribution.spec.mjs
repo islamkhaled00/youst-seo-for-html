@@ -180,3 +180,35 @@ for (const [lang, cases] of Object.entries(CASES)) {
     });
   });
 }
+
+test.describe('multiple keyphrases in the editor', () => {
+  test('enter, analyse, save, reload and restore', async ({ page }) => {
+    await openEditor(page, 'en');
+    await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 8));
+    await typeInto(page, '#ye-keyphrase', 'PET bottles');
+    await typeInto(page, '#ye-keyphrases', 'bottling line | filling, line\npackaging supplier');
+
+    // The group analysis includes the primary plus both extras.
+    await expect(page.locator('[data-finding=keyphrase]')).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.locator('[data-finding=keyphrase][data-kp="packaging supplier"]')).toHaveCount(1);
+    await expect(page.locator('[data-finding=keyphrase][data-kp="bottling line"]')).toHaveCount(1);
+    await page.screenshot({ path: path.join(EVIDENCE, 'en-multiple-keyphrases.png') });
+
+    // Save, then reload from the server: the list must come back with its synonyms.
+    await page.locator('[data-action=save]').first().click();
+    await expect(page.locator('[data-el=status]')).not.toHaveText(/saving/i, { timeout: 30_000 });
+    await page.reload();
+    await expect(page.locator('#ye-content')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('#ye-keyphrases')).toHaveValue(/bottling line \| filling, line/);
+    await expect(page.locator('#ye-keyphrases')).toHaveValue(/packaging supplier/);
+
+    // Edit the extras and confirm the analysis follows the edit.
+    await typeInto(page, '#ye-keyphrases', 'packaging supplier | supplier, vendor');
+    await expect(page.locator('[data-finding=keyphrase][data-kp="packaging supplier"]')).toHaveCount(1);
+    await page.locator('[data-action=save]').first().click();
+    await expect(page.locator('[data-el=status]')).not.toHaveText(/saving/i, { timeout: 30_000 });
+    await page.reload();
+    await expect(page.locator('#ye-keyphrases')).toHaveValue(/packaging supplier \| supplier, vendor/);
+    await page.screenshot({ path: path.join(EVIDENCE, 'en-multiple-keyphrases-restored.png') });
+  });
+});
