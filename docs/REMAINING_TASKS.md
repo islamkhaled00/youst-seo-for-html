@@ -178,3 +178,27 @@ node tests/m2-mfa-http.test.mjs          # 10/10
 ## الخطوة التالية الفورية
 
 **Gate 2.2:** مؤسستان بموارد SEO حقيقية على قاعدة واحدة بدور `youst_runtime` (عزل قراءة/كتابة + 404)، ثم 2.3 تزامن SEO عبر HTTP (409 عند `ECONFLICT`).
+
+## M6 — إطار العمل والمحوّلات (حالة القبول الفعلية)
+
+| البند | الحالة | الدليل |
+|---|---|---|
+| Express (تثبيت + HTML) | **PASS** | `m6-runtime` — `<title>Home | Client</title>` من خادم حقيقي |
+| Next App Router (build + HTML) | **PASS** | `m6-runtime` — `Home | Client` |
+| Next Pages Router (SSG/SSR/ISR + rollback) | **PASS** | `m6-pages-runtime` 8/8 |
+| Static + `youst apply` | **PASS** | `APPLIED · changed 1` → العنوان المحلول |
+| حزم مستقلة (npm pack) | **PASS** | `m6-packaged` 6/6 |
+| دورة المثبِّت (ترقية/نسخ احتياطي/استرجاع/إزالة) | **PASS** | `m6-installer-lifecycle` 7/7 |
+| إدارة الكاش | **PASS** | `m6-cache` 11/11 |
+| ISR + استرجاع المراجعة (HTML) | **PASS** | `m6-isr` 8/8 |
+| واجهة المحرّر عربي/إنجليزي | **PASS** | لقطات `docs/evidence/m6/` |
+| استرجاع المراجعة من الواجهة | **PASS** | modal → confirm → 8→9 مراجعة + HTML مُسترجع |
+| **Task 6 على PostgreSQL بمتصفح** | **NOT VERIFIED** | لا Docker محلياً؛ لم يُشغَّل في CI بعد |
+| **تكامل الكاش داخل المسار الحيّ** | **NOT VERIFIED** | مُثبت على مستوى المصدر فقط |
+| **مصفوفة الصلاحيات على PostgreSQL في CI** | **PARTIAL** | 6 فحوص نجحت في CI؛ الخطوة غير موصولة |
+| تكامل WordPress وقت التشغيل | **NOT VERIFIED** | fixtures + `php -l` فقط |
+| multi-instance | معطّل | حتى قبول WP-D |
+
+### ملاحظات تنفيذ
+- الـCLI يُستدعى دائماً عبر `main()` أو `bin/youst.mjs`؛ تشغيل `src/index.mjs` مباشرةً ينفّذ لا شيء (لا يوجد self-execute guard) — هذا سبب إنذارين سابقين.
+- النجاح في اختبارات التكامل يُقاس بتغيّر المخرجات (HTML/المخزن)، لا بـ exit code.
