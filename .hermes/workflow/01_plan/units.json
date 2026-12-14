@@ -1,0 +1,101 @@
+{
+  "units": [
+    {
+      "id": "u2-runtime",
+      "role": "implementer",
+      "milestone": "M7",
+      "priority": "P0",
+      "owns": [
+        "packages/youst-core/src/lib/independent-analysis.mjs",
+        "packages/youst-core/src/index.mjs",
+        "server/api-v1.mjs",
+        "packages/youst-cli/src/**",
+        "tests/m7-independent-runtime.test.mjs"
+      ],
+      "accept": [
+        "node tests/m7-independent-runtime.test.mjs"
+      ],
+      "skills": [
+        "systematic-debugging"
+      ],
+      "tools": [
+        "node"
+      ]
+    },
+    {
+      "id": "u4-content-intel",
+      "role": "implementer",
+      "milestone": "M7",
+      "priority": "P0",
+      "owns": [
+        "packages/youst-core/src/lib/content-intel.mjs",
+        "tests/m7-content-intel.test.mjs"
+      ],
+      "accept": [
+        "node tests/m7-content-intel.test.mjs"
+      ],
+      "skills": [],
+      "tools": [
+        "node"
+      ]
+    },
+    {
+      "id": "m6-pg-browser",
+      "role": "implementer",
+      "milestone": "M6",
+      "priority": "P0",
+      "owns": [
+        "tests/browser/pg-persistence.spec.mjs",
+        "playwright.config.mjs",
+        ".github/workflows/ci.yml",
+        "scripts/seed-pw-postgres.mjs"
+      ],
+      "accept": [
+        "npx playwright test tests/browser/pg-persistence.spec.mjs"
+      ],
+      "skills": [
+        "webapp-testing"
+      ],
+      "tools": [
+        "node",
+        "npx"
+      ]
+    },
+    {
+      "id": "m6-cache",
+      "role": "implementer",
+      "milestone": "M6",
+      "priority": "P0",
+      "owns": [
+        "tests/m6-cache-live.test.mjs",
+        "packages/youst-adapters/src/**"
+      ],
+      "accept": [
+        "node tests/m6-cache-live.test.mjs"
+      ],
+      "skills": [],
+      "tools": [
+        "node"
+      ]
+    },
+    {
+      "id": "aud",
+      "role": "auditor",
+      "milestone": "M7",
+      "priority": "P1",
+      "owns": [
+        "04_audit/**"
+      ],
+      "accept": [
+        "node -e \"const fs=require('fs');process.exit(fs.existsSync('04_audit/audit.md')?0:1)\""
+      ],
+      "skills": [
+        "webapp-testing"
+      ],
+      "tools": [
+        "node",
+        "gh"
+      ]
+    }
+  ]
+}

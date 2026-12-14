@@ -1,0 +1,23 @@
+{
+  "schema": "delivery-workflow/state@1",
+  "project": "Youst SEO — M6/M7 acceptance and runtime independence",
+  "base": "main",
+  "gate": "npm run test:all",
+  "phase": 3,
+  "createdAt": "2026-12-14T20:38:52.557Z",
+  "history": [
+    {
+      "phase": 1,
+      "name": "plan",
+      "at": "2026-12-14T20:40:21.844Z",
+      "check": "pass"
+    },
+    {
+      "phase": 2,
+      "name": "approve",
+      "at": "2026-12-14T20:40:39.295Z",
+      "check": "pass"
+    }
+  ],
+  "done": false
+}
