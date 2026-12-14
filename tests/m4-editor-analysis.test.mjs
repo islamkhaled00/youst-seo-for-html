@@ -10,7 +10,10 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m4-'));
-const env = { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' };
+// This suite pins the LEGACY engine's contract (its check list, ratings and texts). The shipped
+// path now answers from the independent engine, whose checks are deliberately empty, so the legacy
+// engine is enabled explicitly here — the switch disappears with the dependency in u3.
+const env = { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test', YOUST_LEGACY_ENGINE: '1' };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const srv = await startServer({ env });
