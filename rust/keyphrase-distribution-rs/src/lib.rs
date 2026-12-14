@@ -1,0 +1,316 @@
+//! Keyphrase distribution — an independent YOUST assessment.
+//!
+//! Deliberately not a translation of any third-party implementation: the region model, the
+//! thresholds and the wording are defined here, from the product requirement "is the keyphrase
+//! present throughout the text, or only in one place?".
+//!
+//! Evidence model: the document is split into regions (paragraphs and headings). A region is a
+//! hit when it contains the keyphrase as a whole phrase. The assessment then reports one of four
+//! states plus a 0–100 score and actionable advice in Arabic and English.
+//!
+//! Sources are listed in PROVENANCE.md; this file contains no third-party copy.
+
+#![forbid(unsafe_code)]
+
+use std::collections::HashMap;
+
+/// Minimum word count for the assessment to be meaningful. Below this, the honest answer is
+/// "not applicable": two paragraphs cannot demonstrate a distribution.
+pub const MIN_WORDS: usize = 150;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DistributionState {
+    NotApplicable,
+    Missing,
+    Concentrated,
+    Uneven,
+    Even,
+}
+
+impl DistributionState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DistributionState::NotApplicable => "not_applicable",
+            DistributionState::Missing => "missing",
+            DistributionState::Concentrated => "concentrated",
+            DistributionState::Uneven => "uneven",
+            DistributionState::Even => "even",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Distribution {
+    pub state: DistributionState,
+    pub score: u8,
+    /// Regions that contain the keyphrase / regions considered.
+    pub regions_with_hit: usize,
+    pub regions_total: usize,
+    /// Share of all hits that fall inside the busiest single region, 0–100.
+    pub busiest_share: u8,
+    pub hits: usize,
+    pub words: usize,
+}
+
+impl Distribution {
+    /// Recommendation in the requested language. Original wording.
+    pub fn recommendation(&self, lang: &str) -> String {
+        let ar = lang.eq_ignore_ascii_case("ar");
+        match self.state {
+            DistributionState::NotApplicable => {
+                if ar {
+                    "النص أقصر من أن يُقاس توزيع العبارة عليه؛ اكتب محتوى أطول قبل الحكم.".to_string()
+                } else {
+                    "The text is too short to judge keyphrase distribution; write more content first."
+                        .to_string()
+                }
+            }
+            DistributionState::Missing => {
+                if ar {
+                    "العبارة المفتاحية غير موجودة في النص؛ أدخلها في مقدمة الصفحة وأحد العناوين الفرعية."
+                        .to_string()
+                } else {
+                    "The keyphrase does not appear in the text; add it to the introduction and one subheading."
+                        .to_string()
+                }
+            }
+            DistributionState::Concentrated => {
+                if ar {
+                    format!(
+                        "العبارة متركزة في فقرة واحدة ({}% من التكرارات)؛ وزّعها على فقرات أخرى دون حشو.",
+                        self.busiest_share
+                    )
+                } else {
+                    format!(
+                        "The keyphrase is concentrated in one paragraph ({}% of its occurrences); spread it across other sections without stuffing.",
+                        self.busiest_share
+                    )
+                }
+            }
+            DistributionState::Uneven => {
+                if ar {
+                    format!(
+                        "العبارة موجودة في {}/{} من الأقسام؛ أضفها إلى قسم آخر على الأقل.",
+                        self.regions_with_hit, self.regions_total
+                    )
+                } else {
+                    format!(
+                        "The keyphrase appears in {}/{} sections; add it to at least one more.",
+                        self.regions_with_hit, self.regions_total
+                    )
+                }
+            }
+            DistributionState::Even => {
+                if ar {
+                    "العبارة موزّعة توزيعاً جيداً على أقسام النص؛ حافظ على هذا التوازن دون تكرار زائد."
+                        .to_string()
+                } else {
+                    "The keyphrase is well distributed across the text; keep the balance without overusing it."
+                        .to_string()
+                }
+            }
+        }
+    }
+}
+
+/// Arabic normalisation that must not merge distinct words:
+/// tatweel is removed, diacritics are removed, alef variants are folded to bare alef,
+/// alef maqsura is folded to ya, and ta marbuta is *kept* (folding it would merge real words).
+pub fn normalize_arabic(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut prev_space = false;
+    for ch in input.chars() {
+        let folded = match ch {
+            '\u{0640}' => continue,                    // tatweel
+            '\u{064B}'..='\u{065F}' => continue,       // harakat
+            '\u{0670}' => continue,                    // superscript alef
+            '\u{0622}' | '\u{0623}' | '\u{0625}' => '\u{0627}', // alef variants → alef
+            '\u{0649}' | '\u{06CC}' => '\u{064A}',     // alef maqsura / farsi yeh → ya
+            _ => ch,
+        };
+        if folded.is_whitespace() || folded == '\u{00A0}' {
+            if !prev_space && !out.is_empty() {
+                out.push(' ');
+            }
+            prev_space = true;
+            continue;
+        }
+        prev_space = false;
+        for lower in folded.to_lowercase() {
+            out.push(lower);
+        }
+    }
+    out.trim_end().to_string()
+}
+
+fn normalize(input: &str, lang: &str) -> String {
+    if lang.eq_ignore_ascii_case("ar") {
+        normalize_arabic(input)
+    } else {
+        input.to_lowercase()
+    }
+}
+
+/// Whole-phrase, Unicode-aware containment. Boundaries are word boundaries so "pet" does not
+/// match "petrol" and Arabic phrases match across whitespace variants.
+pub fn contains_phrase(haystack_norm: &str, needle_norm: &str) -> bool {
+    if needle_norm.is_empty() {
+        return false;
+    }
+    let mut from = 0usize;
+    while let Some(pos) = haystack_norm[from..].find(needle_norm) {
+        let start = from + pos;
+        let end = start + needle_norm.len();
+        let before_ok = haystack_norm[..start]
+            .chars()
+            .next_back()
+            .map_or(true, |c| !c.is_alphanumeric());
+        let after_ok = haystack_norm[end..]
+            .chars()
+            .next()
+            .map_or(true, |c| !c.is_alphanumeric());
+        if before_ok && after_ok {
+            return true;
+        }
+        from = start + needle_norm.chars().next().map_or(1, |c| c.len_utf8());
+        if from >= haystack_norm.len() {
+            break;
+        }
+    }
+    false
+}
+
+fn count_occurrences(haystack_norm: &str, needle_norm: &str) -> usize {
+    if needle_norm.is_empty() {
+        return 0;
+    }
+    let mut count = 0usize;
+    let mut from = 0usize;
+    while let Some(pos) = haystack_norm[from..].find(needle_norm) {
+        let start = from + pos;
+        let end = start + needle_norm.len();
+        let before_ok = haystack_norm[..start]
+            .chars()
+            .next_back()
+            .map_or(true, |c| !c.is_alphanumeric());
+        let after_ok = haystack_norm[end..]
+            .chars()
+            .next()
+            .map_or(true, |c| !c.is_alphanumeric());
+        if before_ok && after_ok {
+            count += 1;
+        }
+        from = end.max(start + 1);
+        if from >= haystack_norm.len() {
+            break;
+        }
+    }
+    count
+}
+
+/// Split the document into regions: paragraphs separated by blank lines, plus headings.
+pub fn regions(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in text.split('\n') {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let stripped = line.trim_start_matches('#').trim();
+        if !stripped.is_empty() {
+            out.push(stripped.to_string());
+        }
+    }
+    out
+}
+
+pub fn count_words(text: &str) -> usize {
+    text.split(|c: char| c.is_whitespace() || c == '،' || c == '؛' || c == ',' || c == ';')
+        .filter(|w| w.chars().any(|c| c.is_alphanumeric()))
+        .count()
+}
+
+/// The assessment itself.
+pub fn assess(text: &str, keyphrase: &str, lang: &str) -> Distribution {
+    let words = count_words(text);
+    let key_norm = normalize(keyphrase.trim(), lang);
+    let regions = regions(text);
+    let total = regions.len();
+
+    if words < MIN_WORDS || total < 2 || key_norm.is_empty() {
+        return Distribution {
+            state: DistributionState::NotApplicable,
+            score: 0,
+            regions_with_hit: 0,
+            regions_total: total,
+            busiest_share: 0,
+            hits: 0,
+            words,
+        };
+    }
+
+    let mut per_region: Vec<usize> = Vec::with_capacity(total);
+    for region in &regions {
+        per_region.push(count_occurrences(&normalize(region, lang), &key_norm));
+    }
+    let hits: usize = per_region.iter().sum();
+    let with_hit = per_region.iter().filter(|n| **n > 0).count();
+
+    if hits == 0 {
+        return Distribution {
+            state: DistributionState::Missing,
+            score: 0,
+            regions_with_hit: 0,
+            regions_total: total,
+            busiest_share: 0,
+            hits: 0,
+            words,
+        };
+    }
+
+    let busiest = *per_region.iter().max().unwrap_or(&0);
+    let busiest_share = u8::try_from((busiest * 100) / hits).unwrap_or(100);
+    let coverage = (with_hit * 100) / total;
+
+    // Concentrated: one region carries most of the occurrences.
+    // Uneven: it appears, but covers less than half of the regions.
+    // Even: covers at least half and no single region dominates.
+    let state = if busiest_share >= 60 {
+        DistributionState::Concentrated
+    } else if coverage < 50 {
+        DistributionState::Uneven
+    } else {
+        DistributionState::Even
+    };
+
+    let coverage_u8 = u8::try_from(coverage).unwrap_or(100);
+    let score = match state {
+        DistributionState::Even => 100u8.saturating_sub(100u8.saturating_sub(coverage_u8).min(30)),
+        DistributionState::Uneven => 40 + (coverage_u8 / 2).min(20),
+        DistributionState::Concentrated => 35,
+        _ => 0,
+    };
+
+    Distribution {
+        state,
+        score,
+        regions_with_hit: with_hit,
+        regions_total: total,
+        busiest_share,
+        hits,
+        words,
+    }
+}
+
+/// Keyphrase results for several phrases at once (primary + related + synonyms).
+pub fn assess_many(text: &str, keyphrases: &[String], lang: &str) -> HashMap<String, Distribution> {
+    let mut out = HashMap::new();
+    for kp in keyphrases {
+        let key = kp.trim().to_string();
+        if key.is_empty() || out.contains_key(&key) {
+            continue;
+        }
+        out.insert(key.clone(), assess(text, &key, lang));
+    }
+    out
+}
