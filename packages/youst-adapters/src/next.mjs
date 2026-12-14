@@ -20,14 +20,18 @@ const robotsValue = (r) => {
 };
 
 /** App Router: `export const generateMetadata = appMetadata({ source })`. */
-export function appMetadata({ source, metadataBase = null, pathFor = null }) {
+export function appMetadata({ source, metadataBase = null, pathFor = null, title = null }) {
   assertAdapter(source, 'metadata source');
   return async function generateMetadata(props = {}) {
     const params = props.params || {};
     // The route prefix is not derivable from params (a [slug] can live under /product/),
     // so the app may supply pathFor; otherwise we fall back to the param-derived path.
     const url = props.url || (typeof pathFor === 'function' ? pathFor(params, props) : urlFor(params, props));
-    const resolved = await source.resolve({ url, generated: { title: props.title || '', description: props.description || '' } });
+    // The metadata hook never sees the rendered body, so the page title must be supplied:
+    // a string, or a function of params. Without it %%title%% renders empty and the template
+    // collapses to the site name.
+    const pageTitle = typeof title === 'function' ? title(params, props) : (title || props.title || '');
+    const resolved = await source.resolve({ url, generated: { title: pageTitle, description: props.description || '' } });
     if (!resolved) return { title: 'Not found' };
     const meta = {
       title: resolved.title.value || undefined,

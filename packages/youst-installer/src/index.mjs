@@ -193,10 +193,10 @@ const ADAPTER_NEXT_APP = () => `// App Router: export this from app/**/page.js
 import { appMetadata } from '@youst/adapters';
 import { metadataSource } from './youst.mjs';
 
-export function youstMetadata(pathFor) {
+export function youstMetadata(pathFor, title) {
   return async function generateMetadata(props) {
     const source = await metadataSource();
-    return appMetadata({ source, pathFor })(props);
+    return appMetadata({ source, pathFor, title })(props);
   };
 }
 `;

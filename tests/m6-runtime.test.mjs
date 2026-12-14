@@ -104,8 +104,16 @@ try {
     });
     await install(dir, 'static');
     await seed(dir);
-    const cli = path.join(dir, 'node_modules/@youst/cli/src/index.mjs');
-    execFileSync(process.execPath, [cli, 'apply', '--site', path.join(dir, 'dist'), '--store', path.join(dir, '.youst/data'), '--base', 'https://client.test'], { cwd: dir, encoding: 'utf8' });
+    // Run the installed CLI through its own entry point (importing the file directly does
+    // nothing: the module has no self-execute guard, which is what produced an empty run).
+    const cliEntry = pathToFileURL(path.join(dir, 'node_modules/@youst/cli/src/index.mjs')).href;
+    const script = [
+      "import { main } from " + JSON.stringify(cliEntry) + ";",
+      "const code = await main(['apply', '--site', " + JSON.stringify(path.join(dir, 'dist')) + ", '--store', " + JSON.stringify(path.join(dir, '.youst/data')) + ", '--base', 'https://client.test']);",
+      "console.log('EXIT ' + code);",
+    ].join('\n');
+    const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: dir, encoding: 'utf8' });
+    console.log('    apply: ' + out.split('\n').filter((l) => l.trim()).slice(0, 3).join(' | '));
     const html = fs.readFileSync(path.join(dir, 'dist/index.html'), 'utf8');
     const title = titleOf(html);
     if (title === 'Home | Client') console.log('    static: ' + title);
@@ -119,7 +127,7 @@ try {
       'app/layout.jsx': 'export default function L({ children }) { return (<html lang="en"><body>{children}</body></html>); }\n',
       'app/page.jsx': [
         "import { youstMetadata } from '../.youst/adapters/next-app.mjs';",
-        "export const generateMetadata = youstMetadata(() => '/');",
+        "export const generateMetadata = youstMetadata(() => '/', 'Home');",
         "export default function P() { return (<main><h1>Home</h1><p>App Router page served by the installed product.</p></main>); }",
       ].join('\n'),
     }, { next: '15.5.29', react: '19.3.1', 'react-dom': '19.3.1' });
