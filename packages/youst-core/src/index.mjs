@@ -111,6 +111,8 @@ export const localizeAnalysis = (result, lang) => i18n.localize(result, lang);
 /** The editor's own hint for a check id, in the requested language. */
 export const analysisHint = (id, lang) => i18n.hintFor(id, lang);
 
+export * as contentIntel from './lib/content-intel.mjs';
+
 /** Site-wide audit (duplicates, orphans, thin content, noindex, sitemap coverage…). */
 export { crossAudit as auditSite } from './lib/cross.mjs';
 
