@@ -694,6 +694,10 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       page: { id: rec.id, url: rec.url || null, websiteId: p.wid },
       language: lang,
       direction: lang === 'ar' ? 'rtl' : 'ltr',
+      // The route builds the response explicitly, so the independent assessment has to be
+      // part of that object — mutating `out` upstream is not enough.
+      distribution: out.distribution || null,
+      feature: out.premium || null,
       input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
       scores: {
         seo: { score: out.scores.seo, rating: scoreRating(out.scores.seo) },
