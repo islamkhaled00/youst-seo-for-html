@@ -135,7 +135,9 @@ for (const storage of STORAGES) {
     const target = rows.find((r) => JSON.stringify(r).includes('changed later')) || rows[0];
     // Revision rows carry the id under different names per store (json/sqlite: id, postgres:
     // revision_id), so read them all rather than assuming one.
-    const targetId = target.id || target.revisionId || target.revision_id || target.revId;
+    // Prefer the revision's own id: `id` inside a revision record is the PAGE id, and sending
+    // that asks the API for a revision that cannot exist.
+    const targetId = target.revisionId || target.revision_id || target.revId || target.id;
     assert.ok(targetId, 'revision id not found in ' + JSON.stringify(Object.keys(target || {})));
     const rb = await A.call(`websites/${A.wid}/pages/${pid}/rollback`, { method: 'POST', body: { revisionId: targetId } });
     assert.ok([200, 201].includes(rb.status), JSON.stringify(rb.json).slice(0, 200));
