@@ -7,11 +7,13 @@
   "exports": {
     ".": "./src/index.mjs",
     "./engine/*": "./src/engine/*",
-    "./lib/*": "./src/lib/*"
+    "./lib/*": "./src/lib/*",
+    "./lib/keyphrase-distribution-wasm": "./src/lib/keyphrase-distribution-wasm.mjs"
   },
   "files": [
     "src",
-    "README.md"
+    "README.md",
+    "wasm"
   ],
   "keywords": [
     "seo",

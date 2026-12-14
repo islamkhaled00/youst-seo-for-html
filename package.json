@@ -87,7 +87,8 @@
     "test:m7-wasm": "node tests/m7-wasm.test.mjs",
     "test:m7-distribution": "node tests/m7-distribution-integration.test.mjs",
     "test:m7-distribution-http": "node tests/m7-distribution-http.test.mjs",
-    "test:m7-distribution-scoring": "node tests/m7-distribution-scoring.test.mjs"
+    "test:m7-distribution-scoring": "node tests/m7-distribution-scoring.test.mjs",
+    "test:m7-distribution-package": "node tests/m7-distribution-package.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",

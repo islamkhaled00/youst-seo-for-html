@@ -30,3 +30,4 @@ pnpm-lock.yaml
 
 # rust build output
 rust/**/target/
+packages/youst-core/*.tgz

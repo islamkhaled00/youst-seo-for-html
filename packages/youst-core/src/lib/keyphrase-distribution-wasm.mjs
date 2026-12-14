@@ -8,13 +8,21 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 let instancePromise = null;
 
 /** Load the prebuilt artifact once per process. No compiler needed at runtime. */
 export async function loadDistributionWasm(file = null) {
   if (!file && instancePromise) return instancePromise;
-  const wasmPath = file || path.join(process.cwd(), 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm');
+  // Packaged path first: the artifact ships inside @youst/core/wasm, so an installed package must
+  // never depend on the development workspace. The repository path stays as a dev fallback.
+  const wasmPath = file || [
+    path.resolve(HERE, '../../wasm/youst_keyphrase_distribution.wasm'),
+    path.join(process.cwd(), 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm'),
+  ].find((candidate) => fs.existsSync(candidate)) || path.resolve(HERE, '../../wasm/youst_keyphrase_distribution.wasm');
   if (!fs.existsSync(wasmPath)) throw Object.assign(new Error('wasm artifact not built: ' + wasmPath), { code: 'ENOWASM' });
   const bytes = fs.readFileSync(wasmPath);
   const load = WebAssembly.instantiate(bytes, {}).then(({ instance }) => instance);
