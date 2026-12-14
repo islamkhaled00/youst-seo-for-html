@@ -27,7 +27,10 @@ export { loadWidths, widthOf, verdict as widthVerdict } from './lib/title-width.
 export { pageRow, listSitePages } from './lib/page-row.mjs';
 
 /** Analyse one page (same contract as the admin editor and the CLI). */
-export const analyzePage = (html, options = {}) => entry.analyze(html, options);
+// The engine takes a third `mode` argument ({ premium }) that the public API never forwarded,
+// so every premium assessment was silently unreachable — including keyphraseDistribution.
+export const analyzePage = (html, options = {}) =>
+  entry.analyze(html, options, Object.assign({ premium: options.premium === true }, options.mode || {}));
 
 /** Read the SEO fields that are actually in the markup. */
 export const readFields = (html) => entry.readFields(html);
