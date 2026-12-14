@@ -119,6 +119,8 @@ export function nextAdapter(opts) {
     adapter: 'next-app',
     resolve: (a) => source.resolve(a),
     invalidate: (u) => source.invalidate(u),
+    // A revalidation hook needs this: flush AND re-open the store (see contract.mjs).
+    reload: (u) => source.reload(u),
     generateMetadata: appMetadata(opts),
     getStaticProps: pagesProps(opts),
     getStaticPaths: (urls) => staticPathsFrom({ source, urls }),
