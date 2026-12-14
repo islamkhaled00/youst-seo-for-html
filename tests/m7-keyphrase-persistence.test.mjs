@@ -133,7 +133,11 @@ for (const storage of STORAGES) {
     const revs = await A.call(`websites/${A.wid}/pages/${pid}/revisions`);
     const rows = revs.json.rows || revs.json.revisions || [];
     const target = rows.find((r) => JSON.stringify(r).includes('changed later')) || rows[0];
-    const rb = await A.call(`websites/${A.wid}/pages/${pid}/rollback`, { method: 'POST', body: { revisionId: target.id || target.revisionId } });
+    // Revision rows carry the id under different names per store (json/sqlite: id, postgres:
+    // revision_id), so read them all rather than assuming one.
+    const targetId = target.id || target.revisionId || target.revision_id || target.revId;
+    assert.ok(targetId, 'revision id not found in ' + JSON.stringify(Object.keys(target || {})));
+    const rb = await A.call(`websites/${A.wid}/pages/${pid}/rollback`, { method: 'POST', body: { revisionId: targetId } });
     assert.ok([200, 201].includes(rb.status), JSON.stringify(rb.json).slice(0, 200));
     const after = (await A.call(`websites/${A.wid}/pages/${pid}`)).json.record;
     assert.ok(Array.isArray(after.keyphrases));
