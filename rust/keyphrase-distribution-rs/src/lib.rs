@@ -59,7 +59,8 @@ impl Distribution {
         match self.state {
             DistributionState::NotApplicable => {
                 if ar {
-                    "النص أقصر من أن يُقاس توزيع العبارة عليه؛ اكتب محتوى أطول قبل الحكم.".to_string()
+                    "النص أقصر من أن يُقاس توزيع العبارة عليه؛ اكتب محتوى أطول قبل الحكم."
+                        .to_string()
                 } else {
                     "The text is too short to judge keyphrase distribution; write more content first."
                         .to_string()
@@ -121,11 +122,11 @@ pub fn normalize_arabic(input: &str) -> String {
     let mut prev_space = false;
     for ch in input.chars() {
         let folded = match ch {
-            '\u{0640}' => continue,                    // tatweel
-            '\u{064B}'..='\u{065F}' => continue,       // harakat
-            '\u{0670}' => continue,                    // superscript alef
+            '\u{0640}' => continue,                             // tatweel
+            '\u{064B}'..='\u{065F}' => continue,                // harakat
+            '\u{0670}' => continue,                             // superscript alef
             '\u{0622}' | '\u{0623}' | '\u{0625}' => '\u{0627}', // alef variants → alef
-            '\u{0649}' | '\u{06CC}' => '\u{064A}',     // alef maqsura / farsi yeh → ya
+            '\u{0649}' | '\u{06CC}' => '\u{064A}',              // alef maqsura / farsi yeh → ya
             _ => ch,
         };
         if folded.is_whitespace() || folded == '\u{00A0}' {
@@ -164,11 +165,11 @@ pub fn contains_phrase(haystack_norm: &str, needle_norm: &str) -> bool {
         let before_ok = haystack_norm[..start]
             .chars()
             .next_back()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         let after_ok = haystack_norm[end..]
             .chars()
             .next()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         if before_ok && after_ok {
             return true;
         }
@@ -192,11 +193,11 @@ fn count_occurrences(haystack_norm: &str, needle_norm: &str) -> usize {
         let before_ok = haystack_norm[..start]
             .chars()
             .next_back()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         let after_ok = haystack_norm[end..]
             .chars()
             .next()
-            .map_or(true, |c| !c.is_alphanumeric());
+            .is_none_or(|c| !c.is_alphanumeric());
         if before_ok && after_ok {
             count += 1;
         }
@@ -284,8 +285,11 @@ pub fn assess(text: &str, keyphrase: &str, lang: &str) -> Distribution {
     };
 
     let coverage_u8 = u8::try_from(coverage).unwrap_or(100);
+    // Documented model (see README): the score is driven by region coverage, halved for the
+    // missing part so a page that covers two thirds of its sections still scores in the 80s,
+    // and capped by state so a concentrated page cannot look healthy.
     let score = match state {
-        DistributionState::Even => 100u8.saturating_sub(100u8.saturating_sub(coverage_u8).min(30)),
+        DistributionState::Even => 100u8.saturating_sub((100u8.saturating_sub(coverage_u8)) / 2),
         DistributionState::Uneven => 40 + (coverage_u8 / 2).min(20),
         DistributionState::Concentrated => 35,
         _ => 0,
