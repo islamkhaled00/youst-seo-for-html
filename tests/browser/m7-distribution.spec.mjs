@@ -56,6 +56,24 @@ async function openEditor(page, lang = 'en') {
   await expect(page.locator('#ye-scores')).toBeVisible();
 }
 
+
+/**
+ * Type into a field and confirm the value stuck.
+ *
+ * The editor loads the stored record shortly after it mounts, and a fill that lands before that
+ * load is silently replaced by the record's own content — which is how "uneven" became "even" in
+ * CI while passing locally. Re-filling until the value is ours removes the race instead of hiding
+ * it behind a longer sleep.
+ */
+async function typeInto(page, selector, value) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await page.fill(selector, value);
+    if ((await page.inputValue(selector)) === value) return;
+    await page.waitForTimeout(250);
+  }
+  throw new Error(`${selector} would not keep the requested value`);
+}
+
 for (const [lang, cases] of Object.entries(CASES)) {
   test.describe(`${lang.toUpperCase()} editor`, () => {
     test.beforeEach(async ({ page }) => {
@@ -68,8 +86,8 @@ for (const [lang, cases] of Object.entries(CASES)) {
 
     for (const c of cases) {
       test(`${c.state}`, async ({ page }) => {
-        await page.fill('#ye-content', c.content);
-        await page.fill('#ye-keyphrase', c.keyphrase);
+        await typeInto(page, '#ye-content', c.content);
+        await typeInto(page, '#ye-keyphrase', c.keyphrase);
 
         const finding = page.locator('[data-finding=keyphraseDistribution]');
         await expect(finding).toHaveCount(1);
@@ -105,8 +123,8 @@ for (const [lang, cases] of Object.entries(CASES)) {
 
 
     test('the keyphrase group renders its diagnostics', async ({ page }) => {
-      await page.fill('#ye-content', doc(EN, 'PET bottles', 6));
-      await page.fill('#ye-keyphrase', 'PET bottles');
+      await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 6));
+      await typeInto(page, '#ye-keyphrase', 'PET bottles');
       const row = page.locator('[data-finding=keyphrase]').first();
       await expect(row).toBeVisible();
       await expect(row).toHaveAttribute('data-state', 'even');
@@ -121,11 +139,11 @@ for (const [lang, cases] of Object.entries(CASES)) {
 
     test('content and keyphrase changes are re-analysed in one session', async ({ page }) => {
       const finding = page.locator('[data-finding=keyphraseDistribution]');
-      await page.fill('#ye-content', doc(EN, 'PET bottles', 6));
-      await page.fill('#ye-keyphrase', 'PET bottles');
+      await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 6));
+      await typeInto(page, '#ye-keyphrase', 'PET bottles');
       await expect(finding).toHaveAttribute('data-state', 'even');
-      await page.fill('#ye-content', doc(EN, '', 0));
-      await page.fill('#ye-keyphrase', 'recycling');
+      await typeInto(page, '#ye-content', doc(EN, '', 0));
+      await typeInto(page, '#ye-keyphrase', 'recycling');
       await expect(finding).toHaveAttribute('data-state', 'missing');
     });
   });
