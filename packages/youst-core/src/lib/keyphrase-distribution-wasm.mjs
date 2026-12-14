@@ -56,9 +56,13 @@ export function assessDistribution(instance, { text, keyphrase, lang = 'en' }) {
 export function attachDistribution(result, assessment) {
   if (!result || !assessment) return result;
   result.distribution = assessment;
+  // `premium.keyphraseDistribution` means "the feature is available and produced a verdict",
+  // not "the legacy assessment ran". The verdict itself lives in `result.distribution`, so the
+  // editor shows one answer without the flag having to lie about availability.
   result.premium = Object.assign({}, result.premium, {
-    keyphraseDistribution: assessment.applicable,
+    keyphraseDistribution: true,
     keyphraseDistributionSource: assessment.engine,
+    keyphraseDistributionApplicable: assessment.applicable,
   });
   return result;
 }

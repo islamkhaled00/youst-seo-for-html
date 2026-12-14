@@ -668,6 +668,17 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       locale: lang === 'en' ? 'en_US' : 'ar',
     };
     const out = localizeAnalysis(analyzePage(content, base), lang);
+    // The independent Rust assessment replaces the legacy verdict, computed server-side so the
+    // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
+    // the legacy result is kept and the source is reported honestly.
+    try {
+      const { loadDistributionWasm, assessDistribution, attachDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
+      const instance = await loadDistributionWasm();
+      attachDistribution(out, assessDistribution(instance, { text: content, keyphrase, lang }));
+    } catch (e) {
+      out.distribution = out.distribution || null;
+      out.premium = Object.assign({}, out.premium, { keyphraseDistributionSource: 'legacy', distributionError: String(e && e.code || e && e.message || e) });
+    }
     const stripLinks = (t) => String(t == null ? '' : t).replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const packChecks = (arr) => (arr || []).map((r) => ({ id: r.id, score: typeof r.score === 'number' ? r.score : null, rating: r.rating, hasScore: r.hasScore !== false, text: stripLinks(r.text) }));
     const seo = packChecks(out.seo);
