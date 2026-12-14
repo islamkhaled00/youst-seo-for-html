@@ -1,0 +1,100 @@
+/**
+ * The independent analysis path.
+ *
+ * This module deliberately imports only the Rust/WASM boundary: no `engine/entry.js`, no Yoast
+ * assessor construction. Everything the editor and the API need is produced here — distribution,
+ * the keyphrase group, content/metadata/structure/image/link/readability findings and the score
+ * from `rust-score`. The legacy path still exists for comparison, but nothing in this file can
+ * reach it, which is what makes "no Yoast executed" a testable claim rather than a slogan.
+ */
+import { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments } from './keyphrase-distribution-wasm.mjs';
+
+const RATING = (score) => {
+  if (score == null) return 'unavailable';
+  if (score >= 80) return 'good';
+  if (score >= 50) return 'ok';
+  return 'bad';
+};
+
+/** Sentences and words for the report header; measured here, not imported from the legacy engine. */
+function measurements(content) {
+  const text = String(content || '');
+  const sentences = text.split(/[.!?؟\n]+/).map((s) => s.trim()).filter(Boolean);
+  const words = text.split(/\s+/).filter(Boolean);
+  return {
+    wordCount: words.length,
+    sentenceCount: sentences.length,
+    paragraphCount: text.split(/\n\s*\n|\n/).filter((p) => p.trim()).length,
+    readingTimeMinutes: words.length ? Math.max(1, Math.round(words.length / 200)) : 0,
+  };
+}
+
+export async function analyzeIndependent({
+  content = '', title = '', description = '', slug = '', headings = [], headingsText = '', alts, altText = '', anchors, anchorHosts = [],
+  keyphrase = '', keyphrases = [], lang = 'en', permalink = '', wasmPath = null,
+} = {}) {
+  const instance = await loadDistributionWasm(wasmPath || undefined);
+
+  const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
+  const specs = [{ phrase: keyphrase, synonyms: [] }]
+    .concat((keyphrases || []).map((k) => (typeof k === 'string' ? { phrase: k, synonyms: [] } : k)))
+    .filter((k) => k && String(k.phrase || '').trim());
+  const group = assessKeyphrases(instance, { text: content, title, description, headings: headingsText || headings.join(' '), slug, alt: altText || (alts || []).join(' '), lang, keyphrases: specs });
+  const contentRows = assessContent(instance, { text: content, title, description, headings, alts, anchors, anchorHosts, lang, keyphrase });
+
+  const contributions = [{
+    id: 'keyphraseDistribution', category: 'seo',
+    score: verdict.applicable ? verdict.score : 0,
+    state: verdict.applicable ? (verdict.state === 'even' ? 'good' : verdict.state) : 'not_applicable',
+  }];
+  for (const row of contentRows) {
+    contributions.push({ id: row.id, category: row.id === 'readability' ? 'readability' : 'seo', score: row.score, state: row.state });
+  }
+  const scored = scoreAssessments(instance, contributions, lang);
+
+  const recommendations = contentRows
+    .filter((r) => r.state !== 'not_applicable' && r.state !== 'needs_site' && r.state !== 'good')
+    .map((r) => ({ id: r.id, text: r.recommendation }));
+  if (verdict.applicable && verdict.state !== 'even') {
+    recommendations.unshift({ id: 'keyphraseDistribution', text: verdict.recommendation });
+  }
+
+  return {
+    engine: 'rust-wasm',
+    page: permalink,
+    language: lang,
+    direction: lang === 'ar' ? 'rtl' : 'ltr',
+    input: { keyphrase, keyphrases: specs.slice(1).map((k) => k.phrase), title, description, slug },
+    scores: {
+      seo: scored.seo.score, readability: scored.readability.score,
+      seoState: scored.seo.state, readabilityState: scored.readability.state,
+      seoRating: RATING(scored.seo.score), readabilityRating: RATING(scored.readability.score),
+    },
+    scoring: {
+      source: 'rust-score',
+      seo: scored.seo,
+      readability: scored.readability,
+      legacyContributions: false,
+      note: 'Legacy checks are not executed on this path and cannot contribute to these scores.',
+    },
+    distribution: verdict,
+    keyphrases: group,
+    contentAssessments: contentRows,
+    // The legacy shape, kept so existing consumers keep parsing: it stays empty on purpose, because
+    // filling it would mean running the engine this path exists to avoid.
+    checks: { seo: [], readability: [], arabic: [] },
+    recommendations,
+    measurements: measurements(content),
+    // The route reports these under `measurements`; the legacy engine shaped them as `content`.
+    content: { words: measurements(content).wordCount, characters: String(content || '').length },
+    titleWidth: null,
+    notes: ['independent-engine'],
+    premium: {
+      keyphraseDistribution: verdict.applicable,
+      keyphraseDistributionSource: 'rust-wasm',
+      keyphraseDistributionApplicable: verdict.applicable,
+    },
+  };
+}
+
+export default { analyzeIndependent };

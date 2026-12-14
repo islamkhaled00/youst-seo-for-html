@@ -11,7 +11,14 @@
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
-import { analyzePage, localizeAnalysis, analysisHint } from '@youst/core';
+// The legacy engine is loaded on demand: importing @youst/core pulls in engine/entry.js,
+// which requires yoastseo. Loading it eagerly would keep the dependency in the shipped path even
+// when the independent engine answers every request.
+let legacyCore = null;
+async function core() {
+  if (!legacyCore) legacyCore = await import('@youst/core');
+  return legacyCore;
+}
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
 
@@ -671,11 +678,30 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       permalink,
       locale: lang === 'en' ? 'en_US' : 'ar',
     };
-    const out = localizeAnalysis(analyzePage(content, base), lang);
+    // Default is the independent engine: no Yoast assessor is constructed on this path.
+    // YOUST_LEGACY_ENGINE=1 keeps the old engine available for comparison only.
+    const useLegacy = process.env.YOUST_LEGACY_ENGINE === '1';
+    const localizeAnalysisOf = (c, contentIn, baseIn, langIn) => c.localizeAnalysis(c.analyzePage(contentIn, baseIn), langIn);
+    const out = useLegacy
+      ? localizeAnalysisOf(await core(), content, base, lang)
+      : await (await import('../packages/youst-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
+          content, title: base.title || '', description: base.description || '', slug: base.slug || '',
+          keyphrase, keyphrases: Array.isArray(b.keyphrases) ? b.keyphrases : (Array.isArray(rec.keyphrases) ? rec.keyphrases : []),
+          headings: Array.isArray(b.headings) ? b.headings : [],
+          headingsText: b.headings != null ? String(b.headings) : '',
+          alts: Array.isArray(b.alts) ? b.alts : undefined,
+          altText: b.alt != null ? String(b.alt) : '',
+          anchors: Array.isArray(b.anchors) ? b.anchors : undefined,
+          anchorHosts: Array.isArray(b.anchorHosts) ? b.anchorHosts : [],
+          lang, permalink,
+        });
     // The independent Rust assessment replaces the legacy verdict, computed server-side so the
     // editor receives it without shipping a wasm loader. If the artifact is missing or fails,
     // the legacy result is kept and the source is reported honestly.
-    try {
+    if (!useLegacy) {
+      // Nothing else to do: scores, distribution, keyphrases and content rows came from the
+      // independent path above.
+    } else try {
       const { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments, attachDistribution, rescoreWithDistribution } = await import('../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs');
       const instance = await loadDistributionWasm();
       const verdict = assessDistribution(instance, { text: content, keyphrase, lang });
@@ -733,7 +759,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // must not be dressed up as a red flag.
     const recommendations = [...(out.seo || []), ...(out.readability || [])]
       .filter((r) => r.hasScore !== false && r.rating && r.rating !== 'good')
-      .map((r) => ({ id: r.id, rating: r.rating, hint: analysisHint(r.id, lang) || stripLinks(r.text) }));
+      .map((r) => ({ id: r.id, rating: r.rating, hint: (legacyCore ? legacyCore.analysisHint(r.id, lang) : null) || stripLinks(r.text) }));
     return {
       page: { id: rec.id, url: rec.url || null, websiteId: p.wid },
       language: lang,
@@ -752,7 +778,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       scoring: out.scoring || null,
       checks: { seo, readability, arabic: arabicLayer },
       recommendations,
-      measurements: { words: out.content.words, characters: out.content.characters, titleWidth: out.titleWidth == null ? null : out.titleWidth },
+      measurements: {
+        words: (out.content && out.content.words) != null ? out.content.words : (out.measurements && out.measurements.wordCount) || 0,
+        characters: (out.content && out.content.characters) != null ? out.content.characters : String(content || '').length,
+        titleWidth: out.titleWidth == null ? null : out.titleWidth,
+      },
       notes: out.notes || [],
     };
   });

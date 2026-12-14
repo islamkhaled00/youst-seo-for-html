@@ -93,7 +93,8 @@
     "test:m7-keyphrase-group": "node tests/m7-keyphrase-group.test.mjs",
     "test:m7-content": "node tests/m7-content-assessments.test.mjs",
     "test:m7-transport": "node tests/m7-transport.test.mjs",
-    "test:m7-keyphrase-persistence": "node tests/m7-keyphrase-persistence.test.mjs"
+    "test:m7-keyphrase-persistence": "node tests/m7-keyphrase-persistence.test.mjs",
+    "test:m7-independent-runtime": "node tests/m7-independent-runtime.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
