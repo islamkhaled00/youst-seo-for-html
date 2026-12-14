@@ -196,7 +196,15 @@ export class PostgresStore extends BaseStore {
         'SELECT id, seq, record FROM youst_revisions WHERE page_id = $1 ORDER BY seq ASC',
         [pageId],
       );
-      return r.rows.map((x) => Object.assign({}, x.record, { revisionId: x.id, revisionSeq: x.seq }));
+      // `id` on a revision row must be the revision id, matching the JSON store, whose history
+      // rows are revisions and whose record lives under `next`. The page id the snapshot carries is
+      // kept as pageId so nothing that reads it is surprised.
+      return r.rows.map((x) => Object.assign({}, x.record, {
+        id: x.id,
+        revisionId: x.id,
+        pageId: (x.record && x.record.id) || pageId,
+        revisionSeq: x.seq,
+      }));
     });
   }
 
