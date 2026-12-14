@@ -67,6 +67,8 @@ export function expressAdapter(opts) {
     adapter: 'express',
     resolve: (a) => source.resolve(a),
     invalidate: (u) => source.invalidate(u),
+    // A revalidation hook needs this: flush AND re-open the store (see contract.mjs).
+    reload: (u) => source.reload(u),
     middleware: expressMetadata(opts),
   };
 }
