@@ -56,3 +56,27 @@
 في `docs/PARITY.md` (الذي يُولَّد آلياً بـ`scripts/parity-stats.mjs`). المحرّر المدمج (M4) سيُسجَّل بقائمة وظائف
 مقابلة صريحة: العبارة المفتاحية · عنوان SEO · الرابط · الوصف · معاينة المقتطف · تحليل مباشر · قابلية القراءة ·
 توصيات · تاريخ مراجعات · تراجع.
+
+## Keyphrase Distribution — VERIFIED (independent Rust/WASM)
+
+The verdict shown in the editor is produced by `rust/keyphrase-distribution-rs` through WebAssembly,
+not by the legacy analyzer. Evidence, all executed:
+
+| gate | result |
+|---|---|
+| browser matrix (EN + AR x even/uneven/concentrated/missing/not-applicable) | 12/12 |
+| session re-analysis (content and keyphrase changed live) | 2/2 |
+| API contract (`tests/m7-distribution-http.test.mjs`) | 6/6 |
+| aggregate scoring (`tests/m7-distribution-scoring.test.mjs`) | 6/6 |
+| packaged artifact (`tests/m7-distribution-package.test.mjs`) | 5/5 |
+| benchmark (`scripts/bench-distribution.mjs`) | p50 0.007-0.291 ms, 9,954 docs/s |
+
+CI: run 49326376916, job `browser acceptance (keyphrase distribution)` — `13 passed (17.9s)`;
+artifact `browser-evidence` (ID 16774673947, 1.75 MB: per-case PNG + JSON, HTML report, traces).
+
+Scoring: one authoritative contribution. The legacy check is removed on replacement and the Rust
+score joins the engine's own aggregate only when applicable, so a not-applicable assessment leaves
+the denominator instead of counting as zero.
+
+Known limits: recommendations are produced for English and Arabic content only; the aggregate still
+uses the engine's transitional `aggregate()`, scheduled for an independent replacement.
