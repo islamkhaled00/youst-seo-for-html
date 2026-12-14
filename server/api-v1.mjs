@@ -755,6 +755,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const readability = packChecks(out.readability);
     const arabicLayer = (out.arabic || []).map((r) => ({ id: r.id, status: r.status || r.rating || null, text: stripLinks(r.text || r.message || '') }));
     const scoreRating = (score) => (score >= 71 ? 'good' : score >= 41 ? 'ok' : 'bad');
+    // Report the engine that actually produced the numbers. Claiming rust-score unconditionally
+    // would be false on the legacy comparison path (and when the wasm artifact fails to load).
+    const scoreSource = (out.scoring && out.scoring.source) || 'legacy';
     // Only scored verdicts are actionable; 'feedback' items are informational and
     // must not be dressed up as a red flag.
     const recommendations = [...(out.seo || []), ...(out.readability || [])]
@@ -772,8 +775,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       contentAssessments: out.contentAssessments || [],
       input: { keyphrase, title: base.title || '', description: base.description || '', slug: base.slug || '' },
       scores: {
-        seo: { score: out.scores.seo, rating: out.scores.seo == null ? 'unavailable' : scoreRating(out.scores.seo), state: out.scores.seoState, source: 'rust-score' },
-        readability: { score: out.scores.readability, rating: out.scores.readability == null ? 'unavailable' : scoreRating(out.scores.readability), state: out.scores.readabilityState, source: 'rust-score' },
+        seo: { score: out.scores.seo, rating: out.scores.seo == null ? 'unavailable' : scoreRating(out.scores.seo), state: out.scores.seoState, source: scoreSource },
+        readability: { score: out.scores.readability, rating: out.scores.readability == null ? 'unavailable' : scoreRating(out.scores.readability), state: out.scores.readabilityState, source: scoreSource },
       },
       scoring: out.scoring || null,
       checks: { seo, readability, arabic: arabicLayer },

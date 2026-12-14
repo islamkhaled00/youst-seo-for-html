@@ -26,7 +26,8 @@ async function siteSettings(store, websiteId, cache) {
   cache.set(websiteId, merged);
   return merged;
 }
-import { analyzePage, measure } from '@youst/core';
+import { measure, htmlToText } from '@youst/core';
+import { analyzeIndependent } from '@youst/core/lib/independent-analysis.mjs';
 import { setHead, valuesFromResolved, h1Of, firstSentence } from './head.mjs';
 
 const SKIP = new Set(['_next', 'assets', 'img', 'media', 'fonts', 'static', 'node_modules', '.git']);
@@ -89,10 +90,34 @@ export async function scan({ site, store, actor = 'cli' }) {
   return report;
 }
 
+/** Language of a page: the record's own locale first, then the document's `lang` attribute. */
+const langOf = (html, rec) => {
+  const declared = String((rec && rec.locale) || '').toLowerCase();
+  if (/^ar\b/.test(declared)) return 'ar';
+  if (/^en\b/.test(declared)) return 'en';
+  const attr = (String(html).match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
+  return /^ar\b/i.test(attr) ? 'ar' : 'en';
+};
+
+/** Title/description actually present in the markup, for records without an approved value. */
+const headFields = (html) => ({
+  title: ((String(html).match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').trim(),
+  description: ((String(html).match(/<meta\s+[^>]*name=["']description["'][^>]*content=["']([^"']*)["']/i) || [])[1] || '').trim(),
+});
+
+/**
+ * Analyse every page with the independent Rust/WASM engine and store the result.
+ *
+ * This is SEO analysis, not metadata application: `apply()` writes HTML through `patchHtml` and
+ * never analyses, and this function never writes the site. The stored record keeps the historical
+ * `seo`/`readability`/`scores` keys (so older readers do not break) but they now hold independent
+ * rows and rust-score numbers, and `engine: 'rust-wasm'` says so explicitly.
+ */
 export async function analyze({ site, store, limit = 0, onlyStale = false, actor = 'cli' }) {
   const root = path.resolve(site);
   const files = walkSite(root);
-  const report = { analyzed: 0, skipped: 0, thin: 0, errors: [] };
+  const base = String(store.getSite().baseUrl || '').replace(/\/$/, '');
+  const report = { analyzed: 0, skipped: 0, thin: 0, errors: [], engine: 'rust-wasm' };
   let done = 0;
 
   await store.batch(async () => {
@@ -100,16 +125,46 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
     const url = urlOf(file, root);
     const rec = store.byUrl(url);
     if (!rec) { report.skipped++; continue; }
-    if (onlyStale && rec.analysis && !rec.analysisStale && rec.analysis.contentHash === rec.contentHash) { report.skipped++; continue; }
+    // A record analysed by the legacy engine (no `engine` marker) is stale for this command even
+    // when the content hash matches: the numbers came from a different engine.
+    const fresh = rec.analysis && rec.analysis.engine === 'rust-wasm' && !rec.analysisStale && rec.analysis.contentHash === rec.contentHash;
+    if (onlyStale && fresh) { report.skipped++; continue; }
     if (limit && done >= limit) break;
 
     const html = fs.readFileSync(file, 'utf8');
     try {
-      const res = analyzePage(html, { locale: rec.locale, keyphrase: rec.keyphrase || rec.title || '' });
       const m = measure(html);
       if (m.words < 150) report.thin++;
+      const head = headFields(html);
+      const lang = langOf(html, rec);
+      const res = await analyzeIndependent({
+        content: htmlToText(html),
+        title: rec.title || head.title,
+        description: rec.description || head.description,
+        slug: rec.slug || slugOf(url),
+        keyphrase: rec.keyphrase || rec.title || head.title || '',
+        keyphrases: Array.isArray(rec.keyphrases) ? rec.keyphrases : [],
+        lang,
+        permalink: base ? base + url : url,
+      });
       await store.put(Object.assign({}, rec, {
-        analysis: { engineVersion: ENGINE_VERSION, seo: res.seo, readability: res.readability, scores: res.scores, words: m.words, at: new Date().toISOString(), contentHash: rec.contentHash },
+        analysis: {
+          engine: res.engine,
+          engineVersion: ENGINE_VERSION,
+          // Historical keys, now populated from the independent assessments.
+          seo: res.checks.seo,
+          readability: res.checks.readability,
+          scores: { seo: res.scores.seo, readability: res.scores.readability, seoState: res.scores.seoState, readabilityState: res.scores.readabilityState },
+          // The independent detail, so a stored analysis is auditable without re-running.
+          scoring: res.scoring,
+          distribution: res.distribution,
+          keyphrases: res.keyphrases,
+          contentAssessments: res.contentAssessments,
+          language: res.language,
+          words: m.words,
+          at: new Date().toISOString(),
+          contentHash: rec.contentHash,
+        },
         analysisStale: false,
       }), { actor, source: 'analyze' });
       report.analyzed++; done++;
