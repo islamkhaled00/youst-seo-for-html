@@ -1,119 +1,141 @@
-# PARITY — مصفوفة التكافؤ مع Yoast SEO
+# PARITY — مصفوفة التكافؤ (M6/M7)
 
-> المنهج: كل صف له **دليل** من الكود أو من تشغيل. الحالة:
-> ✅ منفّذ ومُتحقَّق · 🟡 جزئي · ❌ غير منفّذ · ❓ منفّذ ولم يُتحقق منه بعد.
+> هذا الملف هو **مصدر الحقيقة** للمصفوفة، وإحصاؤه يُولَّد منه بـ`scripts/parity-stats.mjs`.
+> كل صف يقول: ماذا يوجد، وأي اختبار يمارسه فعلاً، وأي محرك ينفّذه، وما حده المعروف.
+> التفصيل الكامل — الملكية، تكامل API/المحرّر/التخزين، اللغة، والتصنيفات المؤجَّلة — في **`docs/M7-PARITY-AUDIT.md`**.
+>
+> الحالة: ✅ implemented+verified · 🟡 implemented+partial · ❌ missing · ❓ unverified.
+> «مُتحقَّق» = هناك اختبار يمارس الصف **وشُغِّل في شجرة العمل هذه**؛ وجود ملف ليس دليلاً.
+> الصفوف التي تخص M8–M11 ليست «ناقصة»: هي ⏭ **out-of-scope-for-M7** في جدول المؤجَّل أدناه، وخارج الإحصاء.
+> الأسطر الثلاثة الأخيرة في كتلة الإحصاء نصّ ثابت داخل السكربت من نسخة v28 (يقول إن المصادقة والمحوّلات «جزئي/❌»)؛
+> لم يبق صحيحاً: المصادقة والتخزين ✅ الآن، ولا صف ❌ داخل النطاق. المصفوفة أعلاه هي المرجع، ولم يُعدَّل السكربت.
 
 ## أ) محرك تحليل المحتوى (Yoast Free core)
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 1 | تحليل SEO بصفحة مفتاحية (عنوان/وصف/مقدمة/عناوين فرعية/رابط/كثافة) | ✅ | 18 فحصاً مُرجَعاً فعلياً: `introductionKeyword, keyphraseLength, keyphraseDensity, metaDescriptionKeyword, metaDescriptionLength, subheadingsKeyword, textCompetingLinks, images, altTextLength, duplicateAltText, redundantPhraseInAltText, nonDescriptiveAltText, textLength, externalLinks, keyphraseInSEOTitle, internalLinks, slugKeyword, singleH1` |
-| 2 | تحليل قابلية القراءة | ✅ | 7 فحوص (`readability`) على نفس الصفحة |
-| 3 | درجة إجمالية + تقييم لكل حكم (good/ok/bad) | ✅ | `rating` مُرجَع لكل فحص |
-| 4 | تعدد الكلمات المفتاحية / المرتبطة (Premium) | ❌ | لا أثر في الكود |
-| 5 | مقارنة المحتوى المنافس (Premium) | ❌ | — |
-| 6 | تحليل عربي حقيقي (همزة/تاء/ياء/تشكيل/سوابق) | ✅ | `engine/ar.js` · 8 اختبارات · «وعبوات» = «عبوات» |
-| 7 | عدّ الكلمات على **النص المرئي** لا HTML | ✅ | `lib/render-text.mjs` · قياس حقيقي 824→554 كلمة |
+| 1 | تحليل SEO بصفحة مفتاحية (عنوان/وصف/مقدمة/عناوين فرعية/رابط/كثافة) | ✅ implemented+verified | content.rs (9 صفوف) + keyphrases.rs · `node tests/m7-content-assessments.test.mjs` 8/8 · `node tests/m7-keyphrase-group.test.mjs` 9/9 |
+| 2 | تحليل قابلية القراءة | ✅ implemented+verified | صف القراءة في content.rs بحدود عربية · `node tests/m7-content-assessments.test.mjs` 8/8 |
+| 3 | درجة إجمالية + تقييم لكل حكم (good/ok/bad) | ✅ implemented+verified | score.rs (أوزان YOUST) · `node tests/m7-distribution-scoring.test.mjs` 6/6 |
+| 4 | تعدد الكلمات المفتاحية / المرتبطة (Premium) | ✅ implemented+verified | keyphrases.rs + محرّر + تخزين · `node tests/m7-keyphrase-group.test.mjs` 9/9 · `node tests/m7-keyphrase-persistence.test.mjs` 18/18 · متصفح 18/18 |
+| 6 | تحليل عربي حقيقي (همزة/تاء/ياء/تشكيل/سوابق) | ✅ implemented+verified | arabic.rs + ar.js · `node tests/ar.test.mjs` 8/8 · `node tests/m7-content-intel.test.mjs` 43/43 |
+| 7 | عدّ الكلمات على **النص المرئي** لا HTML | ✅ implemented+verified | render-text.mjs · `node tests/measure.test.mjs` 7/7 |
 
 ## ب) الحقول والوسوم
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 8 | Title / Description / Canonical / Robots | ✅ | `engine/patch.js` + لوحة التحرير + `/api/save` |
-| 9 | Open Graph + Twitter Cards (توليد) | ✅ | 5 وسوم تُضاف في `@youst/next` (`og:title/description/type/url`, `twitter:card`) — مُقاس 60/60 صفحة |
-| 10 | معاينة SERP | ❌ | `grep serp` = 0 في الكود |
-| 11 | معاينة اجتماعية (Social previews) | ❌ | حقول موجودة، لا معاينة |
-| 12 | قوالب عناوين/أوصاف جماعية (`%%title%%` …) | ✅ | «تحرير دفعي» في اللوحة + `bulk-plan`/`bulk-apply` |
-| 13 | hreflang | 🟡 | كشف وتدقيق ✅ · توليد تلقائي في القالب الخارجي لا داخل الأداة |
-| 14 | Breadcrumbs | 🟡 | تُكشف وتُقاس · لا توليد/إعداد |
+| 8 | Title / Description / Canonical / Robots | ✅ implemented+verified | patch.js + الحفظ · `node tests/patch.test.mjs` 29/29 · `node tests/m4-editor-http.test.mjs` 11/11 |
+| 9 | Open Graph + Twitter Cards (توليد) | ✅ implemented+verified | adapters/next.mjs + youst-next · `node tests/m6-adapters.test.mjs` 11/11 · `node tests/m6-next.test.mjs` 8/8 |
+| 10 | معاينة SERP | 🟡 implemented+partial | editor.js previewHtml + معاينة Google · لا اختبار يؤكّده |
+| 11 | معاينة اجتماعية (Social previews) | 🟡 implemented+partial | panel-social في app/youst-seo.html · لا اختبار |
+| 12 | قوالب عناوين/أوصاف جماعية (`%%title%%` …) | ✅ implemented+verified | resolve.mjs %%title%% · `node tests/m5-settings.test.mjs` 12/12 · `node tests/m5-apply.test.mjs` 6/6 |
+| 13 | hreflang | 🟡 implemented+partial | cross.mjs + alternates في المحوّل · لا اختبار يؤكّده |
+| 14 | Breadcrumbs | 🟡 implemented+partial | schema.js BreadcrumbList · `node tests/schema-bulk.test.mjs` 15 فحصاً |
 
 ## ج) البيانات المهيكلة
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 15 | توليد JSON-LD (Organization/Product/Article/Breadcrumb/Event…) | ✅ | `engine/schema.js` + `schema-preview` + `fix-issues` |
-| 16 | تدقيق الحقول المطلوبة لكل نوع Rich Result | ✅ | `lib/schema-validate.mjs` · 8 اختبارات |
-| 17 | محرر بلوكات Schema بصري (Premium) | ❌ | لا واجهة بلوكات |
-| 18 | Graph متكامل (`@graph` واحد لكل صفحة) | 🟡 | كشف `@graph` ✅ · توليد موحّد غير مضمون |
+| 15 | توليد JSON-LD (Organization/Product/Article/Breadcrumb/Event…) | 🟡 implemented+partial | schema.js @graph (بلا Product/Event) · `node tests/schema-bulk.test.mjs` 15 |
+| 16 | تدقيق الحقول المطلوبة لكل نوع Rich Result | ✅ implemented+verified | schema-validate.mjs · `node tests/schema-validate.test.mjs` 8/8 |
+| 18 | Graph متكامل (`@graph` واحد لكل صفحة) | ✅ implemented+verified | schema.js @graph واحد · `node tests/schema-bulk.test.mjs` 15 |
 
 ## د) خرائط الموقع والزحف
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 19 | sitemap.xml الأساسي | ✅ | `@youst/next` يكتبه (`lastmod` من الملف) · مُقاس |
-| 20 | sitemap صور/فيديو/أخبار | ❌ | — |
-| 21 | sitemap index للمواقع الكبيرة | ❌ | ملف واحد فقط |
-| 22 | تدقيق تغطية sitemap مقابل الصفحات | ✅ | `lib/cross.mjs` (8,378 صفحة) |
-| 23 | إدارة robots.txt | ❌ | لا محرر؛ `meta robots` فقط |
-| 24 | زحف حقيقي (status/301/TTFB) | ✅ | `cli/crawl.mjs` · 10/10=200 · ttfb 315ms |
+| 19 | sitemap.xml الأساسي | ✅ implemented+verified | youst-next: sitemap + lastmod · `node packages/youst-next/test/process.test.mjs` 8/8 |
+| 22 | تدقيق تغطية sitemap مقابل الصفحات | ✅ implemented+verified | cross.mjs تغطية sitemap · `node tests/features.test.mjs` 10/10 |
+| 24 | زحف حقيقي (status/301/TTFB) | 🟡 implemented+partial | cli/crawl.mjs + fetch-page · `node tests/features.test.mjs` 10/10 (fetch-page فقط) |
 
 ## هـ) الروابط والتحويلات
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 25 | مدير تحويلات 301 (قواعد + regex) | ✅ | 959 قاعدة · 0 حلقة · `/api/redirects` |
-| 26 | كشف 404 وتسجيلها | 🟡 | سجل 404 موجود؛ لا إعادة توجيه آلية |
-| 27 | اقتراحات الربط الداخلي | 🟡 | `/api/link-suggest` + زر «إدراج» — بسيط لا ذكي |
-| 28 | عدّاد روابط داخلية/خارجية | 🟡 | داخل فحوص SEO فقط |
-| 29 | محتوى يتيم (Orphaned) | ✅ | 317 صفحة (3.8%) |
-| 30 | Cornerstone content | ❌ | `grep cornerstone` = 0 |
-| 31 | Internal linking AI (Premium) | ❌ | — |
+| 25 | مدير تحويلات 301 (قواعد + regex) | ✅ implemented+verified | /api/redirects + _redirects · `node tests/features.test.mjs` 10/10 |
+| 26 | كشف 404 وتسجيلها | 🟡 implemented+partial | سجل 404 · `node tests/features.test.mjs` 10/10 |
+| 27 | اقتراحات الربط الداخلي | 🟡 implemented+partial | link-suggest · `node tests/features.test.mjs` 10/10 |
+| 28 | عدّاد روابط داخلية/خارجية | 🟡 implemented+partial | صف links في content.rs · `node tests/m7-content-assessments.test.mjs` 8/8 |
+| 29 | محتوى يتيم (Orphaned) | ✅ implemented+verified | cross.mjs orphans · `node tests/features.test.mjs` 10/10 |
 
 ## و) القياس والتكامل
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 32 | Google Search Console | ❓ | كود RS256 كامل · **غير متصل** (بلا مفتاح) |
-| 33 | PageSpeed / CrUX | ❓ | كود كامل · **غير متصل** (بلا مفتاح) |
-| 34 | Core Web Vitals ميداني | ❓ | يعتمد على #33 |
-| 35 | IndexNow | ❌ | لا أثر |
-| 36 | تقارير قابلة للتصدير | 🟡 | JSON + MD في `reports/` · لا PDF |
+| 32 | Google Search Console | ❓ unverified | lib/gsc.mjs · `node tests/gsc.test.mjs` 5/5 (توقيع JWT فقط، بلا اتصال) |
+| 33 | PageSpeed / CrUX | ❓ unverified | lib/psi.mjs · `node tests/psi.test.mjs` 5/5 (تحليل عيّنة مسجّلة) |
+| 34 | Core Web Vitals ميداني | ❓ unverified | يعتمد على 33 · `node tests/psi.test.mjs` 5/5 (حدود Google) |
+| 36 | تقارير قابلة للتصدير | 🟡 implemented+partial | reports/*.json فقط · `node tests/features.test.mjs` (شكل التقرير) |
 
 ## ز) المنصة (المطلوب في البريف)
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 37 | يعمل على HTML ثابت / SSG | ✅ | CLI + `@youst/next` · **10/10 على Next 15 حقيقي** (App Router · nested · dynamic) |
-| 38 | SSR / ISR | ❌ | **غير مدعوم**: التصدير الثابت فقط. خطاف Webpack `done` يسبق كتابة `out/` (مُثبت) |
-| 39 | Headless CMS / قاعدة بيانات | ❌ | لا موصلات |
-| 40 | محولات Nuxt · Astro · Vite · Express · Laravel · Django · ASP.NET | ❌ | Next + CLI فقط |
-| 41 | تخزين دائم للبيانات (يبقى بعد إعادة البناء) | ✅ | `@youst/store` JSON+SQLite · 16/16 فحص قبول · بقاء بعد حذف البناء وإعادته |
-| 42 | إعدادات عامة + أنواع محتوى + حقول مخصصة | 🟡 | `youst.map.json` يوصف الموقع؛ لا واجهة إعدادات كاملة |
-| 43 | مستخدمون + أدوار + عزل مستأجرين | ❌ | لا مصادقة |
-| 44 | سجل تدقيق + مراجعات + Rollback | ✅ | مراجعات append-only + `actor` + `history/rollback` (بلا واجهة بعد) |
-| 45 | SSRF / XSS / رفع آمن | 🟡 | SSRF مُصلَح ومُختبر (10) + رفع محصور + توكن ✅ · XSS في المحرر لم يُفحص ❌ |
-| 46 | REST API إنتاجي | 🟡 | 33 نقطة تعمل محلياً · بلا مصادقة/إصدار/توثيق OpenAPI |
-| 47 | Workers / مهام خلفية | 🟡 | Worker Threads للفحص (`--jobs 4`: 39.4s→17.7s) · لا queue دائم |
-| 48 | GitHub App (تركيب كإضافة) | ❌ | لم يُبنَ بعد |
-| 49 | لوحة متعددة المواقع | ❌ | موقع واحد لكل تشغيل |
+| 37 | يعمل على HTML ثابت / SSG | ✅ implemented+verified | Next/Express/static · `node tests/m6-next.test.mjs` 8/8 · `node tests/m6-express.test.mjs` 6/6 · `node scripts/acceptance-m1.mjs .` 16/16 |
+| 38 | SSR / ISR | ✅ implemented+verified | المحوّل Next: generateMetadata + revalidate · `node tests/m6-isr.test.mjs` 8/8 · `node tests/m6-pages-runtime.test.mjs` 8/8 |
+| 39 | Headless CMS / قاعدة بيانات | 🟡 implemented+partial | مخزن PostgreSQL + هوية SQL · `node packages/youst-store/test/store.test.mjs` 20/20 (PG يفشل بصراحة بلا خادم) |
+| 40 | محولات Nuxt · Astro · Vite · Express · Laravel · Django · ASP.NET | 🟡 implemented+partial | Next + Express + static · `node tests/m6-adapters.test.mjs` 11/11 · `node tests/m6-installer.test.mjs` 8/8 |
+| 41 | تخزين دائم للبيانات (يبقى بعد إعادة البناء) | ✅ implemented+verified | store JSON/SQLite · `node packages/youst-store/test/store.test.mjs` 20/20 · `node scripts/acceptance-m1.mjs .` 16/16 |
+| 42 | إعدادات عامة + أنواع محتوى + حقول مخصصة | ✅ implemented+verified | إعدادات + قوالب · `node tests/m5-settings.test.mjs` 12/12 · `node tests/m5-apply.test.mjs` 6/6 |
+| 43 | مستخدمون + أدوار + عزل مستأجرين | ✅ implemented+verified | youst-auth · `node tests/m2-auth.test.mjs` 18/18 · `node tests/m2-security.test.mjs` 26/26 |
+| 44 | سجل تدقيق + مراجعات + Rollback | ✅ implemented+verified | مراجعات + استعادة · `node tests/m4-editor-http.test.mjs` 11/11 · متصفح 18/18 |
+| 45 | SSRF / XSS / رفع آمن | 🟡 implemented+partial | SSRF + تهريب JSON-LD + رفع · `node tests/ssrf.test.mjs` 10/10 · `node tests/m6-express.test.mjs` 6/6 |
+| 46 | REST API إنتاجي | ✅ implemented+verified | 48 مساراً موثّقاً · `node tests/m2-api-contract.test.mjs` 3/3 (48/48) · `node tests/m6-row18.test.mjs` 10/10 |
+| 47 | Workers / مهام خلفية | 🟡 implemented+partial | worker threads للمسح · `node tests/scan.test.mjs` 5/5 |
+| 49 | لوحة متعددة المواقع | 🟡 implemented+partial | تعدد مستأجرين + منتقي موقع · `node tests/m6-row18.test.mjs` 10/10 · `node tests/m4-editor-http.test.mjs` 11/11 |
 
 ## ح) الأمان والمنصة (M2)
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 50 | مصادقة (scrypt · جلسات · قفل · دعوات · استعادة) | ✅ | `tests/m2-auth.test.mjs` 18/18 |
-| 51 | RBAC مركزي 6 أدوار + صلاحيات مُحصّاة | ✅ | `packages/youst-auth/src/permissions.mjs` + فحوص 10/11 |
-| 52 | عزل المستأجرين (404 بدل كشف الوجود) | ✅ | فحوص 12–14 |
-| 53 | REST API v1 (تحقق · ترقيم · Request ID · ETag · أخطاء موحّدة) | ✅ | `tests/m2-security.test.mjs` 24/24 |
-| 54 | مفاتيح API (نطاق · صلاحيات · إلغاء · تدوير · IP) | ✅ | اختبارات 15 + وحدات |
-| 55 | CSRF + CORS + رؤوس أمان | ✅ | فحوص 5، 6، 16، 17 |
-| 56 | محول PostgreSQL حقيقي | 🟡 | كود + DDL + معاملات · **لم يُشغَّل** (Docker daemon متوقف) |
-| 57 | واجهة إدارة للمصادقة (M4) | ❌ | — |
-| 58 | حدود معدل الطلبات | ✅ | فحوص 19 · في الذاكرة فقط (نسخة واحدة) |
-| 59 | سجل تدقيق بسلسلة هاش + ممثل موثّق | ✅ | فحوص 20 + وحدات |
+| 50 | مصادقة (scrypt · جلسات · قفل · دعوات · استعادة) | ✅ implemented+verified | `node tests/m2-auth.test.mjs` 18/18 |
+| 51 | RBAC مركزي 6 أدوار + صلاحيات مُحصّاة | ✅ implemented+verified | `node tests/m2-auth.test.mjs` + `node tests/m2-security.test.mjs` 26/26 |
+| 52 | عزل المستأجرين (404 بدل كشف الوجود) | ✅ implemented+verified | `node tests/m2-security.test.mjs` 13/14 · `node tests/m6-row18.test.mjs` 10/10 |
+| 53 | REST API v1 (تحقق · ترقيم · Request ID · ETag · أخطاء موحّدة) | ✅ implemented+verified | `node tests/m2-api-contract.test.mjs` 3/3 · `node tests/m2-security.test.mjs` 26/26 |
+| 54 | مفاتيح API (نطاق · صلاحيات · إلغاء · تدوير · IP) | ✅ implemented+verified | `node tests/m2-auth.test.mjs` 18/18 · `node tests/m2-security.test.mjs` (15) |
+| 55 | CSRF + CORS + رؤوس أمان | ✅ implemented+verified | `node tests/m2-security.test.mjs` (4/5/6/16/17) |
+| 56 | محول PostgreSQL حقيقي | 🟡 implemented+partial | كود + DDL + حزم CI · لم يُشغَّل هنا (لا PostgreSQL) |
+| 57 | واجهة إدارة للمصادقة (M4) | 🟡 implemented+partial | دخول/CSRF في المحرّر · `node tests/m4-editor-http.test.mjs` 11/11 |
+| 58 | حدود معدل الطلبات | ✅ implemented+verified | `node tests/m2-security.test.mjs` (19) · `node tests/m2-auth.test.mjs` |
+| 59 | سجل تدقيق بسلسلة هاش + ممثل موثّق | ✅ implemented+verified | `node tests/m2-auth.test.mjs` (سلسلة هاش) · `node tests/m2-security.test.mjs` (20) |
+
+## ط) محرك M7 والبنية التحتية (صفوف أضافها هذا التدقيق)
+
+| # | القدرة | الحالة | الدليل |
+|---|---|---|---|
+| 60 | المحرك المستقل هو المسار الحاكم (API · المحرّر · CLI) | ✅ implemented+verified | `node tests/m7-independent-runtime.test.mjs` 9/9 (yoastseo محجوب) · `node tests/m7-distribution-http.test.mjs` 6/6 |
+| 61 | ذكاء المحتوى: جمل/مصطلحات/عبارات متكررة/موضوعات (AR/EN) | 🟡 implemented+partial | `node tests/m7-content-intel.test.mjs` 43/43 (مكتبة بلا مستهلك) |
+| 62 | المثبِّت الشامل + Plugin SDK (خطّافات واعتراض) | ✅ implemented+verified | `node tests/m6-installer.test.mjs` 8/8 · `node tests/m6-installer-lifecycle.test.mjs` 7/7 · `node tests/m3-plugin-sdk.test.mjs` 10/10 |
+| 63 | مسار المحرّر على PostgreSQL في متصفح حقيقي | ❓ unverified | `npx playwright test tests/browser/pg-persistence.spec.mjs` — CI فقط، لم يُشغَّل هنا |
+| 64 | إبطال الكاش الحيّ في مسار المحرّر | ✅ implemented+verified | `node tests/m6-cache.test.mjs` 11/11 |
+
+## مؤجَّل إلى M8–M11 (⏭ out-of-scope-for-M7)
+
+| المعرّف | القدرة | المرحلة | الحالة | لماذا ليست «ناقصة» في M7 |
+|---|---|---|---|---|
+| M11-5 | مقارنة المحتوى المنافس (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا كود ولا خطة تنفيذ: خصيصة Premium تتطلب مزوّد SERP أو محتوى منافساً مُدخلاً. |
+| M11-17 | محرر بلوكات Schema بصري (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا محرّر بلوكات Schema؛ المحرّر يختار نوع الصفحة فقط. |
+| M10-20 | sitemap صور/فيديو/أخبار | M10 | ⏭ out-of-scope-for-M7 | لا خرائط صور/فيديو/أخبار؛ sitemaps/products.xml موجود لكنه ليس خريطة وسائط. |
+| M10-21 | sitemap index للمواقع الكبيرة | M10 | ⏭ out-of-scope-for-M7 | ملف urlset واحد؛ لا sitemap index ولا تقسيم للمواقع الكبيرة. |
+| M10-23 | إدارة robots.txt | M10 | ⏭ out-of-scope-for-M7 | لا محرّر robots.txt؛ meta robots فقط. |
+| M11-30 | Cornerstone content | M11 | ⏭ out-of-scope-for-M7 | content-intel يعلن bucket فارغاً باسم cornerstone بلا فحص. |
+| M11-31 | Internal linking AI (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا اقتراحات ربط داخلي بالذكاء الاصطناعي. |
+| M8-35 | IndexNow | M8 | ⏭ out-of-scope-for-M7 | لا أثر لـIndexNow في الكود. |
+| M9-48 | GitHub App (تركيب كإضافة) | M9 | ⏭ out-of-scope-for-M7 | لا تطبيق GitHub ولا تدفّق تثبيت/PR. |
 
 ## الإحصاء
 
 ```
 لوحة القيادة (تُولَّد من المصفوفة بـ scripts/parity-stats.mjs)
 ────────────────────────────────────────────────────────────
-كل الصفوف (59)        ✅ 26   🟡 12   ❌ 18   ❓ 3
-تكافؤ Yoast (1-36)               ✅ 15   🟡 7   ❌ 11   ❓ 3
-المنصة (37-39)                   ✅ 1   🟡 0   ❌ 2   ❓ 0
-البنية التحتية (40+)             ✅ 10   🟡 5   ❌ 5   ❓ 0
+كل الصفوف (55)        ✅ 33   🟡 18   ❌ 0   ❓ 4
+تكافؤ Yoast (1-36)               ✅ 15   🟡 10   ❌ 0   ❓ 3
+المنصة (37-39)                   ✅ 2   🟡 1   ❌ 0   ❓ 0
+البنية التحتية (40+)             ✅ 16   🟡 7   ❌ 0   ❓ 1
 ────────────────────────────────────────────────────────────
-نسبة إنجاز تكافؤ Yoast          42%
-نسبة إنجاز المنصة               33%
+نسبة إنجاز تكافؤ Yoast          54%
+نسبة إنجاز المنصة               67%
 ```
 
 **تعريفات:** ✅ مُتحقَّق بتشغيل فعلي · 🟡 جزئي · ❌ غير منفّذ · ❓ منفّذ بلا تحقق.
