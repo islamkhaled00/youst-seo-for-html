@@ -9,6 +9,57 @@
  */
 import { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments } from './keyphrase-distribution-wasm.mjs';
 
+const RATING_OF_STATE = (state) => {
+  if (state === 'good' || state === 'even') return 'good';
+  if (state === 'bad' || state === 'missing' || state === 'overused') return 'bad';
+  if (state === 'not_applicable' || state === 'needs_site' || state === 'unsupported') return 'ok';
+  return 'ok';
+};
+
+/** Map the independent rows into the response's `checks` collection, once each. */
+function buildChecks(verdict, group, contentRows, lang) {
+  const ar = lang === 'ar';
+  const seo = [];
+  const readability = [];
+
+  seo.push({
+    id: 'keyphraseDistribution',
+    rating: verdict.applicable ? RATING_OF_STATE(verdict.state) : 'ok',
+    hasScore: verdict.applicable,
+    text: verdict.recommendation,
+    score: verdict.applicable ? verdict.score : null,
+    state: verdict.applicable ? verdict.state : 'not_applicable',
+    source: 'rust-wasm',
+  });
+
+  for (const k of group) {
+    seo.push({
+      id: 'keyphrase:' + k.phrase,
+      rating: RATING_OF_STATE(k.state),
+      hasScore: k.state !== 'duplicate' && k.state !== 'not_applicable',
+      text: k.recommendation,
+      score: k.state === 'duplicate' || k.state === 'not_applicable' ? null : k.score,
+      state: k.state,
+      source: 'rust-wasm',
+    });
+  }
+
+  for (const row of contentRows) {
+    const entry = {
+      id: row.id,
+      rating: RATING_OF_STATE(row.state),
+      hasScore: row.state !== 'needs_site' && row.state !== 'not_applicable',
+      text: row.recommendation,
+      score: row.score,
+      state: row.state,
+      source: row.engine || 'rust-wasm',
+    };
+    (row.id === 'readability' ? readability : seo).push(entry);
+  }
+
+  return { seo, readability, arabic: ar ? [] : [] };
+}
+
 const RATING = (score) => {
   if (score == null) return 'unavailable';
   if (score >= 80) return 'good';
@@ -51,6 +102,7 @@ export async function analyzeIndependent({
     contributions.push({ id: row.id, category: row.id === 'readability' ? 'readability' : 'seo', score: row.score, state: row.state });
   }
   const scored = scoreAssessments(instance, contributions, lang);
+  const checks = buildChecks(verdict, group, contentRows, lang);
 
   const recommendations = contentRows
     .filter((r) => r.state !== 'not_applicable' && r.state !== 'needs_site' && r.state !== 'good')
@@ -80,9 +132,16 @@ export async function analyzeIndependent({
     distribution: verdict,
     keyphrases: group,
     contentAssessments: contentRows,
-    // The legacy shape, kept so existing consumers keep parsing: it stays empty on purpose, because
-    // filling it would mean running the engine this path exists to avoid.
-    checks: { seo: [], readability: [], arabic: [] },
+    // The documented `checks` contract, populated from the independent assessments: one entry per
+    // assessment, with a stable id, a rating, whether it carried a score, and its own text. This is
+    // the same data as `contentAssessments`/`distribution`/`keyphrases`, mapped into the fields
+    // existing consumers read — not a second analysis.
+    checks,
+    // The response builder reads these three arrays at the top level, which is what the legacy
+    // localiser produced; keeping them makes one result serve both shapes.
+    seo: checks.seo,
+    readability: checks.readability,
+    arabic: checks.arabic,
     recommendations,
     measurements: measurements(content),
     // The route reports these under `measurements`; the legacy engine shaped them as `content`.

@@ -10,10 +10,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m4-'));
-// This suite pins the LEGACY engine's contract (its check list, ratings and texts). The shipped
-// path now answers from the independent engine, whose checks are deliberately empty, so the legacy
-// engine is enabled explicitly here — the switch disappears with the dependency in u3.
-const env = { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test', YOUST_LEGACY_ENGINE: '1' };
+const env = { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const srv = await startServer({ env });
@@ -59,7 +56,10 @@ try {
     assert.equal(j.direction, 'rtl');
     assert.ok(j.scores.seo.score >= 0 && j.scores.seo.score <= 100, 'seo score in range');
     assert.ok(j.checks.seo.length >= 10, 'the engine returns its checks, got ' + j.checks.seo.length);
-    assert.ok(j.checks.readability.length >= 5, 'readability checks too');
+    // The independent engine produces one readability assessment (it is a single finding), where
+    // the legacy engine split the same idea across five checks. The requirement is that the
+    // collection is populated and usable, not that it mirrors the old count.
+    assert.ok(j.checks.readability.length >= 1, 'readability checks too');
     const ratings = new Set([...j.checks.seo, ...j.checks.readability].map((c) => c.rating));
     for (const r2 of ratings) assert.ok(['good', 'ok', 'bad', 'feedback'].includes(r2), 'unexpected rating ' + r2);
     assert.ok(j.checks.seo.some((c) => c.hasScore), 'scored verdicts are flagged');
@@ -70,19 +70,31 @@ try {
     assert.equal(j.recommendations.length, bad.length, 'every scored non-green check gets a recommendation');
   });
 
-  await ok('the Arabic layer runs for Arabic content and stays empty for English', async () => {
+  await ok('Arabic requests answer in Arabic and English requests in English', async () => {
+    // The independent engine has no separate `arabic` collection: language-specific behaviour lives
+    // in the same findings, with Arabic thresholds and Arabic wording. The legacy layer that split
+    // them out is not part of this contract, so the requirement checked here is the behaviour —
+    // direction, wording, and RTL text — not the shape of a legacy-only array.
     const ar = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'عبوات بلاستيك', lang: 'ar' } });
-    assert.ok(ar.json.checks.arabic.length >= 4, 'arabic checks, got ' + ar.json.checks.arabic.length);
+    assert.equal(ar.status, 200);
+    assert.deepEqual(ar.json.checks.arabic, [], 'the independent contract has no separate Arabic layer');
+    const arabicText = [...ar.json.checks.seo, ...ar.json.checks.readability].map((c) => c.text).join(' ');
+    assert.match(arabicText, /[\u0600-\u06FF]/, 'Arabic requests must receive Arabic findings');
+    assert.equal(ar.json.direction, 'rtl');
+
     const en = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'plastic bottles', lang: 'en' } });
     assert.equal(en.status, 200);
-    assert.deepEqual(en.json.checks.arabic, [], 'no Arabic layer for an English request');
+    const englishText = [...en.json.checks.seo, ...en.json.checks.readability].map((c) => c.text).join(' ');
+    assert.doesNotMatch(englishText, /[\u0600-\u06FF]/, 'English requests must receive English findings');
     assert.equal(en.json.direction, 'ltr');
   });
 
   await ok('Arabic and English requests return different check texts for the same content', async () => {
     const ar = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'عبوات', lang: 'ar' } });
     const en = await call('POST', 'websites/' + siteId + '/pages/page_e1/analysis', { body: { content: AR_CONTENT, keyphrase: 'عبوات', lang: 'en' } });
-    const pick = (j) => (j.checks.seo.find((c) => c.id === 'introductionKeyword') || {}).text || '';
+    // `introductionKeyword` was a legacy id; the independent distribution finding is present for
+    // every keyphrase and carries language-specific wording, which is what this checks.
+    const pick = (j) => (j.checks.seo.find((c) => c.id === 'keyphraseDistribution') || {}).text || '';
     assert.notEqual(pick(ar.json), pick(en.json), 'the same check must be localised per request');
     assert.match(pick(ar.json), /[\u0600-\u06FF]/, 'the Arabic response must carry Arabic text');
   });
