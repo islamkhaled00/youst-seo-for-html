@@ -10,7 +10,8 @@
 //!
 //! Sources are listed in PROVENANCE.md; this file contains no third-party copy.
 
-#![forbid(unsafe_code)]
+// `unsafe` is confined to the WebAssembly FFI boundary at the bottom of this file.
+#![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::HashMap;
 
@@ -317,4 +318,77 @@ pub fn assess_many(text: &str, keyphrases: &[String], lang: &str) -> HashMap<Str
         out.insert(key.clone(), assess(text, &key, lang));
     }
     out
+}
+
+/* ------------------------------------------------------------------ */
+/* WebAssembly boundary — no wasm-bindgen, no extra toolchain.        */
+/*                                                                     */
+/* Input : three NUL-separated UTF-8 fields — text, keyphrase, lang.   */
+/* Output: one UTF-8 string, NUL-separated —                           */
+/*         state, score, regions_with_hit, regions_total,              */
+/*         busiest_share, hits, words, recommendation                  */
+/* The host frees the returned buffer with `youst_free`.               */
+/* ------------------------------------------------------------------ */
+
+/// Allocate `len` bytes the host can write into. Null when `len` is 0.
+#[no_mangle]
+pub extern "C" fn youst_alloc(len: usize) -> *mut u8 {
+    let mut buf = Vec::<u8>::with_capacity(len);
+    let ptr = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    ptr
+}
+
+/// Free a buffer previously returned by this module.
+///
+/// # Safety
+/// `ptr`/`len` must be exactly what `youst_alloc` or `youst_assess` returned.
+#[no_mangle]
+pub unsafe extern "C" fn youst_free(ptr: *mut u8, len: usize) {
+    if ptr.is_null() || len == 0 {
+        return;
+    }
+    // SAFETY: the caller passes the same pointer/length this module allocated.
+    unsafe { drop(Vec::from_raw_parts(ptr, len, len)) }
+}
+
+fn run(input: &str) -> String {
+    let parts: Vec<&str> = input.split('\u{0}').collect();
+    let text = parts.first().copied().unwrap_or("");
+    let keyphrase = parts.get(1).copied().unwrap_or("");
+    let lang = parts.get(2).copied().unwrap_or("en");
+    let d = assess(text, keyphrase, lang);
+    format!(
+        "{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}\u{0}{}",
+        d.state.as_str(),
+        d.score,
+        d.regions_with_hit,
+        d.regions_total,
+        d.busiest_share,
+        d.hits,
+        d.words,
+        d.recommendation(lang),
+    )
+}
+
+/// Assess one document. The returned buffer starts with a little-endian u32 payload length.
+///
+/// # Safety
+/// `ptr`/`len` must describe a valid UTF-8 buffer allocated by `youst_alloc`. The host frees
+/// the returned buffer with `youst_free(ptr, 4 + payload_len)`.
+#[no_mangle]
+pub unsafe extern "C" fn youst_assess(ptr: *const u8, len: usize) -> *mut u8 {
+    if ptr.is_null() || len == 0 {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: the host guarantees `len` readable bytes at `ptr`.
+    let input = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let text = String::from_utf8_lossy(input).to_string();
+    let payload = run(&text).into_bytes();
+    let mut framed = Vec::with_capacity(4 + payload.len());
+    framed.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    framed.extend_from_slice(&payload);
+    let framed_ptr = framed.as_mut_ptr();
+    std::mem::forget(framed);
+    framed_ptr
 }

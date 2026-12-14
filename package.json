@@ -83,7 +83,8 @@
     "test:m6-installer-lifecycle": "node tests/m6-installer-lifecycle.test.mjs",
     "test:m6-packaged": "node tests/m6-packaged.test.mjs",
     "test:m6-runtime": "node tests/m6-runtime.test.mjs",
-    "test:m6-pages-runtime": "node tests/m6-pages-runtime.test.mjs"
+    "test:m6-pages-runtime": "node tests/m6-pages-runtime.test.mjs",
+    "test:m7-wasm": "node tests/m7-wasm.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
