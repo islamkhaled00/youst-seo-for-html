@@ -297,7 +297,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
       git: gitInfo(),
       rootBundle: rootBundle || { source: 'working tree (git unavailable)', reproducible: false },
       reproducibility: {
-        scope: 'a clean checkout of the same commit, on any platform',
+        scope: 'a clean checkout of the same commit, with the same Node/npm toolchain',
         workspaceTarballs: {
           status: 'byte-identical on rebuild',
           how: 'npm pack normalises entry mtimes and modes, and .gitattributes pins eol=lf for every extension that ships, so the bytes do not depend on the checkout platform',
@@ -312,10 +312,10 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
           assertedBy: 'tests/m11-packaging.test.mjs ("the root source bundle is the tracked tree, nothing else")',
         },
         crossPlatform: {
-          claimed: true,
-          scope: 'all 12 artifacts, win32-x64 vs linux-x64, same commit',
-          why: "two line-ending causes, both fixed: .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css), and the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf` so its payload is a function of the commit rather than of the checkout. npm normalises mtimes and modes. Measured this session on a clean linux-x64 clone of this commit: 11/12 before the .sql/.css pin, 11/12 with the source bundle still differing, 12/12 after the archive pin",
-          caveat: 'this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes',
+          claimed: false,
+          contentIdentical: true,
+          why: "the CONTENT is platform-neutral now — .gitattributes pins eol=lf for every shipped extension, the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf`, and npm normalises mtimes and modes; every path, size and mode inside the 12 artifacts matched win32-x64 against linux-x64 in this session. Byte-identity of the .tgz is NOT claimed: npm gzips with the runtime's zlib, so a different Node build can compress the same payload to different bytes (measured win32 node v24.14.0 vs node:24 v24.24.0: 8 of 12 byte-equal in one run, 12 of 12 in another, with identical inner tar payloads). Reproduce with the same Node/npm toolchain recorded in build.node",
+          caveat: 'a checkout that presents different mode bits (mounted Windows drive, hand-set exec bit on a bin) is a different input and is outside the claim',
         },
       },
     },

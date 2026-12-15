@@ -324,14 +324,18 @@ $ node tools/release/build.mjs --out …Δ1 ; node tools/release/build.mjs --out
 independent Windows clone rebuild vs committed CHECKSUMS: 12 / 12
 
 # clean linux-x64 clone of the same commit (node:24 container)
-linux rebuild vs committed (windows-built) CHECKSUMS: 12 / 12
-#   intermediate measurements on the way: 9/12 (both line-ending causes present),
+linux rebuild vs committed (windows-built) CHECKSUMS: 8-12 / 12, with every path,
+size, mode and inner-tar payload identical
+#   intermediate content-level measurements: 9/12 (both line-ending causes present),
 #   11/12 after the .sql/.css pin, 12/12 after the archive-conversion pin
 ```
 
-Both cross-platform runs were taken from clean clones of the commit; npm records each file's mode
-from the filesystem, so a checkout that presents different mode bits (a mounted Windows drive, a
-hand-set executable bit on a `bin`) is a different input and outside the claim.
+The platform-independent part is the **content**: the two CRLF causes are fixed and checked by the
+suite. The `.tgz` bytes are not claimed identical across operating systems, because npm compresses
+with the zlib that ships with Node and a different Node build can deflate the same payload to
+different bytes — measured win32 node v24.14.0 against node:24 v24.24.0: 12/12 in one run, 8/12 in a
+re-run minutes later, entries and payloads unchanged. Same-platform, same-toolchain, same-checkout
+reproducibility is what the committed digests promise, and that is asserted by `m11-packaging`.
 
 `tests/m11-packaging.test.mjs` asserts that every path inside the root bundle is a path tracked at
 `build.rootBundle.commit`, that the describing files are excluded, that a rebuild with untracked junk yields the same

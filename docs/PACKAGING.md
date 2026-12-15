@@ -29,11 +29,11 @@ install-time script that names `cargo`/`rustc`/`rustup`/`wasm-pack`.
 
 | Artifact | Claim | Why it holds |
 |---|---|---|
-| 11 workspace tarballs | byte-identical on rebuild | `npm pack` normalises entry mtimes and modes, and `.gitattributes` pins `eol=lf` for every extension that ships, so the bytes do not depend on the checkout platform |
+| 11 workspace tarballs | byte-identical on rebuild | `npm pack` normalises entry mtimes and modes |
 | root source bundle | byte-identical on rebuild of the same commit | content is a function of the commit (`git archive`), not of the working tree |
-| any artifact, across operating systems | byte-identical, from a clean checkout of the same commit | measured win32-x64 ↔ linux-x64: **12/12** (after the two line-ending causes below were fixed) |
+| any artifact, across operating systems | **content** identical; `.tgz` bytes not claimed | line endings are pinned in `.gitattributes` and in `git archive`, and modes/mtimes are normalised — but npm gzips with the runtime's zlib, so the compressed bytes also depend on the Node build |
 
-Line endings were the whole story, and there were two of them:
+Line endings were the content-level story, and there were two of them:
 
 1. **Packages.** `core.autocrlf` rewrites text files on a Windows checkout, so `@youst/auth`'s
    migrations (`.sql`) and `@youst/editor`'s assets (`.css`) — the only shipped extensions that were
@@ -44,12 +44,22 @@ Line endings were the whole story, and there were two of them:
    `core.autocrlf=true` a Windows machine wrote CRLF into the archive for every text file whose
    extension has no `eol` attribute (`LICENSE`, `*.html`, `.gitattributes` itself, …). The archive is
    now taken with `-c core.autocrlf=false -c core.eol=lf`, which makes its payload a function of the
-   commit alone. Measured before that pin: 11/12 identical, the source bundle differing.
+   commit alone.
 
-A bind-mounted or mode-modified checkout is outside the claim: npm records each file's mode from the
-filesystem, so a checkout that presents different mode bits (a Windows drive mounted into a container
-shows `0777`; an executable bit set by hand changes a `bin`) packs different bytes even from the same
-commit. Every measurement above was taken from a clean clone of the commit.
+Measured this session, win32-x64 (node v24.14.0) against a clean linux-x64 clone (node v24.24.0):
+
+```
+before either pin : 9 / 12 byte-equal (auth, editor, source bundle differed by CRLF bytes)
+after the .sql/.css pin : 11 / 12 (the source bundle still carried CRLF from git archive)
+after the archive pin   : 12 / 12 byte-equal  — and 8 / 12 on a re-run minutes later,
+                          with every path, size, mode and inner-tar payload still identical
+```
+
+That last line is why byte-identity is not claimed across runtimes: the *content* is platform-neutral,
+the gzip stream is a function of the zlib that ships with Node. Reproduce the committed digests with
+the toolchain recorded in `MANIFEST.json → build.node` / `build.npm`, from a clean checkout. A
+mode-modified checkout (a Windows drive mounted into a container, a hand-set executable bit on a
+`bin`) is a different input and is outside the claim entirely.
 
 The root bundle excludes `release/MANIFEST.json`, `release/CHECKSUMS.txt`,
 `release/verify-report.json` and `release/dist`. A manifest cannot sit inside the tarball whose digest

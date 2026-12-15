@@ -170,10 +170,14 @@ await step('the root source bundle is exactly the tracked tree at its commit —
 
 await step('the cross-platform claim is backed by a pinned line-ending rule for every extension that ships', () => {
   // The reason a Windows build and a Linux build of the same commit can produce different tarballs is
-  // CRLF: core.autocrlf rewrites text files on checkout. Every extension that ends up inside a package
-  // must therefore be pinned to LF in .gitattributes, or the claim in the manifest is not true.
+  // CRLF: core.autocrlf rewrites text files on checkout, and `git archive` converts them too. Every
+  // extension that ends up inside a package must therefore be pinned to LF in .gitattributes, and the
+  // manifest must state that only the CONTENT is platform-neutral (the gzip layer comes from the
+  // runtime's zlib, so byte-identity also needs the same Node/npm build).
   const claim = built.manifest.build.reproducibility.crossPlatform;
-  assert.equal(claim.claimed, true, 'the manifest does not state the reproducibility scope');
+  assert.equal(claim.contentIdentical, true, 'the manifest does not state the cross-platform content property');
+  assert.match(claim.why, /zlib/, 'the manifest must say why .tgz byte-identity is not claimed across runtimes');
+  assert.ok(!/claimed: *true/.test(JSON.stringify(claim)), 'byte-identity of the .tgz is not established across platforms and must not be claimed');
   const attrs = fs.readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf8').replace(/\r/g, '');
   const pinned = new Set([...attrs.matchAll(/^\*\.([a-z0-9]+) text eol=lf$/gim)].map((m) => m[1].toLowerCase()));
   const shipped = new Set();
