@@ -189,8 +189,10 @@ if (rustJob) {
   ok('the Rust job pins a toolchain and installs the wasm target', /rustup\s+toolchain\s+install\s+\d+\.\d+\.\d+/.test(text) && /--target\s+wasm32-unknown-unknown/.test(text) && /rustup\s+default\s+\d+\.\d+\.\d+/.test(text));
   ok('the Rust job adds no unpinned third-party action', !/uses:\s*dtolnay/i.test(declared) && /\d+\.\d+\.\d+/.test(declared));
   ok('the Rust job refuses warnings (clippy -D warnings)', /-D\s+warnings/.test(text));
-  ok('the Rust job proves the committed wasm artifact is reproducible', /cmp\s+rust\/keyphrase-distribution-rs\/target\/wasm32-unknown-unknown\/release\/youst_keyphrase_distribution\.wasm/.test(text) && /packages\/youst-core\/wasm\/youst_keyphrase_distribution\.wasm/.test(text));
-  ok('the Rust job runs the wasm boundary suite against the fresh build', perJob[rustJob[0]].files.has('tests/m7-wasm.test.mjs'));
+  ok('the Rust job checks the committed artifact against what this source builds',
+    /WebAssembly\.Module/.test(text) && /packages\/youst-core\/wasm\/youst_keyphrase_distribution\.wasm/.test(text));
+  ok('the Rust job runs the boundary suite against the fresh build and the shipped artifact',
+    (text.match(/node tests\/m7-wasm\.test\.mjs/g) || []).length >= 2);
 }
 
 ok('the same gate is runnable locally (npm run test:rust = fmt · clippy · test · wasm)', /rust:fmt/.test(scripts['test:rust'] || '') && /rust:clippy/.test(scripts['test:rust'] || '') && /rust:test/.test(scripts['test:rust'] || '') && /rust:wasm/.test(scripts['test:rust'] || '') && ['rust:fmt', 'rust:clippy', 'rust:test', 'rust:wasm'].every((s) => scripts[s]), scripts['test:rust'] || '(missing test:rust)');

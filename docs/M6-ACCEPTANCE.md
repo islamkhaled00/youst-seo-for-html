@@ -127,7 +127,7 @@ Executed in the worktree `E:/tmp/wt-s13` on `hermes/s13-m6-m7-closure` (base `2a
 | `node tests/m7-distribution-http.test.mjs` | `ALL 6 DISTRIBUTION HTTP CHECKS PASSED` (response shape changed → re-proven) |
 | `node tests/m4-editor-http.test.mjs` | `ALL 11 EDITOR HTTP CHECKS PASSED` (same) |
 | `npm run test:rust` (`cargo fmt --check` · `clippy -D warnings` · `cargo test` · wasm build) | fmt clean · clippy clean · **39 + 11 tests passed** · `wasm32-unknown-unknown` release build |
-| artifact reproducibility | the fresh build is byte-identical to the committed artifacts — `sha256 223e0f87b9b79c2d92e4a4c00abafbcdf1a4f9c24e4e1b6806d4f0b9d6988b` for `rust/…/dist/*.wasm` and `packages/youst-core/wasm/*.wasm` (path-independent: rebuilt in a second target dir, same hash) |
+| artifact parity gate | the fresh build is **byte-identical** to both committed copies when rebuilt with the same toolchain on the same platform (`sha256 223e0f87…d6988b`, path-independent: rebuilt in a second target dir, same hash). Across platforms it is **not**: the Linux build of the same source differs, which is why the CI gate compares the ABI (export surface) and runs the boundary suite against both the fresh build and the shipped artifact instead of claiming a hash coincidence |
 
 The suite inventory this branch guarantees, parsed from the two files CI actually reads:
 
@@ -174,5 +174,6 @@ npx playwright test tests/browser/pg-persistence.spec.mjs
 | multi-instance cache invalidation across server processes | explicitly disabled (`docs/REMAINING_TASKS.md`: multi-instance **معطّل** until WP-D); the suite proves in-process invalidation only |
 | WordPress runtime integration | no WordPress runtime in the environment; only fixtures + `php -l` |
 | `jobs` / `redirects` / `sitemaps` / `reports` APIs | return `501`, classified as such by `tests/m6-row18.test.mjs` — unimplemented, not accepted |
-| a `17/17` live-cache run | no such number exists in the repository; the suite reports 11/11 (see §2) |
+| a `17/17` live-cache run | no such number exists in the repository; the cache suite reports 11/11 (see §2), and 17 is the count of live browser tests |
+| byte-identical wasm reproducibility across platforms | measured false: the Linux build of the same source (same rustc 1.100.1) differs from the committed Windows build. The accepted claim is ABI parity + the boundary suite passing on both artifacts |
 | this branch's own CI run | the branch `hermes/s13-m6-m7-closure` pushes after this file is written; its run is the acceptance gate for the changes in it (locale handling, `titleWidth`, per-check `source`, the Rust job and the suite inventory) |
