@@ -1,11 +1,11 @@
 {
   "ok": true,
   "status": "VERIFIED",
-  "at": "2026-12-15T20:15:06.892Z",
+  "at": "2026-12-15T20:29:39.192Z",
   "node": "v24.14.0",
   "platform": "win32-x64",
   "repo": "E:/tmp/wt-s21",
-  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c",
+  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d",
   "workDirOutsideRepo": true,
   "tarballs": [
     {
@@ -82,8 +82,8 @@
       "file": "youst-seo-for-html-0.1.0.tgz",
       "name": "youst-seo-for-html",
       "version": "0.1.0",
-      "bytes": 9066178,
-      "sha256": "92dd38ded4bdc1098aad25be0d64355713b873db9845590b42df0f4e772f5087"
+      "bytes": 9066388,
+      "sha256": "f3453b6c5714d6a6ba05fbc8d94822421fb328839a902e5d77b606b768be7008"
     },
     {
       "file": "youst-store-1.0.0.tgz",
@@ -141,7 +141,7 @@
     {
       "name": "the installed copy is a real directory, not a link into the repository",
       "ok": true,
-      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c/customer/node_modules/@youst/core"
+      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d/customer/node_modules/@youst/core"
     },
     {
       "name": "node_modules/yoastseo does not exist",
@@ -234,7 +234,7 @@
       "name": "the wasm the analyzer loaded is the installed artifact",
       "ok": true,
       "detail": {
-        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp53yf6-66cc1c\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp5n7g9-feb71d\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {
@@ -358,7 +358,7 @@
       "detail": {
         "threw": true,
         "code": "ENOWASM",
-        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp53yf6-66cc1c\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp5n7g9-feb71d\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {

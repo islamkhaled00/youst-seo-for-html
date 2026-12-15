@@ -4,19 +4,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T20:14:23.851Z",
+    "at": "2026-12-15T20:29:22.061Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "hermes/s21-blocker-fixes",
-      "sha": "cd7fc41027cea43eea782393c52e16d64560d964",
-      "short": "cd7fc41",
-      "dirty": true
+      "sha": "ff4cdbab847d6042ca5ce8518307b99ea25b136d",
+      "short": "ff4cdba",
+      "dirty": false
     },
     "rootBundle": {
-      "source": "git archive cd7fc41027cea43eea782393c52e16d64560d964 (tracked files only, materialised outside the working tree)",
-      "commit": "cd7fc41027cea43eea782393c52e16d64560d964",
+      "source": "git archive ff4cdbab847d6042ca5ce8518307b99ea25b136d (tracked files only, materialised outside the working tree)",
+      "commit": "ff4cdbab847d6042ca5ce8518307b99ea25b136d",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -46,7 +46,7 @@
       "crossPlatform": {
         "claimed": true,
         "scope": "all 12 artifacts, win32-x64 vs linux-x64, same commit",
-        "why": "the 11 workspace tarballs differ across platforms only through line endings, so .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css) and npm normalises mtimes and modes; the root bundle is packed from the commit, not the checkout. Measured in this session: 11/12 byte-identical win32↔linux before the .sql/.css pin, 12/12 after it",
+        "why": "two line-ending causes, both fixed: .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css), and the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf` so its payload is a function of the commit rather than of the checkout. npm normalises mtimes and modes. Measured this session on a clean linux-x64 clone of this commit: 11/12 before the .sql/.css pin, 11/12 with the source bundle still differing, 12/12 after the archive pin",
         "caveat": "this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes"
       }
     }
@@ -342,10 +342,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive cd7fc41027cea43eea782393c52e16d64560d964 (tracked files only, materialised outside the working tree)",
-      "bytes": 9066178,
-      "sha256": "92dd38ded4bdc1098aad25be0d64355713b873db9845590b42df0f4e772f5087",
-      "npmIntegrity": "sha512-44hYttbf97B2fV9OstYsWTsHSNjvAnzbE9DN08A9FNwJyBOK/Dd/zzu56NjC0TeDZicnjB2nKraJz82NanhhSg==",
+      "source": "git archive ff4cdbab847d6042ca5ce8518307b99ea25b136d (tracked files only, materialised outside the working tree)",
+      "bytes": 9066388,
+      "sha256": "f3453b6c5714d6a6ba05fbc8d94822421fb328839a902e5d77b606b768be7008",
+      "npmIntegrity": "sha512-fnnuL/83AnHR+gup+rmP/ORxj9opbbW/Crgqa+EvOa7YZw7oKgm1Z1J1ehUskLK5o9LlQUDdqLbVX7F6vnqe0Q==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -504,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9387445,
+    "bytes": 9387655,
     "workspace": 11,
     "root": 1
   },
@@ -537,9 +537,9 @@
     },
     "install": {
       "status": "VERIFIED",
-      "at": "2026-12-15T20:15:06.892Z",
+      "at": "2026-12-15T20:29:39.192Z",
       "workDirOutsideRepo": true,
-      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c",
+      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d",
       "node": "v24.14.0",
       "platform": "win32-x64",
       "tarballsInstalled": 12,
@@ -553,7 +553,7 @@
       },
       "rustRemovedFromPath": 2,
       "command": "node tools/release/verify-install.mjs",
-      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c/verify-report.json"
+      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d/verify-report.json"
     }
   }
 }
