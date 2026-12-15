@@ -1,0 +1,404 @@
+{
+  "ok": true,
+  "status": "VERIFIED_WITH_DEFECTS",
+  "at": "2026-12-15T16:25:56.681Z",
+  "node": "v24.14.0",
+  "platform": "win32-x64",
+  "repo": "E:/tmp/wt-s19ab",
+  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162",
+  "workDirOutsideRepo": true,
+  "tarballs": [
+    {
+      "file": "youst-adapters-0.1.0.tgz",
+      "name": "@youst/adapters",
+      "version": "0.1.0",
+      "bytes": 7661,
+      "sha256": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24"
+    },
+    {
+      "file": "youst-auth-1.0.0.tgz",
+      "name": "@youst/auth",
+      "version": "1.0.0",
+      "bytes": 30474,
+      "sha256": "93a81346343f955401cce0f8cdfbbeff1e04d468128e2d0680e5983db07da249"
+    },
+    {
+      "file": "youst-cli-1.0.0.tgz",
+      "name": "@youst/cli",
+      "version": "1.0.0",
+      "bytes": 9046,
+      "sha256": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788"
+    },
+    {
+      "file": "youst-core-1.0.0.tgz",
+      "name": "@youst/core",
+      "version": "1.0.0",
+      "bytes": 158082,
+      "sha256": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75"
+    },
+    {
+      "file": "youst-editor-1.0.0.tgz",
+      "name": "@youst/editor",
+      "version": "1.0.0",
+      "bytes": 26876,
+      "sha256": "9c3602b20e77e4b3efc0b5a9b91792a0473f73b78dbfd20582936a00848c553c"
+    },
+    {
+      "file": "youst-github-1.0.0.tgz",
+      "name": "@youst/github",
+      "version": "1.0.0",
+      "bytes": 28976,
+      "sha256": "c01784c9f8cf179c06ab45e7d1de4503abdc6e41664ace3a0ea1b4316e521dd8"
+    },
+    {
+      "file": "youst-installer-1.0.0.tgz",
+      "name": "@youst/installer",
+      "version": "1.0.0",
+      "bytes": 10539,
+      "sha256": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc"
+    },
+    {
+      "file": "youst-integrations-1.0.0.tgz",
+      "name": "@youst/integrations",
+      "version": "1.0.0",
+      "bytes": 27354,
+      "sha256": "b97e25647b57a2f90a361590a0ee532ead60feec6a7d913719c69a0480ff8c3b"
+    },
+    {
+      "file": "youst-next-1.0.0.tgz",
+      "name": "@youst/next",
+      "version": "1.0.0",
+      "bytes": 4072,
+      "sha256": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a"
+    },
+    {
+      "file": "youst-plugin-sdk-1.0.0.tgz",
+      "name": "@youst/plugin-sdk",
+      "version": "1.0.0",
+      "bytes": 3320,
+      "sha256": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64"
+    },
+    {
+      "file": "youst-seo-for-html-0.1.0.tgz",
+      "name": "youst-seo-for-html",
+      "version": "0.1.0",
+      "bytes": 8982570,
+      "sha256": "68def739ee047b7ea29497d76f1292c13f014bbc67c0ee83ae64397a67b41a16"
+    },
+    {
+      "file": "youst-store-1.0.0.tgz",
+      "name": "@youst/store",
+      "version": "1.0.0",
+      "bytes": 14675,
+      "sha256": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba"
+    }
+  ],
+  "env": {
+    "rustOnPathBefore": {
+      "cargo": {
+        "found": true,
+        "out": "E:\\rust\\cargo\\bin\\cargo.exe"
+      },
+      "rustc": {
+        "found": true,
+        "out": "E:\\rust\\cargo\\bin\\rustc.exe"
+      }
+    },
+    "rustRemovedFromPath": [
+      "E:\\tools\\rust-anything\\rust-anything-v6.0.0-x86_64-pc-windows-msvc",
+      "E:\\rust\\cargo\\bin"
+    ]
+  },
+  "checks": [
+    {
+      "name": "installed tarballs match MANIFEST.json sha256",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "npm install of the workspace tarballs exits 0",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "all workspace packages are installed",
+      "ok": true,
+      "detail": [
+        "adapters",
+        "auth",
+        "cli",
+        "core",
+        "editor",
+        "github",
+        "installer",
+        "integrations",
+        "next",
+        "plugin-sdk",
+        "store"
+      ]
+    },
+    {
+      "name": "the installed copy is a real directory, not a link into the repository",
+      "ok": true,
+      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162/customer/node_modules/@youst/core"
+    },
+    {
+      "name": "node_modules/yoastseo does not exist",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "package-lock.json does not mention yoastseo",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the WASM artifact is installed at @youst/core/wasm",
+      "ok": true,
+      "detail": "167185 bytes"
+    },
+    {
+      "name": "installed WASM sha256 matches the committed artifact",
+      "ok": true,
+      "detail": {
+        "got": "223e0f87b9b79c2d92e4a4c00abaf81bcdf1a4f9c24e4e1b6806d4f0b9d6988b",
+        "want": "223e0f87b9b79c2d92e4a4c00abaf81bcdf1a4f9c24e4e1b6806d4f0b9d6988b"
+      }
+    },
+    {
+      "name": "no installed package runs the Rust toolchain at install time",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "cargo/rustc exist on the normal PATH (so the strip is meaningful)",
+      "ok": true,
+      "detail": {
+        "cargo": {
+          "found": true,
+          "out": "E:\\rust\\cargo\\bin\\cargo.exe"
+        },
+        "rustc": {
+          "found": true,
+          "out": "E:\\rust\\cargo\\bin\\rustc.exe"
+        }
+      }
+    },
+    {
+      "name": "cargo/rustc are NOT resolvable once PATH is stripped",
+      "ok": true,
+      "detail": {
+        "cargo": false,
+        "rustc": false,
+        "removed": [
+          "E:\\tools\\rust-anything\\rust-anything-v6.0.0-x86_64-pc-windows-msvc",
+          "E:\\rust\\cargo\\bin"
+        ]
+      }
+    },
+    {
+      "name": "the packaged analyzer runs with cargo/rustc removed from PATH",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the analysis comes from the Rust/WASM engine",
+      "ok": true,
+      "detail": "rust-wasm"
+    },
+    {
+      "name": "the check collection is populated",
+      "ok": true,
+      "detail": {
+        "seo": 9,
+        "readability": 1
+      }
+    },
+    {
+      "name": "scores are real numbers in range",
+      "ok": true,
+      "detail": {
+        "seo": 78,
+        "readability": 40,
+        "seoState": "scored",
+        "readabilityState": "scored",
+        "seoRating": "ok",
+        "readabilityRating": "bad"
+      }
+    },
+    {
+      "name": "the same input yields the same result twice",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the page was read from real HTML (title + words)",
+      "ok": true,
+      "detail": {
+        "title": "PET bottles for export",
+        "words": 322
+      }
+    },
+    {
+      "name": "the wasm the analyzer loaded is the installed artifact",
+      "ok": true,
+      "detail": {
+        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxowxt6o-74b162\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+      }
+    },
+    {
+      "name": "CLI `init` exits 0 from the installed copy",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "CLI `init` wrote a store",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "CLI `analyze` exits 0 with the WASM engine",
+      "ok": true,
+      "detail": "analyzed 2 · skipped 0 · thin 0 · errors 0"
+    },
+    {
+      "name": "CLI `export` exits 0 and wrote a backup",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the backup holds both seeded pages with a stored analysis",
+      "ok": true,
+      "detail": 2
+    },
+    {
+      "name": "npm created CLI shims in node_modules/.bin",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the installer applies from the installed copy",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the installer recorded what it wrote",
+      "ok": true,
+      "detail": 7
+    },
+    {
+      "name": "the installer left the customer package.json byte-identical",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "every shipped package loads from the installed copy",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "every package the RC supports answers a real call from the installed copy (store/auth/next/adapters/cli/editor/sdk)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "the store round-trips a page from the installed copy",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "pages": 1,
+        "title": "PET bottles",
+        "schemaVersion": 1
+      }
+    },
+    {
+      "name": "the SDK registers a plugin and runs its hook",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "registered": 1,
+        "ran": 1,
+        "ranOk": true,
+        "hooks": 6
+      }
+    },
+    {
+      "name": "the editor serves its page and assets from the installed copy",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "version": "1.0.0",
+        "assets": 2,
+        "pageBytes": 503,
+        "jsBytes": 49311,
+        "cssBytes": 8769,
+        "pageHasMount": true
+      }
+    },
+    {
+      "name": "an installed package without the wasm artifact is rejected by the analyzer with ENOWASM",
+      "ok": true,
+      "detail": {
+        "threw": true,
+        "code": "ENOWASM",
+        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxowxt6o-74b162\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+      }
+    },
+    {
+      "name": "the release verifier refuses a tarball with the wasm loader and no artifact",
+      "ok": true,
+      "detail": [
+        "the wasm loader ships without youst_keyphrase_distribution.wasm",
+        "package/wasm/youst_keyphrase_distribution.wasm must ship the wasm artifact and does not"
+      ]
+    },
+    {
+      "name": "the root tarball installs in a clean project",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the root tarball carries the same wasm artifact",
+      "ok": true,
+      "detail": null
+    },
+    {
+      "name": "the root tarball has no yoastseo in its tree",
+      "ok": true,
+      "detail": null
+    }
+  ],
+  "failed": [],
+  "defects": [
+    {
+      "id": "package-not-usable:integrations",
+      "severity": "blocker for that package",
+      "package": "integrations",
+      "error": "ERR_MODULE_NOT_FOUND",
+      "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
+    },
+    {
+      "id": "package-not-usable:github",
+      "severity": "blocker for that package",
+      "package": "github",
+      "error": "ERR_MODULE_NOT_FOUND",
+      "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
+    }
+  ],
+  "analysis": {
+    "engine": "rust-wasm",
+    "scores": {
+      "seo": 78,
+      "readability": 40,
+      "seoState": "scored",
+      "readabilityState": "scored",
+      "seoRating": "ok",
+      "readabilityRating": "bad"
+    },
+    "checks": {
+      "seo": 9,
+      "readability": 1
+    },
+    "words": 322
+  }
+}

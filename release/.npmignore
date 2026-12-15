@@ -1,0 +1,4 @@
+# The release directory is build output, not source: keep it out of the source bundle that
+# `npm pack` produces at the repository root. Without this, every rebuild embeds the previous
+# manifest (and the tarballs) in the root tarball, which makes the artifact non-reproducible.
+*

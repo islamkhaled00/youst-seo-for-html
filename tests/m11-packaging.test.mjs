@@ -1,0 +1,253 @@
+#!/usr/bin/env node
+/**
+ * M11 / S19-A — packaging acceptance for the release candidate.
+ *
+ *   node tests/m11-packaging.test.mjs
+ *
+ * Nothing here trusts a report. The tarballs are built, then opened (tools/release/tar.mjs), then
+ * installed into fresh projects outside this repository and exercised through the installed copies
+ * only. The suite also proves the verifier can fail: a package built without the wasm artifact and
+ * a package that ships a `yoastseo` directory are both constructed and must be refused — by the
+ * release verifier and, for the wasm, by the analyzer itself (ENOWASM).
+ *
+ * Exit code 0 only when every claim below is backed by bytes on disk or a real exit code.
+ */
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { buildRelease, verifyTarball, REPO } from '../tools/release/build.mjs';
+import { verifyInstall } from '../tools/release/verify-install.mjs';
+import { npmTry } from '../tools/release/npm.mjs';
+import { readTarball } from '../tools/release/tar.mjs';
+
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m11-packaging-'));
+const REPO_ROOT = path.resolve(REPO);
+const outsideRepo = (p) => !(path.resolve(p) === REPO_ROOT || path.resolve(p).startsWith(REPO_ROOT + path.sep));
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const WIN = process.platform === 'win32';
+
+const results = [];
+async function step(name, fn) {
+  try {
+    await fn();
+    results.push({ name, ok: true });
+    console.log('  ✓ ' + name);
+  } catch (e) {
+    results.push({ name, ok: false, error: e });
+    console.log('  ✗ ' + name + ' — ' + (e && e.message ? e.message.split('\n')[0] : e));
+    if (process.env.YOUST_TEST_VERBOSE) console.log(e.stack);
+  }
+}
+
+console.log('M11 / S19-A packaging acceptance');
+console.log('  repo    ' + REPO_ROOT);
+console.log('  work    ' + W + (outsideRepo(W) ? ' (outside the repository)' : ' (INSIDE THE REPOSITORY)'));
+
+assert.ok(outsideRepo(W), 'the test work dir must be outside the repository');
+
+const DIST1 = path.join(W, 'dist');
+const DIST2 = path.join(W, 'dist-again');
+const MANIFEST = path.join(W, 'MANIFEST.json');
+const CHECKSUMS = path.join(W, 'CHECKSUMS.txt');
+const REPO_WASM = path.join(REPO_ROOT, 'packages', 'youst-core', 'wasm', 'youst_keyphrase_distribution.wasm');
+
+let built = null;
+let again = null;
+let report = null;
+
+await step('the release builds: 11 workspace tarballs + the root tarball', () => {
+  built = buildRelease({ outDir: DIST1, manifestPath: MANIFEST, checksumsPath: CHECKSUMS, log: () => {} });
+  assert.equal(built.ok, true, 'build reported problems: ' + built.manifest.verification.tarballs.problems.join(' | '));
+  assert.equal(built.artifacts.length, 12, 'expected 12 artifacts, got ' + built.artifacts.length);
+  assert.equal(built.manifest.totals.workspace, 11);
+  assert.equal(built.manifest.totals.root, 1);
+  assert.ok(fs.existsSync(MANIFEST), 'MANIFEST.json was not written');
+  assert.ok(fs.existsSync(CHECKSUMS), 'CHECKSUMS.txt was not written');
+});
+
+await step('every manifest entry matches the tarball on disk (size + sha256)', () => {
+  for (const a of built.manifest.artifacts) {
+    const file = path.resolve(path.dirname(MANIFEST), a.path);
+    assert.ok(fs.existsSync(file), 'missing artifact ' + a.file);
+    const buf = fs.readFileSync(file);
+    assert.equal(buf.length, a.bytes, a.file + ': size in the manifest is wrong');
+    assert.equal(sha256(buf), a.sha256, a.file + ': sha256 in the manifest is wrong');
+    assert.ok(a.bytes > 1000, a.file + ' is suspiciously small');
+    assert.ok(/^[0-9a-f]{64}$/.test(a.sha256), a.file + ': sha256 is not a sha256');
+  }
+  const names = built.manifest.artifacts.map((a) => a.name);
+  assert.equal(new Set(names).size, names.length, 'duplicate package names in the manifest');
+});
+
+await step('CHECKSUMS.txt is sha256sum-compatible and verifies', () => {
+  const lines = fs.readFileSync(CHECKSUMS, 'utf8').trim().split('\n');
+  assert.equal(lines.length, 12, 'expected 12 checksum lines, got ' + lines.length);
+  for (const a of built.manifest.artifacts) {
+    const line = lines.find((l) => l.endsWith('  ' + a.path));
+    assert.ok(line, 'no checksum line for ' + a.path);
+    assert.equal(line.split('  ')[0], a.sha256, 'checksum line disagrees with the manifest for ' + a.file);
+  }
+  const sha = spawnSync('sha256sum', ['-c', 'CHECKSUMS.txt'], { cwd: path.dirname(CHECKSUMS), encoding: 'utf8' });
+  if (sha.error && sha.error.code === 'ENOENT') {
+    console.log('    (sha256sum is not installed here — the lines were compared by hand above)');
+  } else {
+    assert.equal(sha.status, 0, 'sha256sum -c failed: ' + (sha.stdout || '') + (sha.stderr || ''));
+  }
+});
+
+await step('the shipped WASM artifact is inside the tarballs, byte-identical to the committed one', () => {
+  const repoWasm = fs.readFileSync(REPO_WASM);
+  const repoSha = sha256(repoWasm);
+  const core = built.manifest.artifacts.find((a) => a.name === '@youst/core');
+  const root = built.manifest.artifacts.find((a) => a.scope === 'root');
+  for (const a of [core, root]) {
+    assert.ok(a, 'missing artifact ' + (a && a.name));
+    assert.ok(a.wasm, a.file + ' carries no wasm artifact');
+    assert.equal(a.wasm.sha256, repoSha, a.file + ': wasm sha256 differs from the committed artifact');
+    assert.equal(a.wasm.bytes, repoWasm.length, a.file + ': wasm size differs from the committed artifact');
+    assert.ok(a.wasm.bytes > 100000, a.file + ': the wasm artifact is too small to be real');
+  }
+  assert.deepEqual(built.manifest.verification.tarballs.wasm.presentIn.sort(), ['@youst/core', 'youst-seo-for-html']);
+});
+
+await step('no tarball ships a yoastseo path, and no install-time script needs the Rust toolchain', () => {
+  for (const a of built.manifest.artifacts) {
+    assert.equal(a.yoastseoPaths, 0, a.file + ' ships yoastseo paths');
+    const check = verifyTarball(path.resolve(path.dirname(MANIFEST), a.path));
+    assert.equal(check.ok, true, a.file + ': ' + check.problems.join(' | '));
+    assert.equal(check.yoastseo.length, 0, a.file + ': ' + check.yoastseo.join(','));
+    assert.deepEqual(check.installScripts, [], a.file + ' declares install-time scripts: ' + check.installScripts.join(','));
+  }
+  assert.equal(built.manifest.verification.tarballs.noYoastseo, true);
+  assert.equal(built.manifest.verification.tarballs.lifecycleScriptsRequireRust, false);
+});
+
+await step('packing is reproducible: a second build yields identical bytes', () => {
+  again = buildRelease({ outDir: DIST2, manifestPath: path.join(W, 'MANIFEST-again.json'), checksumsPath: path.join(W, 'CHECKSUMS-again.txt'), log: () => {} });
+  const byFile = new Map(again.manifest.artifacts.map((a) => [a.file, a.sha256]));
+  for (const a of built.manifest.artifacts) {
+    const other = byFile.get(a.file);
+    assert.ok(other, 'the second build is missing ' + a.file);
+    assert.equal(other, a.sha256, a.file + ' is not reproducible');
+  }
+});
+
+await step('a tarball with the wasm loader and no artifact is refused by the verifier', () => {
+  const coreTarball = path.resolve(path.dirname(MANIFEST), built.manifest.artifacts.find((a) => a.name === '@youst/core').path);
+  const broken = path.join(W, 'negative', 'no-wasm');
+  fs.mkdirSync(broken, { recursive: true });
+  const tar = readTarball(coreTarball);
+  for (const entry of tar.entries) {
+    if (entry.type !== 'file' || /youst_keyphrase_distribution\.wasm$/.test(entry.path)) continue;
+    const target = path.join(broken, entry.path.replace(/^package\//, ''));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, tar.read(entry.path));
+  }
+  const out = path.join(W, 'negative', 'tarballs');
+  fs.mkdirSync(out, { recursive: true });
+  const packed = npmTry(['pack', '--json', '--pack-destination', out.split(path.sep).join('/')], { cwd: broken });
+  assert.equal(packed.status, 0, 'the wasm-less fixture could not be packed: ' + packed.stderr.slice(-400));
+  const file = path.join(out, JSON.parse(packed.stdout)[0].filename);
+  const check = verifyTarball(file, { expectWasm: 'package/wasm/youst_keyphrase_distribution.wasm' });
+  assert.equal(check.ok, false, 'the verifier accepted a tarball without the wasm artifact');
+  assert.ok(check.problems.some((p) => /wasm/i.test(p)), 'the refusal does not name the wasm: ' + check.problems.join(' | '));
+  assert.equal(check.wasm, null, 'the verifier claims a wasm artifact that is not there');
+});
+
+await step('a tarball that ships a yoastseo directory is refused by the verifier', () => {
+  const fixture = path.join(W, 'negative', 'with-yoastseo');
+  fs.mkdirSync(path.join(fixture, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify({ name: '@youst/fake', version: '1.0.0', type: 'module', exports: { '.': './src/index.mjs' } }, null, 2));
+  fs.writeFileSync(path.join(fixture, 'src', 'index.mjs'), 'export const ok = true;\n');
+  fs.mkdirSync(path.join(fixture, 'node_modules', 'yoastseo'), { recursive: true });
+  fs.writeFileSync(path.join(fixture, 'node_modules', 'yoastseo', 'index.js'), 'module.exports = {};\n');
+  // npm never packs node_modules, so the fixture carries the directory where the rule looks: inside.
+  fs.writeFileSync(path.join(fixture, '.npmignore'), '\n');
+  const out = path.join(W, 'negative', 'tarballs2');
+  fs.mkdirSync(out, { recursive: true });
+  // The fake directory is packed by copying it into `vendor/` — the verifier must catch any path
+  // segment named yoastseo wherever it sits, so this is a faithful test of the rule.
+  fs.mkdirSync(path.join(fixture, 'vendor'), { recursive: true });
+  fs.cpSync(path.join(fixture, 'node_modules', 'yoastseo'), path.join(fixture, 'vendor', 'yoastseo'), { recursive: true });
+  const packed = npmTry(['pack', '--json', '--pack-destination', out.split(path.sep).join('/')], { cwd: fixture });
+  assert.equal(packed.status, 0, 'the yoastseo fixture could not be packed: ' + packed.stderr.slice(-400));
+  const file = path.join(out, JSON.parse(packed.stdout)[0].filename);
+  const check = verifyTarball(file);
+  assert.equal(check.ok, false, 'the verifier accepted a tarball that ships yoastseo');
+  assert.ok(check.yoastseo.length > 0 && check.problems.some((p) => /yoastseo/i.test(p)), 'the refusal does not name yoastseo: ' + check.problems.join(' | '));
+});
+
+await step('a clean install outside the repository passes every proof (analyzer, wasm, no yoastseo, no Rust)', () => {
+  report = verifyInstall({
+    tarballsDir: DIST1,
+    work: path.join(W, 'install'),
+    manifestPath: MANIFEST,
+    log: () => {},
+  });
+  assert.equal(report.ok, true, 'failed checks: ' + report.failed.join(' | '));
+  assert.equal(report.workDirOutsideRepo, true, 'the install was verified inside the repository');
+  assert.ok(report.checks.length >= 30, 'suspiciously few checks: ' + report.checks.length);
+  const manifestAfter = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+  assert.equal(manifestAfter.verification.install.status, report.status, 'the manifest does not record the install result');
+  assert.equal(manifestAfter.verification.install.checksPassed, report.checks.length);
+  // Real breakages are reported, never swallowed: whatever failed to load must be named in the report.
+  for (const v of report.defects) assert.ok(v.id && v.detail, 'a defect entry must say what and why');
+});
+
+await step('the installed copy proves: analyzer runs, wasm present, yoastseo absent, cargo/rustc unused', () => {
+  const checks = new Map(report.checks.map((c) => [c.name, c]));
+  const must = [
+    'npm install of the workspace tarballs exits 0',
+    'node_modules/yoastseo does not exist',
+    'package-lock.json does not mention yoastseo',
+    'the WASM artifact is installed at @youst/core/wasm',
+    'installed WASM sha256 matches the committed artifact',
+    'cargo/rustc are NOT resolvable once PATH is stripped',
+    'the packaged analyzer runs with cargo/rustc removed from PATH',
+    'the analysis comes from the Rust/WASM engine',
+    'the same input yields the same result twice',
+    'CLI `init` exits 0 from the installed copy',
+    'CLI `analyze` exits 0 with the WASM engine',
+    'CLI `export` exits 0 and wrote a backup',
+    'the installer applies from the installed copy',
+    'the SDK registers a plugin and runs its hook',
+    'the editor serves its page and assets from the installed copy',
+    'the release verifier refuses a tarball with the wasm loader and no artifact',
+    'an installed package without the wasm artifact is rejected by the analyzer with ENOWASM',
+  ];
+  for (const name of must) {
+    assert.ok(checks.has(name), 'the install report no longer contains: ' + name);
+    assert.equal(checks.get(name).ok, true, 'check failed: ' + name + ' → ' + JSON.stringify(checks.get(name).detail).slice(0, 300));
+  }
+  // The analysis really is the Rust engine on the customer page, and its numbers are in range.
+  assert.equal(report.analysis.engine, 'rust-wasm');
+  assert.ok(report.analysis.checks.seo >= 9 && report.analysis.checks.readability >= 1, JSON.stringify(report.analysis.checks));
+  assert.ok(report.analysis.words > 100, 'the page was not read: ' + report.analysis.words + ' words');
+});
+
+await step('signing is marked PENDING and checksums are the only integrity record', () => {
+  const manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8'));
+  assert.equal(manifest.signing.status, 'PENDING', 'the release claims a signature it does not have');
+  assert.ok(/no signing key/i.test(manifest.signing.reason), 'signing must say why it is pending');
+  assert.equal(manifest.checksums.algorithm, 'sha256');
+  assert.ok(manifest.checksums.file.endsWith('CHECKSUMS.txt'));
+  assert.ok(!/BEGIN (PGP|SIGNED) MESSAGE/.test(fs.readFileSync(CHECKSUMS, 'utf8')), 'a signature was invented in CHECKSUMS.txt');
+});
+
+const failed = results.filter((r) => !r.ok);
+console.log('\n' + (results.length - failed.length) + '/' + results.length + ' packaging checks passed');
+if (failed.length) {
+  console.log('FAILURES:');
+  for (const f of failed) console.log('  - ' + f.name + ' — ' + (f.error && f.error.message ? f.error.message.split('\n')[0] : f.error));
+  console.log('work dir kept for inspection: ' + W);
+  process.exit(1);
+}
+if (report && report.defects.length) {
+  console.log('\nRECORDED DEFECTS (not hidden, not fixed in this session):');
+  for (const d of report.defects) console.log('  - ' + d.id + ' — ' + d.detail + ' (' + d.error + ')');
+}
+console.log('artifact dir: ' + DIST1);
+process.exit(0);
