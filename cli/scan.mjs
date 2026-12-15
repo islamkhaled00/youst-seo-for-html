@@ -10,14 +10,15 @@
  * same report whether it ran on one worker or eight (tests/scan.test.mjs proves it).
  *
  * Writes <out>/scan-<stamp>.json and .csv, prints the first rows and a summary.
- * The keyphrase defaults to the first term of <meta name="keywords"> on that page.
+ * The keyphrase defaults to the first term of <meta name="keywords"> on that page; the language
+ * defaults to the page's own <html lang> and only falls back when the page declares nothing.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@youst/core';
+import { analyzeIndependent, pickMeta, htmlToText } from '@youst/core';
 
 const SELF = fileURLToPath(import.meta.url);
 const args = process.argv.slice(2);
@@ -30,7 +31,18 @@ const flag = (name, def) => {
 const outDir = flag('out', path.join(process.cwd(), 'reports'));
 const fixedKeyword = flag('keyword', null);
 const limit = Number(flag('limit', 0)) || 0;
-const locale = flag('locale', 'ar');
+// No default language: without --locale every page is analysed in the language it declares in
+// <html lang>. An explicit --locale still wins, because that is what the caller asked for.
+const localeFlag = flag('locale', null);
+const locale = localeFlag && localeFlag !== true ? String(localeFlag) : null;
+// The engine implements Arabic and English thresholds only; anything else would silently be scored
+// as English, so an unusable value fails loudly instead of being accepted and ignored.
+const SUPPORTED_LANGS = new Set(['ar', 'en']);
+const languageOf = (value) => (String(value || '').toLowerCase().match(/^([a-z]{2,3})(?:[-_]|$)/) || [])[1] || '';
+if (locale && !SUPPORTED_LANGS.has(languageOf(locale))) {
+  console.error('unsupported --locale "' + locale + '": the analysis engine implements ar and en');
+  process.exit(2);
+}
 const failOn = flag('fail-on', null);
 const match = flag('match', null);
 const every = Number(flag('every', 0)) || 0;
@@ -63,6 +75,14 @@ function keywordFor(html) {
   return m[1].split(/[,،]/).map((s) => s.trim()).filter(Boolean)[0] || '';
 }
 
+/** The language a page declares, or the explicit --locale. `ar` last, only when nothing is said. */
+const LANG_FALLBACK = 'ar';
+const langFor = (html) => {
+  if (locale) return languageOf(locale) || LANG_FALLBACK;
+  const attr = (String(html).match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
+  return languageOf(attr) || LANG_FALLBACK;
+};
+
 /** Scans one file and returns its report row (never throws). */
 async function scanOne(absPath) {
   let html;
@@ -74,14 +94,22 @@ async function scanOne(absPath) {
     // The independent analyser is the only engine: it takes the visible text, not the markup, so
     // tags never inflate the word count. Everything else (scores, ratings, states) comes from the
     // Rust component — there is no vendor assessor to fall back to.
+    //
+    // The text comes from `htmlToText`, the same extraction `youst analyze` and the analysis
+    // endpoint use, so the two shipped commands cannot disagree about the same page. In particular
+    // it keeps one line per block element: the keyphrase distribution verdict counts *regions*, and
+    // a flattened page is a single region, which makes the verdict `not_applicable` and silently
+    // drops a 2.0-weight assessment from the score (the audit's D1: 77 on the scan, 43 via the
+    // analysis path, for a page that never mentions the keyphrase).
+    const lang = langFor(html);
     const res = await analyzeIndependent({
-      content: stripToText(contentRoot(html)),
+      content: htmlToText(html),
       keyphrase: keywordFor(html),
       title: meta.title,
       description: meta.description,
       slug,
       permalink: meta.canonical || ('https://local.test/' + relDir + '/'),
-      lang: String(locale).split(/[-_]/)[0].toLowerCase(),
+      lang,
     });
     const all = [...(res.checks.seo || []), ...(res.checks.readability || [])].filter((r) => r.text);
     const by = (tag) => all.filter((r) => r.rating === tag);
@@ -92,9 +120,11 @@ async function scanOne(absPath) {
         descriptionLength: meta.description.length,
         hasCanonical: !!meta.canonical,
         robots: meta.robots,
+        language: lang,
         words: res.measurements.wordCount,
         seoScore: res.scores.seo,
         readabilityScore: res.scores.readability,
+        distribution: res.distribution ? res.distribution.state : null,
         bad: by('bad').length,
         ok: by('ok').length,
         good: by('good').length,
@@ -137,7 +167,8 @@ function runWorker(index, slice) {
   const chunkFile = path.join(tmpDir, `chunk-${index}.txt`);
   const outFile = path.join(tmpDir, `out-${index}.jsonl`);
   fs.writeFileSync(chunkFile, slice.join('\n'), 'utf8');
-  const childArgs = [SELF, target, '--files-file', chunkFile, '--worker-out', outFile, '--locale', locale, '--out', outDir];
+  const childArgs = [SELF, target, '--files-file', chunkFile, '--worker-out', outFile, '--out', outDir];
+  if (locale) childArgs.push('--locale', locale);
   if (fixedKeyword && fixedKeyword !== true) childArgs.push('--keyword', String(fixedKeyword));
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, childArgs, { stdio: ['ignore', 'ignore', 'inherit'] });
@@ -172,7 +203,7 @@ const csvCell = (v) => {
   const s = Array.isArray(v) ? v.join(' | ') : (v === null || v === undefined ? '' : String(v));
   return '"' + s.replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"';
 };
-const headers = ['file', 'title', 'words', 'seoScore', 'readabilityScore', 'bad', 'ok', 'good', 'checks', 'descriptionLength', 'hasCanonical', 'robots', 'problems', 'error'];
+const headers = ['file', 'title', 'language', 'words', 'seoScore', 'readabilityScore', 'distribution', 'bad', 'ok', 'good', 'checks', 'descriptionLength', 'hasCanonical', 'robots', 'problems', 'error'];
 const csv = [headers.join(',')].concat(rows.map((r) => headers.map((h) => csvCell(r[h])).join(','))).join('\n');
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -185,7 +216,7 @@ try { fs.rmdirSync(tmpDir); } catch (e) { /* leaves an empty .work dir only */ }
 const scored = rows.filter((r) => !r.error);
 const shown = verbose ? scored : scored.slice(0, 40);
 for (const r of shown) {
-  console.log([String(r.seoScore).padStart(3), String(r.readabilityScore).padStart(3), String(r.bad).padStart(2) + 'م', r.file].join('  '));
+  console.log([String(r.language || '--').padEnd(2), String(r.seoScore).padStart(3), String(r.readabilityScore).padStart(3), String(r.distribution || '--').padEnd(14), String(r.bad).padStart(2) + 'م', r.file].join('  '));
 }
 if (scored.length > shown.length) console.log('  … و' + (scored.length - shown.length) + ' صفحة أخرى في التقرير');
 

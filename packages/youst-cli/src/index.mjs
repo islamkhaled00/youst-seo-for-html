@@ -90,13 +90,38 @@ export async function scan({ site, store, actor = 'cli' }) {
   return report;
 }
 
-/** Language of a page: the record's own locale first, then the document's `lang` attribute. */
-const langOf = (html, rec) => {
-  const declared = String((rec && rec.locale) || '').toLowerCase();
-  if (/^ar\b/.test(declared)) return 'ar';
-  if (/^en\b/.test(declared)) return 'en';
-  const attr = (String(html).match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '';
-  return /^ar\b/i.test(attr) ? 'ar' : 'en';
+/**
+ * Language of a page, in precedence order — and why it is that order:
+ *
+ *   1. a per-page override — `youst set --page … --locale en` marks `states.locale = 'override'`,
+ *      so a human decision about one page always wins;
+ *   2. the document's own `<html lang>` attribute — the page saying what it is;
+ *   3. a per-page locale recorded without an override mark (an API/import value, or a record written
+ *      by an older version, whose `'ar'` was the store's default rather than a decision);
+ *   4. the site locale persisted by `youst init --locale`;
+ *   5. `DEFAULT_LANGUAGE` ('ar'), the historical fallback, only when nothing declares a language.
+ *
+ * The bug this replaces let the store's hardcoded `locale: 'ar'` outrank step 2, so every English
+ * page was analysed with Arabic readability thresholds (readability 70 plus Arabic advice instead of
+ * 40 plus English advice). The value *and its source* are returned, so a wrong guess is visible in
+ * the output instead of being indistinguishable from a right one.
+ */
+export const DEFAULT_LANGUAGE = 'ar';
+/** The languages the analysis engine implements (see `rust/…/src/content.rs`). */
+export const SUPPORTED_LANGUAGES = new Set(['ar', 'en']);
+const langCode = (value) => (String(value == null ? '' : value).toLowerCase().match(/^([a-z]{2,3})(?:[-_]|$)/) || [])[1] || '';
+const documentLang = (html) => langCode((String(html).match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '');
+
+const langOf = (html, rec, site) => {
+  const own = langCode(rec && rec.locale);
+  const overridden = !!(rec && rec.states && rec.states.locale === 'override');
+  if (own && overridden) return { language: own, source: 'record-override' };
+  const doc = documentLang(html);
+  if (doc) return { language: doc, source: 'document' };
+  if (own) return { language: own, source: 'record' };
+  const siteLocale = langCode(site && site.locale);
+  if (siteLocale) return { language: siteLocale, source: 'site' };
+  return { language: DEFAULT_LANGUAGE, source: 'default' };
 };
 
 /** Title/description actually present in the markup, for records without an approved value. */
@@ -116,8 +141,9 @@ const headFields = (html) => ({
 export async function analyze({ site, store, limit = 0, onlyStale = false, actor = 'cli' }) {
   const root = path.resolve(site);
   const files = walkSite(root);
-  const base = String(store.getSite().baseUrl || '').replace(/\/$/, '');
-  const report = { analyzed: 0, skipped: 0, thin: 0, errors: [], engine: 'rust-wasm' };
+  const siteSettings = store.getSite();
+  const base = String(siteSettings.baseUrl || '').replace(/\/$/, '');
+  const report = { analyzed: 0, skipped: 0, thin: 0, errors: [], engine: 'rust-wasm', languages: {}, pages: [] };
   let done = 0;
 
   await store.batch(async () => {
@@ -136,7 +162,12 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
       const m = measure(html);
       if (m.words < 150) report.thin++;
       const head = headFields(html);
-      const lang = langOf(html, rec);
+      // The language decides which sentence thresholds and which recommendation wording apply, so
+      // it is resolved explicitly and reported rather than assumed (see `langOf`).
+      const picked = langOf(html, rec, siteSettings);
+      // The engine implements ar and en only; every other tag is scored with the English rules, so
+      // the label says what was actually applied (`languageDeclared` keeps what the page claimed).
+      const lang = SUPPORTED_LANGUAGES.has(picked.language) ? picked.language : 'en';
       const res = await analyzeIndependent({
         content: htmlToText(html),
         title: rec.title || head.title,
@@ -161,6 +192,10 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
           keyphrases: res.keyphrases,
           contentAssessments: res.contentAssessments,
           language: res.language,
+          // Where the language came from: record-override · document · record · site · default,
+          // plus what the page itself declared when it was not a language the engine implements.
+          languageSource: picked.source,
+          languageDeclared: picked.language,
           words: m.words,
           at: new Date().toISOString(),
           contentHash: rec.contentHash,
@@ -168,6 +203,8 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
         analysisStale: false,
       }), { actor, source: 'analyze' });
       report.analyzed++; done++;
+      report.languages[lang] = (report.languages[lang] || 0) + 1;
+      report.pages.push({ url, language: lang, languageSource: picked.source, seo: res.scores.seo, readability: res.scores.readability });
     } catch (e) {
       report.errors.push({ url, error: e.message });
     }
@@ -269,7 +306,21 @@ export async function main(argv = process.argv.slice(2)) {
 
   switch (cmd) {
     case 'init': {
-      await store.setSite({ name: String(arg('name', '')), baseUrl: String(arg('base', '')) });
+      const sitePatch = { name: String(arg('name', '')), baseUrl: String(arg('base', '')) };
+      // `--locale` used to be accepted here and silently discarded, so `youst analyze` fell back to
+      // the store default. It is now persisted, and a value that is not a language tag fails loudly
+      // instead of being ignored.
+      const localeArg = arg('locale', null);
+      if (localeArg !== null) {
+        const lang = localeArg === true ? '' : langCode(localeArg);
+        if (!lang || !SUPPORTED_LANGUAGES.has(lang)) {
+          console.error('unsupported --locale ' + JSON.stringify(localeArg) + ': the analysis engine implements ar and en');
+          await store.close();
+          return 2;
+        }
+        sitePatch.locale = lang;
+      }
+      await store.setSite(sitePatch);
       if (arg('from')) {
         const legacy = JSON.parse(fs.readFileSync(String(arg('from')), 'utf8'));
         const rep = await store.migrateLegacy(legacy, { actor });
@@ -292,6 +343,14 @@ export async function main(argv = process.argv.slice(2)) {
     case 'analyze': {
       const rep = await analyze({ site: sitePath, store, limit: Number(arg('limit', 0)) || 0, onlyStale: flag('stale'), actor });
       console.log('analyzed %d · skipped %d · thin %d · errors %d', rep.analyzed, rep.skipped, rep.thin, rep.errors.length);
+      // The language each page was scored in, and where it came from, so a wrong guess is visible
+      // here instead of hiding inside a score.
+      for (const p of rep.pages.slice(0, 20)) {
+        console.log('  %s · %s (%s) · seo %s · readability %s', p.url, p.language, p.languageSource, p.seo, p.readability);
+      }
+      if (rep.pages.length > 20) console.log('  … and %d more', rep.pages.length - 20);
+      const langs = Object.entries(rep.languages).map(([k, v]) => k + ' ' + v).join(' · ');
+      if (langs) console.log('language  :', langs);
       await store.close();
       return rep.errors.length ? 1 : 0;
     }
@@ -317,7 +376,9 @@ export async function main(argv = process.argv.slice(2)) {
       if (!Object.keys(patch).length) { console.error('nothing to set'); await store.close(); return 2; }
       const state = String(arg('state', 'override'));
       const states = Object.assign({}, rec.states);
-      for (const k of ['title', 'description', 'canonical', 'robots']) if (k in patch) states[k] = state;
+      // A field set by hand is marked as such: `analyze` only prefers a recorded locale over the
+      // document's own `<html lang>` when this mark is present.
+      for (const k of ['title', 'description', 'canonical', 'robots', 'locale']) if (k in patch) states[k] = state;
       const r = await store.setFields(rec.id, Object.assign(patch, { states, origin: 'manual' }), { actor, source: 'cli-set' });
       console.log('set', url, '·', Object.keys(patch).join(', '), '· version', r.record.version, '· revision', r.revision && r.revision.id);
       await store.close();

@@ -8,15 +8,32 @@
  * No third-party dependency, no `require` of any kind.
  */
 
-/** Visible text of an HTML fragment: tags, scripts, styles and entities removed. */
+/**
+ * The tags whose close marks a paragraph boundary. A region (the unit the keyphrase distribution
+ * verdict counts) is a line, so these must become newlines — see `stripToText` below.
+ */
+const BLOCK_END = /<\/(?:p|div|li|ul|ol|h[1-6]|section|article|aside|header|footer|main|nav|blockquote|pre|table|thead|tbody|tfoot|tr|td|th|figure|figcaption|form|fieldset|dl|dt|dd|address|details|summary)\s*>/gi;
+
+/**
+ * Visible text of an HTML fragment: tags, scripts, styles and entities removed.
+ *
+ * Block-level boundaries are kept as newlines and never collapsed into spaces. The keyphrase
+ * distribution verdict counts *regions* (the Rust `regions()` splits on '\n'), so flattening a
+ * page to a single line makes every page `not_applicable`, silently dropping a 2.0-weight
+ * assessment from the score and inflating it. Whitespace *inside* a line is still collapsed.
+ */
 function stripToText(html) {
   return String(html)
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(BLOCK_END, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
 }
 
 /**
