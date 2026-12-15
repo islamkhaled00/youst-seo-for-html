@@ -20,7 +20,10 @@
  * (a template string, a variable, a function call) the file is refused, because a rewrite that
  * cannot be verified is not a change we are allowed to propose.
  */
-import patch from '../../youst-core/src/engine/patch.js';
+// Bare package specifier, not `../../youst-core/src/…`: from node_modules the relative form
+// resolves to `@youst/youst-core`, which is not a package. `@youst/core` exposes
+// `./engine/*` → `./src/engine/*` for exactly this import.
+import patch from '@youst/core/engine/patch.js';
 
 const { patchHtml } = patch;
 

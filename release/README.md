@@ -27,8 +27,26 @@ with its own reader** (`tools/release/tar.mjs`) and refuses to write a manifest 
 * a declared `bin` file is missing from the artifact;
 * `@youst/core` or the root ships a wasm artifact whose sha256 differs from the committed one.
 
-Packing is reproducible: `npm pack` normalises entry mtimes, so packing the same working tree twice
-produces identical bytes (asserted in `tests/m11-packaging.test.mjs`).
+Reproducibility is claimed per commit and per platform, and the manifest says exactly that
+(`build.reproducibility`):
+
+* the 11 workspace tarballs are byte-identical on rebuild — `npm pack` normalises entry mtimes;
+* the **root source bundle** is packed from a materialised copy of the files *tracked at HEAD*
+  (`git archive HEAD`, via `tools/release/tar.mjs`), never from the working tree, so an untracked
+  `dist/`, `target/`, `reports/` or scratch file cannot change its digest. `release/MANIFEST.json`,
+  `release/CHECKSUMS.txt`, `release/verify-report.json` and `release/dist` are excluded from the
+  bundle, because a manifest that sits inside the tarball it describes chases its own tail;
+* across platforms the **content** is identical, because the line endings are pinned in two places:
+  `.gitattributes` marks every extension that ships (`*.mjs`, `*.js`, `*.json`, `*.md`, `*.xml`,
+  `*.txt`, plus `*.sql` and `*.css`) as `text eol=lf`, and the source bundle is taken with
+  `git archive -c core.autocrlf=false -c core.eol=lf`. Without the first, `@youst/auth`'s migrations
+  and `@youst/editor`'s assets were CRLF on Windows and LF on Linux; without the second, the archive
+  carried CRLF for `LICENSE`, `*.html` and friends. Byte-identity of the `.tgz` across platforms is
+  **not** claimed: npm gzips with the runtime's zlib, so identical payloads can compress to different
+  bytes on a different Node build. Reproduce with the Node/npm recorded in `MANIFEST.json → build`.
+
+`tests/m11-packaging.test.mjs` asserts all of it, including the negative case (a rebuild with a stray
+untracked file in the tree must produce the same 12 digests).
 
 ## Prove an install
 
@@ -65,18 +83,21 @@ distribution. Do not invent one.
 
 ## Known defects recorded in this candidate
 
-`MANIFEST.json` → `verification.install.defects`:
+`MANIFEST.json` → `verification.install.defects` is **empty**, and `verification.install.status` is
+expected to read `VERIFIED`. Two defects that an independent audit reproduced on the previous
+candidate (`docs/AUDIT-FINAL.md` F1/F2) are fixed here and are now *required* checks instead of
+excused ones:
 
-1. **`@youst/integrations` and `@youst/github` do not import from an installed copy.**
-   `packages/youst-integrations/src/vault.mjs` imports `../../youst-auth/src/mfa.mjs` and
-   `packages/youst-github/src/metadata.mjs` imports `../../youst-core/src/engine/patch.js`. Those
-   paths only resolve inside the monorepo layout; from `node_modules` they become
-   `node_modules/@youst/youst-auth/…` → `ERR_MODULE_NOT_FOUND`. Both tarballs install; the modules
-   fail to load. Fixing this is a change in `packages/**` (out of scope for the packaging session)
-   and must land before either package is offered to a customer.
-2. **The root tarball is a source bundle** (~8.9 MB). It carries `rust/`, `tests/` and the
-   screenshots under `app/`. It installs cleanly and ships the same wasm artifact, but the runtime
-   install path is the eleven package tarballs.
+1. `@youst/integrations` imported `../../youst-auth/src/mfa.mjs` and `@youst/github` imported
+   `../../youst-core/src/engine/patch.js` (and a lazy `../../youst-core/src/lib/…` in `workflow`).
+   Inside `node_modules` those resolve to `@youst/youst-auth/…` → `ERR_MODULE_NOT_FOUND`. Both now
+   import the bare package specifier (`@youst/auth/mfa`, `@youst/core/engine/patch.js`,
+   `@youst/core/lib/independent-analysis.mjs`), the subpaths are declared in the sibling packages'
+   `exports` maps, and the sibling is declared as a dependency. `verify-install.mjs` treats
+   `integrations` and `github` as **required** packages, so a regression fails the gate.
+2. The root tarball is a source bundle (~9 MB). It carries `rust/`, `tests/` and the screenshots
+   under `app/`. It installs cleanly and ships the same wasm artifact, but the runtime install path
+   is the eleven package tarballs.
 
 ## Limitations
 
@@ -84,4 +105,6 @@ distribution. Do not invent one.
 * `server/` is not part of any published package, so an install made only from tarballs has no HTTP
   API process. The HTTP contract is covered by the repository's own suites.
 * `release/dist/*.tgz` is git-ignored: the artifacts are reproducible from the commit recorded in
-  `MANIFEST.json` (`build.git.sha`), they are not stored in git.
+  `MANIFEST.json` (`build.git.sha`, and `build.rootBundle.commit` for the source bundle), they are not
+  stored in git. Rebuilding the same commit reproduced all 12 digests — on Windows, and across
+  win32↔linux from a clean checkout.

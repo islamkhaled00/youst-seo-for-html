@@ -4,17 +4,52 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T16:25:00.345Z",
+    "at": "2026-12-15T20:54:06.619Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
-      "branch": "hermes/s19-packaging",
-      "sha": "7d0971061119be73ea49bac38dda4ed6e2d3ea9c",
-      "short": "7d09710",
+      "branch": "hermes/s21-blocker-fixes",
+      "sha": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
+      "short": "2a31cb9",
       "dirty": false
     },
-    "reproducible": "npm pack normalises entry mtimes, so packing the same tree twice yields the same bytes; tests/m11-packaging.test.mjs asserts it"
+    "rootBundle": {
+      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
+      "commit": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
+      "files": 483,
+      "excluded": [
+        "release/CHECKSUMS.txt",
+        "release/MANIFEST.json",
+        "release/verify-report.json"
+      ],
+      "unsupported": [],
+      "note": "untracked and git-ignored files are never part of the source bundle; release/MANIFEST.json, release/CHECKSUMS.txt, release/verify-report.json and release/dist describe the release and are excluded so the digest does not depend on itself"
+    },
+    "reproducibility": {
+      "scope": "a clean checkout of the same commit, with the same Node/npm toolchain",
+      "workspaceTarballs": {
+        "status": "byte-identical on rebuild",
+        "how": "npm pack normalises entry mtimes and modes, and .gitattributes pins eol=lf for every extension that ships, so the bytes do not depend on the checkout platform",
+        "assertedBy": "tests/m11-packaging.test.mjs (\"packing is reproducible\")"
+      },
+      "rootBundle": {
+        "status": "byte-identical on rebuild of the same commit",
+        "how": "content is exactly the files tracked at build.rootBundle.commit (git archive), packed outside the working tree, so untracked build output cannot change the digest",
+        "excludedFromBundle": [
+          "release/CHECKSUMS.txt",
+          "release/MANIFEST.json",
+          "release/verify-report.json"
+        ],
+        "assertedBy": "tests/m11-packaging.test.mjs (\"the root source bundle is the tracked tree, nothing else\")"
+      },
+      "crossPlatform": {
+        "claimed": false,
+        "contentIdentical": true,
+        "why": "the CONTENT is platform-neutral now — .gitattributes pins eol=lf for every shipped extension, the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf`, and npm normalises mtimes and modes; every path, size and mode inside the 12 artifacts matched win32-x64 against linux-x64 in this session. Byte-identity of the .tgz is NOT claimed: npm gzips with the runtime's zlib, so a different Node build can compress the same payload to different bytes (measured win32 node v24.14.0 vs node:24 v24.24.0: 8 of 12 byte-equal in one run, 12 of 12 in another, with identical inner tar payloads). Reproduce with the same Node/npm toolchain recorded in build.node",
+        "caveat": "a checkout that presents different mode bits (mounted Windows drive, hand-set exec bit on a bin) is a different input and is outside the claim"
+      }
+    }
   },
   "artifacts": [
     {
@@ -23,6 +58,7 @@
       "scope": "workspace",
       "file": "youst-adapters-0.1.0.tgz",
       "path": "dist/youst-adapters-0.1.0.tgz",
+      "source": "packages/youst-adapters",
       "bytes": 7661,
       "sha256": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24",
       "npmIntegrity": "sha512-wJy+TkqwSTAgFX5+Ujdi9OUvMeO2EIpGMh9WmroBKnPtGQSGqrN+yY3UshTvZ7MpBHTT56vIEMZTlB03qWsAEA==",
@@ -46,9 +82,10 @@
       "scope": "workspace",
       "file": "youst-auth-1.0.0.tgz",
       "path": "dist/youst-auth-1.0.0.tgz",
-      "bytes": 30474,
-      "sha256": "93a81346343f955401cce0f8cdfbbeff1e04d468128e2d0680e5983db07da249",
-      "npmIntegrity": "sha512-tbe+igGTboQqpDiLrwD/jmpisLGkS2+7v0ggkORkckaV7cTfbxZRGFJdqaKAIZjolvVO30KrCgMNBI47iGqt0w==",
+      "source": "packages/youst-auth",
+      "bytes": 30444,
+      "sha256": "ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993",
+      "npmIntegrity": "sha512-ulJFYxBrcytegrdAl+MEASYpj/Vr9thySc0JQ9hPwMhh0K2KX87SZ6TY6GOvcN3PxdLbnNcPoqVXRgqfM1Csog==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 22,
@@ -70,6 +107,7 @@
       "scope": "workspace",
       "file": "youst-cli-1.0.0.tgz",
       "path": "dist/youst-cli-1.0.0.tgz",
+      "source": "packages/youst-cli",
       "bytes": 9046,
       "sha256": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788",
       "npmIntegrity": "sha512-VuNxwFJ5AfyY40phupfGjgv7CVEA5uCr6yUzJiwp18yULb+pQf32PUPHSbGI3ItyfiJwpG5orx5Izozmd4mn1w==",
@@ -96,6 +134,7 @@
       "scope": "workspace",
       "file": "youst-core-1.0.0.tgz",
       "path": "dist/youst-core-1.0.0.tgz",
+      "source": "packages/youst-core",
       "bytes": 158082,
       "sha256": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75",
       "npmIntegrity": "sha512-mdLONxbWVvdiztI5htiD0M4f5WTo95RlduqWptQpFLAXfXtqPtIbKv2KwV6VXN9PZTKnQnTjUCwOiviwQmcTfw==",
@@ -124,9 +163,10 @@
       "scope": "workspace",
       "file": "youst-editor-1.0.0.tgz",
       "path": "dist/youst-editor-1.0.0.tgz",
-      "bytes": 26876,
-      "sha256": "9c3602b20e77e4b3efc0b5a9b91792a0473f73b78dbfd20582936a00848c553c",
-      "npmIntegrity": "sha512-CHHXSLkBxd1Q4CLll3fc9vcW8Eb8L/z31i8GWDBZivj6R+AtH/pqiw0XM2lPYn4slUeTAdGpMgjS9xM6GrMIFA==",
+      "source": "packages/youst-editor",
+      "bytes": 26850,
+      "sha256": "e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76",
+      "npmIntegrity": "sha512-JF4kJOUmTXZ8XbDhasgJ6uDzxY2EsfpuaRMMDsWygz+XNH3pb6btQl4dfKzc5EDo56MnxCLjXWtsLEUcR3Uuvw==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 6,
@@ -148,9 +188,10 @@
       "scope": "workspace",
       "file": "youst-github-1.0.0.tgz",
       "path": "dist/youst-github-1.0.0.tgz",
-      "bytes": 28976,
-      "sha256": "c01784c9f8cf179c06ab45e7d1de4503abdc6e41664ace3a0ea1b4316e521dd8",
-      "npmIntegrity": "sha512-LyIVr1AIoqAhPJACstsDjKE5s42ww5QMzlHf0EQFlQ7TyhjMCpSBjr59lqZfGVwn8e6feMK8QFOKOnvToK06GA==",
+      "source": "packages/youst-github",
+      "bytes": 29076,
+      "sha256": "1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9",
+      "npmIntegrity": "sha512-+fx50mbXnNwCWi8ZXfWzgZjzruf0/DW5FKkEkR6uWSHhsjeRa7e/yHOgAJKDB+bpbRlUBgr1cf9wLZ1qNneeYg==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 13,
@@ -175,6 +216,7 @@
       "scope": "workspace",
       "file": "youst-installer-1.0.0.tgz",
       "path": "dist/youst-installer-1.0.0.tgz",
+      "source": "packages/youst-installer",
       "bytes": 10539,
       "sha256": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc",
       "npmIntegrity": "sha512-pyOo20sJ3ZLjoEoXrBCPcK363oC4qLk5NLpaGS7k3dP1rUXf6a4bvMOO4FKbblXxlah9LoW+t/gvvfd3mJ0nhg==",
@@ -201,9 +243,10 @@
       "scope": "workspace",
       "file": "youst-integrations-1.0.0.tgz",
       "path": "dist/youst-integrations-1.0.0.tgz",
-      "bytes": 27354,
-      "sha256": "b97e25647b57a2f90a361590a0ee532ead60feec6a7d913719c69a0480ff8c3b",
-      "npmIntegrity": "sha512-+ru2cIoa144JJxiYWQUrbvwTUIjTkdnDswFPf8IOrIUSZ15Fs+AkbAi1KeBrHid58lZl8sgb4RHmtAlo99Feag==",
+      "source": "packages/youst-integrations",
+      "bytes": 27502,
+      "sha256": "958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c",
+      "npmIntegrity": "sha512-oNbtnBKJcKZJXQDkJb2PRlY7bRFkG/zL/5Mf/yCHP5X91+BcjUBzvoxF7l2eoov2fiC5uqWLFwhYYTvSstv2Bw==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 10,
@@ -224,6 +267,7 @@
       "scope": "workspace",
       "file": "youst-next-1.0.0.tgz",
       "path": "dist/youst-next-1.0.0.tgz",
+      "source": "packages/youst-next",
       "bytes": 4072,
       "sha256": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a",
       "npmIntegrity": "sha512-irA1JEe30ZKHEFORhlXnLrTPLsbVw4wEH3D+bTsKMNliEarCD7ss4IO0lFtth1eIzLQOK4emkfQ6bBbSyO4u/g==",
@@ -250,6 +294,7 @@
       "scope": "workspace",
       "file": "youst-plugin-sdk-1.0.0.tgz",
       "path": "dist/youst-plugin-sdk-1.0.0.tgz",
+      "source": "packages/youst-plugin-sdk",
       "bytes": 3320,
       "sha256": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64",
       "npmIntegrity": "sha512-1lj5xkbMQmonDR4EEUNoUV7Yij30JMVVJYZ91Nehhct2NUuyGVYMcYWWlDBBywpU8DLu0RgV4goVGm8JDNDtEQ==",
@@ -273,6 +318,7 @@
       "scope": "workspace",
       "file": "youst-store-1.0.0.tgz",
       "path": "dist/youst-store-1.0.0.tgz",
+      "source": "packages/youst-store",
       "bytes": 14675,
       "sha256": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba",
       "npmIntegrity": "sha512-x0pOpaOYnuqENk0e0gx/qpu9smH1JO+wY0ldAOduMa0Kk8LeO30h/L7Eg8uO0ozd+WETfEitRhe3uuIXF9E2Pg==",
@@ -296,16 +342,18 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "bytes": 8982570,
-      "sha256": "68def739ee047b7ea29497d76f1292c13f014bbc67c0ee83ae64397a67b41a16",
-      "npmIntegrity": "sha512-UGeXY4Wykz6CnYi86hqPK61v0mR1JSCSkwk2d7g5HS3xul6YjoQu7rMDP4pX859xNGIXFn92sF+KGv0DEaALbQ==",
+      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
+      "bytes": 9067101,
+      "sha256": "6a0997e3112aab945171550c62b4fa4a50030b7bddf0724ef9f6d9b9988c3fd5",
+      "npmIntegrity": "sha512-7ESXyOFngPZNHZOwtkfU0BhmAhQKtsSEayFFhteXjRbr6vgKAs6b4rbZJ5ZgrQ3OSxnS/RrafreXNpX+GsWUKw==",
       "private": true,
       "license": "GPL-3.0",
-      "entries": 463,
+      "entries": 478,
       "topLevel": [
         ".gitattributes",
         ".github",
         ".hermes",
+        "06_ship",
         "AGENTS.md",
         "CHANGELOG.md",
         "LICENSE",
@@ -325,6 +373,7 @@
         "playwright.config.mjs",
         "proof",
         "rust",
+        "sbom",
         "scripts",
         "server",
         "tests",
@@ -444,7 +493,10 @@
         "test:m8-github-app",
         "test:m9-multisite",
         "test:m10-integrations",
-        "test:m10-sitemaps"
+        "test:m10-sitemaps",
+        "test:m11-packaging",
+        "test:m11-data-lifecycle",
+        "test:m11-security"
       ],
       "installScripts": [],
       "yoastseoPaths": 0
@@ -452,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9303645,
+    "bytes": 9388368,
     "workspace": 11,
     "root": 1
   },
@@ -484,39 +536,24 @@
       "note": "the build fails if any tarball lifecycle script names cargo/rustc, so a manifest only exists when none do"
     },
     "install": {
-      "status": "VERIFIED_WITH_DEFECTS",
-      "at": "2026-12-15T16:25:56.681Z",
+      "status": "VERIFIED",
+      "at": "2026-12-15T20:54:26.181Z",
       "workDirOutsideRepo": true,
-      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162",
+      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25",
       "node": "v24.14.0",
       "platform": "win32-x64",
       "tarballsInstalled": 12,
-      "checksPassed": 37,
-      "checksTotal": 37,
+      "checksPassed": 39,
+      "checksTotal": 39,
       "failed": [],
-      "defects": [
-        {
-          "id": "package-not-usable:integrations",
-          "severity": "blocker for that package",
-          "package": "integrations",
-          "error": "ERR_MODULE_NOT_FOUND",
-          "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
-        },
-        {
-          "id": "package-not-usable:github",
-          "severity": "blocker for that package",
-          "package": "github",
-          "error": "ERR_MODULE_NOT_FOUND",
-          "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
-        }
-      ],
+      "defects": [],
       "rustOnPathBefore": {
         "cargo": true,
         "rustc": true
       },
       "rustRemovedFromPath": 2,
       "command": "node tools/release/verify-install.mjs",
-      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162/verify-report.json"
+      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25/verify-report.json"
     }
   }
 }

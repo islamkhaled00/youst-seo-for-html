@@ -11,9 +11,10 @@
  *  2. secret scan — the tracked tree is scanned; zero findings. The scanner is then run against a
  *     directory with a planted private key and a planted token and must find them, so "clean" can
  *     never mean "the rules never fire".
- *  3. SBOM — the committed CycloneDX 1.5 file is byte-identical to a fresh generation from the
- *     installed tree (`--check`), is structurally valid, has unique bom-refs, and carries the same
- *     versions the installed packages report.
+ *  3. SBOM — the committed CycloneDX 1.5 file is byte-identical to a fresh generation from
+ *     `package-lock.json` (`--check`), is structurally valid, has unique bom-refs, carries the same
+ *     versions the installed packages report, and regenerates identically in a directory that has
+ *     no `node_modules` at all — the platform-independence that made the old generator red on Linux.
  *  4. checksums — `scripts/checksums.mjs` is run over a temporary directory: the manifest format is
  *     the `sha256sum` one, every digest matches an independently computed SHA-256, and a tampered
  *     file, a deleted file and an added file are each detected with their own verdict.
@@ -182,13 +183,55 @@ ok('a documentation mention of a pattern prefix is not a finding (no noise on th
 
 /* ==================================================================== 3. SBOM ==== */
 
-ok('the committed SBOM is byte-identical to a fresh generation from the installed tree', () => {
+ok('the committed SBOM is byte-identical to a fresh generation from package-lock.json', () => {
   const res = run(['scripts/sbom.mjs', '--check']);
   assert.equal(res.status, 0, res.stderr || res.stdout);
   assert.match(res.stdout, /sbom consistent/);
 });
 
 const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8'));
+
+ok('the SBOM generator reads no node_modules: it regenerates identically in a tree without one', () => {
+  // Platform-optional packages exist in node_modules on exactly one OS, so a generator that peeked
+  // there produced a file that was only valid on the machine that made it. This copies only the
+  // inputs the generator is allowed to read — lockfile, root manifest, first-party manifests — and
+  // demands the same bytes.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-sbom-portable-'));
+  try {
+    fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+    for (const f of ['scripts/sbom.mjs', 'package.json', 'package-lock.json']) {
+      fs.cpSync(path.join(root, f), path.join(dir, f));
+    }
+    for (const p of fs.readdirSync(path.join(root, 'packages'))) {
+      const manifest = path.join(root, 'packages', p, 'package.json');
+      if (!fs.existsSync(manifest)) continue;
+      fs.mkdirSync(path.join(dir, 'packages', p), { recursive: true });
+      fs.cpSync(manifest, path.join(dir, 'packages', p, 'package.json'));
+    }
+    assert.ok(!fs.existsSync(path.join(dir, 'node_modules')), 'the fixture must have no node_modules');
+    const out = path.join(dir, 'out', 'sbom.json');
+    const res = spawnSync(node, [path.join(dir, 'scripts', 'sbom.mjs'), '--out', out], { cwd: dir, encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr || res.stdout);
+    const committed = fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8');
+    assert.equal(fs.readFileSync(out, 'utf8'), committed, 'the SBOM bytes depend on the installed tree — they must not');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+ok('platform-optional components carry their licence from the lockfile (the defect that reddened CI)', () => {
+  // Each of these is installed on one platform only; the committed SBOM must describe them either
+  // way, with the same licence, or the file cannot be current on two operating systems at once.
+  for (const name of ['@esbuild/linux-x64', '@esbuild/win32-x64', '@img/sharp-libvips-linux-x64', '@next/swc-win32-x64-msvc']) {
+    const component = bom.components.find((c) => c.name === name);
+    assert.ok(component, name + ' is missing from the SBOM (the lockfile resolved it, so it belongs there)');
+    assert.ok(component.licenses && component.licenses.length, name + ' has no licence — the generator is reading node_modules again');
+    assert.ok(
+      component.properties.some((p) => p.name === 'youst:license-source' && p.value === 'package-lock.json'),
+      name + ' does not record the lockfile as its licence source',
+    );
+  }
+});
 
 ok('the SBOM is a valid CycloneDX 1.5 document with a deterministic serial', () => {
   assert.equal(bom.bomFormat, 'CycloneDX');
