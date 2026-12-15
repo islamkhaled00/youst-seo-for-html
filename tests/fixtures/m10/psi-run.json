@@ -1,0 +1,48 @@
+{
+  "_note": "Written to the documented pagespeedonline/v5/runPagespeed contract. Not captured live.",
+  "id": "https://example.com/",
+  "lighthouseResult": {
+    "lighthouseVersion": "12.6.0",
+    "finalUrl": "https://example.com/",
+    "categories": {
+      "performance": { "score": 0.42 },
+      "seo": { "score": 1 }
+    },
+    "audits": {
+      "largest-contentful-paint": { "numericValue": 3100, "displayValue": "3.1 s" },
+      "cumulative-layout-shift": { "numericValue": 0.05, "displayValue": "0.05" },
+      "total-blocking-time": { "numericValue": 240, "displayValue": "240 ms" },
+      "first-contentful-paint": { "numericValue": 1900, "displayValue": "1.9 s" },
+      "server-response-time": { "numericValue": 120, "displayValue": "Root document took 120 ms" }
+    }
+  },
+  "loadingExperience": {
+    "overall_category": "AVERAGE",
+    "metrics": {
+      "largest_contentful_paint": {
+        "percentile": 2900,
+        "category": "AVERAGE",
+        "distributions": [
+          { "min": 0, "max": 2500, "proportion": 0.71 },
+          { "min": 2500, "max": 4000, "proportion": 0.19 },
+          { "min": 4000, "proportion": 0.1 }
+        ]
+      },
+      "cumulative_layout_shift": {
+        "percentile": 0.09,
+        "category": "FAST",
+        "distributions": [
+          { "min": 0, "max": 0.1, "proportion": 0.8 },
+          { "min": 0.1, "max": 0.25, "proportion": 0.12 },
+          { "min": 0.25, "proportion": 0.08 }
+        ]
+      }
+    }
+  },
+  "originLoadingExperience": {
+    "overall_category": "AVERAGE",
+    "metrics": {
+      "largest_contentful_paint": { "percentile": 3400, "distributions": [{ "proportion": 0.6 }, { "proportion": 0.25 }, { "proportion": 0.15 }] }
+    }
+  }
+}

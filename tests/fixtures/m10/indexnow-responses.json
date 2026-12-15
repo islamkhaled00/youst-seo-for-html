@@ -1,0 +1,8 @@
+{
+  "_note": "Written to the documented indexnow.org contract (shared endpoint api.indexnow.org/indexnow). Not captured live: IndexNow needs a real key served from the site.",
+  "accepted": { "status": 200, "body": "" },
+  "acceptedPendingKeyValidation": { "status": 202, "body": "" },
+  "forbidden": { "status": 403, "body": "Forbidden" },
+  "unprocessable": { "status": 422, "body": "Unprocessable Entity" },
+  "tooManyRequests": { "status": 429, "body": "Too Many Requests" }
+}

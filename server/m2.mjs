@@ -15,6 +15,7 @@ import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-reposit
 import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
 import { openStore } from '@youst/store';
 import { editorHtml, editorAsset } from '@youst/editor';
+import { createIntegrations } from './integrations.mjs';
 
 export async function startServer({ env = process.env } = {}) {
   const cfg = loadConfig(env);
@@ -68,8 +69,13 @@ export async function startServer({ env = process.env } = {}) {
 
   const api = await createApi({ identity, store, config: cfg, limiter, plugins });
 
+  // M10 integrations: robots.txt / sitemap.xml / IndexNow key file (public) and
+  // /api/v1/integrations/* (deny-by-default). Dispatched before the JSON API owns the path.
+  const integrations = createIntegrations({ store, identity, config: cfg, env, dataDir: path.resolve(cfg.dataDir) });
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
+    if (integrations.owns(url.pathname)) return integrations.handle(req, res);
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
     if (url.pathname === '/healthz') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');
@@ -116,7 +122,7 @@ export async function startServer({ env = process.env } = {}) {
 
   await new Promise((resolve) => server.listen(cfg.port, cfg.host, resolve));
   const addr = server.address();
-  return { server, api, identity, store, limiter, cfg, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
+  return { server, api, identity, store, limiter, cfg, integrations, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
 }
 
 import { pathToFileURL } from 'node:url';
