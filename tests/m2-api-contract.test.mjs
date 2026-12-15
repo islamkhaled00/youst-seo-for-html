@@ -43,7 +43,10 @@ ok('the spec documents nothing that does not exist', () => {
 });
 
 ok('every protected route names a permission', () => {
-  const unprotected = real.filter((r) => !r.permission && !/^\/?(health|ready|auth\/|organizations|websites|jobs|redirects|sitemaps|reports)/.test(r.path));
+  // `github/webhook` is deliberately permission-free: GitHub cannot present a session or an API
+  // key, so its authentication is the HMAC-SHA256 of the raw body (verified before parsing).
+  // Everything else without a permission must be a pre-authentication or session-only route.
+  const unprotected = real.filter((r) => !r.permission && !/^\/?(health|ready|auth\/|organizations|websites|jobs|redirects|sitemaps|reports|github\/webhook)/.test(r.path));
   assert.deepEqual(unprotected.map(key), [], 'unprotected: ' + unprotected.map(key).join(', '));
 });
 

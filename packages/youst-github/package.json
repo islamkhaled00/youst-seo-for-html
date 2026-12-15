@@ -1,0 +1,43 @@
+{
+  "name": "@youst/github",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Youst GitHub App — tenant-scoped installations, short-lived installation tokens, verified webhooks and a pull-request-only SEO workflow",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./config": "./src/config.mjs",
+    "./app-auth": "./src/app-auth.mjs",
+    "./client": "./src/client.mjs",
+    "./installations": "./src/installations.mjs",
+    "./webhooks": "./src/webhooks.mjs",
+    "./discovery": "./src/discovery.mjs",
+    "./metadata": "./src/metadata.mjs",
+    "./workflow": "./src/workflow.mjs",
+    "./migrations": "./src/migrations.mjs"
+  },
+  "bin": {
+    "youst-github-migrate": "./bin/migrate.mjs"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md"
+  ],
+  "dependencies": {
+    "@youst/store": "^1.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/youst-github"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
