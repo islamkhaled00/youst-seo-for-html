@@ -1,0 +1,12 @@
+
+# Fixtures and generated XML are compared byte-for-byte; a Windows checkout must not rewrite them
+tests/fixtures/** text eol=lf
+docs/PARITY.md text eol=lf
+# Source files that emit text templates must be canonical LF, or a Windows checkout injects CRLF
+# into generated XML/text and byte-identical fixtures stop matching.
+*.mjs text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.xml text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
