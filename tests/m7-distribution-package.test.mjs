@@ -22,7 +22,11 @@ const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 
 try {
   for (const f of fs.readdirSync(core).filter((f) => f.endsWith('.tgz'))) fs.rmSync(path.join(core, f));
-  const out = execFileSync('cmd', ['/c', 'npm pack --silent'], { cwd: core, encoding: 'utf8' }).trim().split(/\r?\n/).pop();
+  // `npm pack` has to run through a shell, and the shell is not always cmd: running `cmd /c`
+  // unconditionally made this suite Windows-only, which is why CI never executed it and the
+  // platform coupling went unnoticed. cmd on Windows, sh everywhere else.
+  const shell = process.platform === 'win32' ? ['cmd', ['/c', 'npm pack --silent']] : ['sh', ['-c', 'npm pack --silent']];
+  const out = execFileSync(shell[0], shell[1], { cwd: core, encoding: 'utf8' }).trim().split(/\r?\n/).pop();
   const tgz = path.join(core, out);
   assert.ok(fs.existsSync(tgz), 'npm pack produced ' + out);
 
