@@ -24,7 +24,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { npmSync, npmTry } from './npm.mjs';
+import { npmTry } from './npm.mjs';
 import { readTarball } from './tar.mjs';
 import { verifyTarball } from './build.mjs';
 
@@ -453,6 +453,9 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, log = ()
     };
     writeFile(path.join(workDir, 'verify-report.json'), JSON.stringify(report, null, 2) + '\n');
     if (manifestPath) {
+      // A copy of the evidence travels with the manifest: the temp work dir is disposable, the
+      // report that justifies `verification.install` is not.
+      writeFile(path.join(path.dirname(manifestPath), 'verify-report.json'), JSON.stringify(report, null, 2) + '\n');
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
       manifest.verification = manifest.verification || {};
       manifest.verification.install = {
