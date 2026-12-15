@@ -1,0 +1,6 @@
+{
+  "unit": "fix-scan-locale",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "29/29 with the fix, 17/29 with it stashed; scan and endpoint now agree at 82/59 with matching distribution states."
+}

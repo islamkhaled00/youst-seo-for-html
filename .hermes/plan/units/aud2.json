@@ -1,0 +1,9 @@
+{
+  "id": "aud2",
+  "commit": "fe974f6",
+  "accept": [
+    "cat .hermes/workflow/04_audit/audit.md"
+  ],
+  "evidence": "verdict: clean — both blockers re-tested on independent fixtures",
+  "state": "merged"
+}

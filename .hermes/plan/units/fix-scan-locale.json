@@ -1,0 +1,9 @@
+{
+  "id": "fix-scan-locale",
+  "commit": "8c8895f",
+  "accept": [
+    "node tests/m7-cli-scan-locale.test.mjs"
+  ],
+  "evidence": "ALL 29 CHECKS PASSED (17/29 fail with the fix stashed)",
+  "state": "merged"
+}

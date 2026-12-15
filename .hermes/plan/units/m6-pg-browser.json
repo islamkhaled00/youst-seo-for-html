@@ -1,0 +1,9 @@
+{
+  "id": "m6-pg-browser",
+  "commit": "33c3d65",
+  "accept": [
+    "npx playwright test tests/browser/pg-persistence.spec.mjs"
+  ],
+  "evidence": "1 passed — real PostgreSQL, in CI (run 49401196293)",
+  "state": "merged"
+}

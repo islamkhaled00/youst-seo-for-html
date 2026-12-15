@@ -1,0 +1,6 @@
+{
+  "unit": "m6-pg-browser",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "PG browser suite observed passing in CI run 49401196293 ('1 passed'); runner pinned to ubuntu-24.04 because Playwright refuses 26.04."
+}

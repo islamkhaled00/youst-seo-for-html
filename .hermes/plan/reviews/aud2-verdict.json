@@ -1,0 +1,6 @@
+{
+  "unit": "aud2",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "verdict: clean; both blockers re-tested on independent fixtures; limitations recorded rather than hidden."
+}

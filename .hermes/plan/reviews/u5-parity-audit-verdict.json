@@ -1,0 +1,6 @@
+{
+  "unit": "u5-parity-audit",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "33/18/0/4 over 55 in-scope rows from the unmodified checker; two rows downgraded rather than upgraded."
+}

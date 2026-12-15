@@ -1,0 +1,9 @@
+{
+  "id": "u5-parity-audit",
+  "commit": "8fcf8ae",
+  "accept": [
+    "node scripts/parity-stats.mjs --check"
+  ],
+  "evidence": "ok 33 / partial 18 / missing 0 / unverified 4 over 55 in-scope rows",
+  "state": "merged"
+}

@@ -1,0 +1,6 @@
+{
+  "unit": "u1-postgres-lifecycle",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "27/27 persistence including 9 on real PostgreSQL in CI run 49369482802; three store defects fixed and pinned."
+}

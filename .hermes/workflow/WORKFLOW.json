@@ -3,7 +3,7 @@
   "project": "Youst SEO — M6/M7 acceptance and runtime independence",
   "base": "main",
   "gate": "npm run test:all",
-  "phase": 3,
+  "phase": 4,
   "createdAt": "2026-12-14T20:38:52.557Z",
   "history": [
     {
@@ -16,6 +16,12 @@
       "phase": 2,
       "name": "approve",
       "at": "2026-12-14T20:40:39.295Z",
+      "check": "pass"
+    },
+    {
+      "phase": 3,
+      "name": "build",
+      "at": "2026-12-15T00:52:47.217Z",
       "check": "pass"
     }
   ],

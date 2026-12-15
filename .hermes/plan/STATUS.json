@@ -1,0 +1,89 @@
+{
+  "project": "Youst SEO — M6/M7 acceptance and runtime independence",
+  "base": "m7-parity",
+  "gate": "npm run test:all",
+  "updated": "2026-12-15",
+  "note": "Ran through delegate_task worktrees rather than the claim/submit scripts; statuses below are what the orchestrator actually verified on the merged tree, with the commit each unit produced.",
+  "units": {
+    "u1-postgres-lifecycle": {
+      "id": "u1-postgres-lifecycle",
+      "state": "merged",
+      "commit": "002a5e4",
+      "command": "tests/m7-keyphrase-persistence.test.mjs",
+      "evidence": "ALL 27 KEYPHRASE PERSISTENCE CHECKS PASSED (9 JSON + 9 SQLite + 9 PostgreSQL in CI)",
+      "mergedInto": "m7-parity"
+    },
+    "u2-runtime": {
+      "id": "u2-runtime",
+      "state": "merged",
+      "commit": "fd6ed5a",
+      "command": "node tests/m7-independent-runtime.test.mjs",
+      "evidence": "ALL 8 INDEPENDENT RUNTIME CHECKS PASSED",
+      "mergedInto": "m7-parity"
+    },
+    "u4-content-intel": {
+      "id": "u4-content-intel",
+      "state": "merged",
+      "commit": "f6c012b",
+      "command": "node tests/m7-content-intel.test.mjs",
+      "evidence": "ALL 43 CHECKS PASSED",
+      "mergedInto": "m7-parity"
+    },
+    "m6-pg-browser": {
+      "id": "m6-pg-browser",
+      "state": "merged",
+      "commit": "33c3d65",
+      "command": "npx playwright test tests/browser/pg-persistence.spec.mjs",
+      "evidence": "1 passed — real PostgreSQL, in CI (run 49401196293)",
+      "mergedInto": "m7-parity"
+    },
+    "u3-remove-yoast": {
+      "id": "u3-remove-yoast",
+      "state": "merged",
+      "commit": "d328fdf",
+      "command": "npm ls yoastseo && npm run test:all",
+      "evidence": "(empty) exit 1 · TESTALL EXIT=0",
+      "mergedInto": "m7-parity"
+    },
+    "m6-live-cache": {
+      "id": "m6-live-cache",
+      "state": "merged",
+      "commit": "f4efd00",
+      "command": "node tests/m6-cache-live.test.mjs",
+      "evidence": "ALL 17 LIVE CACHE CHECKS PASSED",
+      "mergedInto": "m7-parity"
+    },
+    "u5-parity-audit": {
+      "id": "u5-parity-audit",
+      "state": "merged",
+      "commit": "8fcf8ae",
+      "command": "node scripts/parity-stats.mjs --check",
+      "evidence": "ok 33 / partial 18 / missing 0 / unverified 4 over 55 in-scope rows",
+      "mergedInto": "m7-parity"
+    },
+    "fix-scan-locale": {
+      "id": "fix-scan-locale",
+      "state": "merged",
+      "commit": "8c8895f",
+      "command": "node tests/m7-cli-scan-locale.test.mjs",
+      "evidence": "ALL 29 CHECKS PASSED (17/29 fail with the fix stashed)",
+      "mergedInto": "m7-parity"
+    },
+    "aud": {
+      "id": "aud",
+      "state": "merged",
+      "commit": "0c72c01",
+      "command": "cat .hermes/workflow/04_audit/audit.md",
+      "evidence": "verdict: blocked — two defects found, later fixed and re-audited",
+      "mergedInto": "m7-parity"
+    },
+    "aud2": {
+      "id": "aud2",
+      "state": "merged",
+      "commit": "fe974f6",
+      "command": "cat .hermes/workflow/04_audit/audit.md",
+      "evidence": "verdict: clean — both blockers re-tested on independent fixtures",
+      "mergedInto": "m7-parity"
+    }
+  }
+}

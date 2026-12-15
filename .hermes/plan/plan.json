@@ -1,0 +1,77 @@
+{
+  "project": "Youst SEO — M6/M7 acceptance and runtime independence",
+  "base": "m7-parity",
+  "gate": "npm run test:all",
+  "units": [
+    {
+      "id": "u1-postgres-lifecycle",
+      "accept": [
+        "tests/m7-keyphrase-persistence.test.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "u2-runtime",
+      "accept": [
+        "node tests/m7-independent-runtime.test.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "u4-content-intel",
+      "accept": [
+        "node tests/m7-content-intel.test.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "m6-pg-browser",
+      "accept": [
+        "npx playwright test tests/browser/pg-persistence.spec.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "u3-remove-yoast",
+      "accept": [
+        "npm ls yoastseo && npm run test:all"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "m6-live-cache",
+      "accept": [
+        "node tests/m6-cache-live.test.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "u5-parity-audit",
+      "accept": [
+        "node scripts/parity-stats.mjs --check"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "fix-scan-locale",
+      "accept": [
+        "node tests/m7-cli-scan-locale.test.mjs"
+      ],
+      "role": "implementer"
+    },
+    {
+      "id": "aud",
+      "accept": [
+        "cat .hermes/workflow/04_audit/audit.md"
+      ],
+      "role": "auditor"
+    },
+    {
+      "id": "aud2",
+      "accept": [
+        "cat .hermes/workflow/04_audit/audit.md"
+      ],
+      "role": "auditor"
+    }
+  ]
+}

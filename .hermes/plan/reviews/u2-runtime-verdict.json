@@ -1,0 +1,6 @@
+{
+  "unit": "u2-runtime",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "8/8 independent runtime; the 'legacy fallback' turned out to be a false positive (env not applied) and is now pinned; merged and re-verified."
+}

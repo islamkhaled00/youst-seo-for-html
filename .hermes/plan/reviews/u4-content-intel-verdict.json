@@ -1,0 +1,6 @@
+{
+  "unit": "u4-content-intel",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "43/43 on the merged tree; module exported from @youst/core and registered in test:all by the orchestrator."
+}

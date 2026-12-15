@@ -1,0 +1,6 @@
+{
+  "unit": "m6-live-cache",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "17/17 live checks on real Express and Next servers; TTL and max-stale documented and env-driven; one adapter bug found and fixed."
+}

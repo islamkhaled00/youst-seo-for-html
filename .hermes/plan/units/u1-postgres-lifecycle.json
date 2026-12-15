@@ -1,0 +1,9 @@
+{
+  "id": "u1-postgres-lifecycle",
+  "commit": "002a5e4",
+  "accept": [
+    "tests/m7-keyphrase-persistence.test.mjs"
+  ],
+  "evidence": "ALL 27 KEYPHRASE PERSISTENCE CHECKS PASSED (9 JSON + 9 SQLite + 9 PostgreSQL in CI)",
+  "state": "merged"
+}

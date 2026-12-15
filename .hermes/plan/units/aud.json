@@ -1,0 +1,9 @@
+{
+  "id": "aud",
+  "commit": "0c72c01",
+  "accept": [
+    "cat .hermes/workflow/04_audit/audit.md"
+  ],
+  "evidence": "verdict: blocked — two defects found, later fixed and re-audited",
+  "state": "merged"
+}

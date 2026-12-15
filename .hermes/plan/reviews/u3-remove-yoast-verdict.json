@@ -1,0 +1,6 @@
+{
+  "unit": "u3-remove-yoast",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "npm ls yoastseo empty, clean install 101 packages, test:all exit 0, browser 18/18 on the merged tree. Behaviour change (in-browser analysis retired) documented."
+}

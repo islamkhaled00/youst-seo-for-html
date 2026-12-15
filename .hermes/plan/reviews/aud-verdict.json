@@ -1,0 +1,6 @@
+{
+  "unit": "aud",
+  "verdict": "approve",
+  "reviewer": "orchestrator (S00)",
+  "evidence": "First audit rejected delivery with two reproducible blockers — accepted as correct work, not as a pass."
+}

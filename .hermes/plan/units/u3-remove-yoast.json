@@ -1,0 +1,9 @@
+{
+  "id": "u3-remove-yoast",
+  "commit": "d328fdf",
+  "accept": [
+    "npm ls yoastseo && npm run test:all"
+  ],
+  "evidence": "(empty) exit 1 · TESTALL EXIT=0",
+  "state": "merged"
+}

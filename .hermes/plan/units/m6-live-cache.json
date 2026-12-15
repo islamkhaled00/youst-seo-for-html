@@ -1,0 +1,9 @@
+{
+  "id": "m6-live-cache",
+  "commit": "f4efd00",
+  "accept": [
+    "node tests/m6-cache-live.test.mjs"
+  ],
+  "evidence": "ALL 17 LIVE CACHE CHECKS PASSED",
+  "state": "merged"
+}
