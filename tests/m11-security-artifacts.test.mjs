@@ -126,16 +126,29 @@ ok('the accepted-advisory table is not stale (a fixed advisory must be removed f
   }
 });
 
-ok('production dependency count matches the committed SBOM component count', () => {
+ok('the SBOM covers every registry package the lockfile installs, with no stubs', () => {
   const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8'));
   const registry = bom.components.filter((c) => !c.properties.some((p) => p.name === 'youst:workspace'));
-  // npm counts every installed location (optional platform builds, nested copies); the SBOM
-  // de-duplicates by name@version, so it is bounded by npm's total and cannot be a subset stub.
-  assert.ok(
-    registry.length >= prodDeps.prod + prodDeps.dev - 20,
-    `SBOM has ${registry.length} registry components, npm reports ${prodDeps.prod} prod + ${prodDeps.dev} dev`,
+  // The SBOM is generated FROM package-lock.json, so the expectation must come from the same file:
+  // npm's own counts differ between npm 10 and npm 11 (it resolves a different dev tree), and a
+  // threshold built out of those numbers made this gate fail on Node 22 only. Compare against the
+  // lockfile's unique name@version registry entries — deterministic on every npm version.
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  const expected = new Set();
+  for (const [key, meta] of Object.entries(lock.packages || {})) {
+    if (!key || meta.link || !key.startsWith('node_modules/')) continue;
+    if (!meta.version) continue;
+    const name = meta.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    expected.add(`${name}@${meta.version}`);
+  }
+  assert.ok(expected.size > 0, 'package-lock.json yielded no registry packages');
+  assert.equal(
+    registry.length,
+    expected.size,
+    `SBOM has ${registry.length} registry components, the lockfile installs ${expected.size} unique name@version packages`,
   );
-  assert.ok(registry.length <= prodDeps.total, `SBOM has ${registry.length} components, npm reports ${prodDeps.total}`);
+  const missing = [...expected].filter((id) => !registry.some((c) => `${c.name}@${c.version}` === id));
+  assert.deepEqual(missing.slice(0, 5), [], `SBOM is missing lockfile packages: ${missing.slice(0, 5).join(', ')}`);
 });
 
 /* ============================================================ 2. secret scan ==== */
