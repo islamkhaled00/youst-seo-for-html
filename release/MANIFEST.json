@@ -4,19 +4,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T20:41:45.724Z",
+    "at": "2026-12-15T20:54:06.619Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "hermes/s21-blocker-fixes",
-      "sha": "718721933dc06ab98f84d31a7c0abd2d2742c607",
-      "short": "7187219",
+      "sha": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
+      "short": "2a31cb9",
       "dirty": false
     },
     "rootBundle": {
-      "source": "git archive 718721933dc06ab98f84d31a7c0abd2d2742c607 (tracked files only, materialised outside the working tree)",
-      "commit": "718721933dc06ab98f84d31a7c0abd2d2742c607",
+      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
+      "commit": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -27,7 +27,7 @@
       "note": "untracked and git-ignored files are never part of the source bundle; release/MANIFEST.json, release/CHECKSUMS.txt, release/verify-report.json and release/dist describe the release and are excluded so the digest does not depend on itself"
     },
     "reproducibility": {
-      "scope": "a clean checkout of the same commit, on any platform",
+      "scope": "a clean checkout of the same commit, with the same Node/npm toolchain",
       "workspaceTarballs": {
         "status": "byte-identical on rebuild",
         "how": "npm pack normalises entry mtimes and modes, and .gitattributes pins eol=lf for every extension that ships, so the bytes do not depend on the checkout platform",
@@ -44,10 +44,10 @@
         "assertedBy": "tests/m11-packaging.test.mjs (\"the root source bundle is the tracked tree, nothing else\")"
       },
       "crossPlatform": {
-        "claimed": true,
-        "scope": "all 12 artifacts, win32-x64 vs linux-x64, same commit",
-        "why": "two line-ending causes, both fixed: .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css), and the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf` so its payload is a function of the commit rather than of the checkout. npm normalises mtimes and modes. Measured this session on a clean linux-x64 clone of this commit: 11/12 before the .sql/.css pin, 11/12 with the source bundle still differing, 12/12 after the archive pin",
-        "caveat": "this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes"
+        "claimed": false,
+        "contentIdentical": true,
+        "why": "the CONTENT is platform-neutral now — .gitattributes pins eol=lf for every shipped extension, the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf`, and npm normalises mtimes and modes; every path, size and mode inside the 12 artifacts matched win32-x64 against linux-x64 in this session. Byte-identity of the .tgz is NOT claimed: npm gzips with the runtime's zlib, so a different Node build can compress the same payload to different bytes (measured win32 node v24.14.0 vs node:24 v24.24.0: 8 of 12 byte-equal in one run, 12 of 12 in another, with identical inner tar payloads). Reproduce with the same Node/npm toolchain recorded in build.node",
+        "caveat": "a checkout that presents different mode bits (mounted Windows drive, hand-set exec bit on a bin) is a different input and is outside the claim"
       }
     }
   },
@@ -342,10 +342,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive 718721933dc06ab98f84d31a7c0abd2d2742c607 (tracked files only, materialised outside the working tree)",
-      "bytes": 9066515,
-      "sha256": "d59ecc03b1ac368efafad7da241f1b10cb9d9e2489340e106c615afe92184b5f",
-      "npmIntegrity": "sha512-EoidI4Y5wh47GMtVyqmEuKlg6omkgwDE4UfVXHdaPNZEtmlv5+fv4p1We0kuIpNuyJXgsoZXzEN8kLeSA30Q/A==",
+      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
+      "bytes": 9067101,
+      "sha256": "6a0997e3112aab945171550c62b4fa4a50030b7bddf0724ef9f6d9b9988c3fd5",
+      "npmIntegrity": "sha512-7ESXyOFngPZNHZOwtkfU0BhmAhQKtsSEayFFhteXjRbr6vgKAs6b4rbZJ5ZgrQ3OSxnS/RrafreXNpX+GsWUKw==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -504,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9387782,
+    "bytes": 9388368,
     "workspace": 11,
     "root": 1
   },
@@ -537,9 +537,9 @@
     },
     "install": {
       "status": "VERIFIED",
-      "at": "2026-12-15T20:42:06.303Z",
+      "at": "2026-12-15T20:54:26.181Z",
       "workDirOutsideRepo": true,
-      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp63590-4d151d",
+      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25",
       "node": "v24.14.0",
       "platform": "win32-x64",
       "tarballsInstalled": 12,
@@ -553,7 +553,7 @@
       },
       "rustRemovedFromPath": 2,
       "command": "node tools/release/verify-install.mjs",
-      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp63590-4d151d/verify-report.json"
+      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25/verify-report.json"
     }
   }
 }
