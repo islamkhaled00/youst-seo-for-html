@@ -7,10 +7,12 @@
 >
 > Branch `m7-parity` · base commit `2ada3e8` (`docs(workflow): verify and ship records for the
 > delivered branch`) · evidence runs:
-> [49433472733](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49433472733) (sha
-> `2ada3e8`, five jobs, all `success`) and
-> [49426648419](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49426648419) (sha
-> `da8baef`).
+> [49526760404](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49526760404) — this
+> branch `hermes/s13-m6-m7-closure` at `b816a80`, **six jobs, all `success`** ·
+> [49433472733](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49433472733) — the
+> inherited base `2ada3e8`, five jobs, all `success` ·
+> [49426648419](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49426648419) — sha
+> `da8baef`.
 
 ## 1. PostgreSQL browser suite — the suite exists and passed
 
@@ -128,6 +130,8 @@ Executed in the worktree `E:/tmp/wt-s13` on `hermes/s13-m6-m7-closure` (base `2a
 | `node tests/m4-editor-http.test.mjs` | `ALL 11 EDITOR HTTP CHECKS PASSED` (same) |
 | `npm run test:rust` (`cargo fmt --check` · `clippy -D warnings` · `cargo test` · wasm build) | fmt clean · clippy clean · **39 + 11 tests passed** · `wasm32-unknown-unknown` release build |
 | artifact parity gate | the fresh build is **byte-identical** to both committed copies when rebuilt with the same toolchain on the same platform (`sha256 223e0f87…d6988b`, path-independent: rebuilt in a second target dir, same hash). Across platforms it is **not**: the Linux build of the same source differs, which is why the CI gate compares the ABI (export surface) and runs the boundary suite against both the fresh build and the shipped artifact instead of claiming a hash coincidence |
+| this branch in CI | [49526760404](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49526760404) on `b816a80`: unit + integration (node 22 · node 24) · rust (the steps above) · real postgres · security hygiene · browser acceptance — **six jobs, all green** |
+| the same `test:all` on Linux | reproduced outside CI in `node:24-bookworm` (`npm ci` + `npm run test:all`) → **exit 0**, every suite — the Windows-only `cmd /c npm pack` that made `m7-distribution-package` unrunnable there was found this way and fixed |
 
 The suite inventory this branch guarantees, parsed from the two files CI actually reads:
 
@@ -176,4 +180,3 @@ npx playwright test tests/browser/pg-persistence.spec.mjs
 | `jobs` / `redirects` / `sitemaps` / `reports` APIs | return `501`, classified as such by `tests/m6-row18.test.mjs` — unimplemented, not accepted |
 | a `17/17` live-cache run | no such number exists in the repository; the cache suite reports 11/11 (see §2), and 17 is the count of live browser tests |
 | byte-identical wasm reproducibility across platforms | measured false: the Linux build of the same source (same rustc 1.100.1) differs from the committed Windows build. The accepted claim is ABI parity + the boundary suite passing on both artifacts |
-| this branch's own CI run | the branch `hermes/s13-m6-m7-closure` pushes after this file is written; its run is the acceptance gate for the changes in it (locale handling, `titleWidth`, per-check `source`, the Rust job and the suite inventory) |
