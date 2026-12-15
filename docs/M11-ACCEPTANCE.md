@@ -329,6 +329,10 @@ linux rebuild vs committed (windows-built) CHECKSUMS: 12 / 12
 #   11/12 after the .sql/.css pin, 12/12 after the archive-conversion pin
 ```
 
+Both cross-platform runs were taken from clean clones of the commit; npm records each file's mode
+from the filesystem, so a checkout that presents different mode bits (a mounted Windows drive, a
+hand-set executable bit on a `bin`) is a different input and outside the claim.
+
 `tests/m11-packaging.test.mjs` asserts that every path inside the root bundle is a path tracked at
 `build.rootBundle.commit`, that the describing files are excluded, that a rebuild with untracked junk yields the same
 12 digests, and that every shipped extension is pinned to LF in `.gitattributes` — so the claim fails loudly if a new

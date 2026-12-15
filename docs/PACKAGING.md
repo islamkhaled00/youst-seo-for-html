@@ -46,8 +46,10 @@ Line endings were the whole story, and there were two of them:
    now taken with `-c core.autocrlf=false -c core.eol=lf`, which makes its payload a function of the
    commit alone. Measured before that pin: 11/12 identical, the source bundle differing.
 
-A bind-mounted or otherwise mode-modified checkout is outside the claim: npm records each file's mode
-from the filesystem, and a Windows drive mounted into a container presents `0777`.
+A bind-mounted or mode-modified checkout is outside the claim: npm records each file's mode from the
+filesystem, so a checkout that presents different mode bits (a Windows drive mounted into a container
+shows `0777`; an executable bit set by hand changes a `bin`) packs different bytes even from the same
+commit. Every measurement above was taken from a clean clone of the commit.
 
 The root bundle excludes `release/MANIFEST.json`, `release/CHECKSUMS.txt`,
 `release/verify-report.json` and `release/dist`. A manifest cannot sit inside the tarball whose digest
