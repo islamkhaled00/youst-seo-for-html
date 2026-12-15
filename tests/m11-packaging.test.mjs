@@ -17,9 +17,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { buildRelease, verifyTarball, REPO } from '../tools/release/build.mjs';
-import { verifyInstall } from '../tools/release/verify-install.mjs';
+import { verifyInstall, stripRust } from '../tools/release/verify-install.mjs';
 import { npmTry } from '../tools/release/npm.mjs';
 import { readTarball } from '../tools/release/tar.mjs';
 
@@ -125,14 +125,48 @@ await step('no tarball ships a yoastseo path, and no install-time script needs t
   assert.equal(built.manifest.verification.tarballs.lifecycleScriptsRequireRust, false);
 });
 
-await step('packing is reproducible: a second build yields identical bytes', () => {
-  again = buildRelease({ outDir: DIST2, manifestPath: path.join(W, 'MANIFEST-again.json'), checksumsPath: path.join(W, 'CHECKSUMS-again.txt'), log: () => {} });
+await step('packing is reproducible: a second build yields identical bytes, even with untracked junk in the tree', () => {
+  // The F5 defect: the root source bundle used to be packed from the working tree, so any untracked
+  // leftover (a build directory, a scratch file, a reports folder) silently changed its digest and
+  // the committed checksum could not be reproduced from the commit. A stray file that no .gitignore
+  // rule matches is dropped in the repository for the duration of this build; all 12 digests must
+  // still match the first build.
+  const stray = path.join(REPO_ROOT, '.s21-untracked-leftover.txt');
+  const strayBig = path.join(REPO_ROOT, 'release', '.leftover-tarball.tgz');
+  fs.writeFileSync(stray, 'untracked leftovers must never enter the source bundle\n'.repeat(50));
+  fs.writeFileSync(strayBig, Buffer.alloc(64 * 1024, 7));
+  try {
+    again = buildRelease({ outDir: DIST2, manifestPath: path.join(W, 'MANIFEST-again.json'), checksumsPath: path.join(W, 'CHECKSUMS-again.txt'), log: () => {} });
+  } finally {
+    fs.rmSync(stray, { force: true });
+    fs.rmSync(strayBig, { force: true });
+  }
   const byFile = new Map(again.manifest.artifacts.map((a) => [a.file, a.sha256]));
   for (const a of built.manifest.artifacts) {
     const other = byFile.get(a.file);
     assert.ok(other, 'the second build is missing ' + a.file);
     assert.equal(other, a.sha256, a.file + ' is not reproducible');
   }
+});
+
+await step('the root source bundle is exactly the tracked tree at its commit — nothing else', () => {
+  const rootArtifact = built.manifest.artifacts.find((a) => a.scope === 'root');
+  const bundle = built.manifest.build.rootBundle;
+  assert.ok(bundle && bundle.commit, 'the manifest does not say which commit the source bundle came from');
+  assert.equal(bundle.commit, built.manifest.build.git.sha, 'the source bundle was not taken from the commit being built');
+  const tar = readTarball(path.resolve(path.dirname(MANIFEST), rootArtifact.path));
+  const inside = tar.entries.map((e) => e.path.replace(/^package\//, '')).filter(Boolean);
+  // Every entry must be a path tracked at that commit: no build output, no node_modules, no junk.
+  const tracked = new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', bundle.commit], { cwd: REPO_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean));
+  const untracked = inside.filter((p) => !tracked.has(p));
+  assert.deepEqual(untracked, [], 'the root bundle carries paths that are not in the commit: ' + untracked.slice(0, 10).join(', '));
+  // The files that describe the release are excluded, so the digest cannot depend on itself.
+  for (const excluded of ['release/MANIFEST.json', 'release/CHECKSUMS.txt', 'release/verify-report.json']) {
+    assert.ok(!inside.includes(excluded), excluded + ' is inside the source bundle — its digest would depend on itself');
+  }
+  assert.ok(!inside.some((p) => p.startsWith('node_modules/') || p.includes('/node_modules/')), 'the source bundle carries node_modules');
+  assert.ok(inside.some((p) => p.endsWith('youst_keyphrase_distribution.wasm')), 'the source bundle lost the wasm artifact');
+  assert.equal(built.manifest.build.reproducibility.crossPlatform.claimed, false, 'cross-platform byte-identity is not established and must not be claimed');
 });
 
 await step('a tarball with the wasm loader and no artifact is refused by the verifier', () => {
@@ -205,7 +239,7 @@ await step('the installed copy proves: analyzer runs, wasm present, yoastseo abs
     'package-lock.json does not mention yoastseo',
     'the WASM artifact is installed at @youst/core/wasm',
     'installed WASM sha256 matches the committed artifact',
-    'cargo/rustc are NOT resolvable once PATH is stripped',
+    'no cargo/rustc is resolvable in the environment the analyzer runs in',
     'the packaged analyzer runs with cargo/rustc removed from PATH',
     'the analysis comes from the Rust/WASM engine',
     'the same input yields the same result twice',
@@ -214,6 +248,9 @@ await step('the installed copy proves: analyzer runs, wasm present, yoastseo abs
     'CLI `export` exits 0 and wrote a backup',
     'the installer applies from the installed copy',
     'the SDK registers a plugin and runs its hook',
+    'the integrations vault encrypts and decrypts a secret from the installed copy',
+    'the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @youst/core)',
+    'no shipped package fails to load from the installed copy (no monorepo-relative imports)',
     'the editor serves its page and assets from the installed copy',
     'the release verifier refuses a tarball with the wasm loader and no artifact',
     'an installed package without the wasm artifact is rejected by the analyzer with ENOWASM',
@@ -226,6 +263,33 @@ await step('the installed copy proves: analyzer runs, wasm present, yoastseo abs
   assert.equal(report.analysis.engine, 'rust-wasm');
   assert.ok(report.analysis.checks.seo >= 9 && report.analysis.checks.readability >= 1, JSON.stringify(report.analysis.checks));
   assert.ok(report.analysis.words > 100, 'the page was not read: ' + report.analysis.words + ' words');
+});
+
+await step('the packaging gate is green on a host that has no Rust toolchain at all', () => {
+  // F4: the gate used to REQUIRE cargo/rustc on PATH so that stripping them would be "meaningful".
+  // A clean host has no Rust — that is the product's claim — so the whole install verification is
+  // run again against a PATH with no Rust resolver in it, and must come out green.
+  const rustFree = stripRust(process.env).env;
+  const noRust = verifyInstall({
+    tarballsDir: DIST1,
+    work: path.join(W, 'install-no-rust'),
+    env: rustFree,
+    log: () => {},
+  });
+  assert.equal(noRust.env.rustOnHost, false, 'the modelled host still resolved cargo/rustc');
+  assert.equal(noRust.ok, true, 'failed checks on a Rust-free host: ' + noRust.failed.join(' | '));
+  for (const name of [
+    'no cargo/rustc is resolvable in the environment the analyzer runs in',
+    'the packaged analyzer runs with cargo/rustc removed from PATH',
+    'the analysis comes from the Rust/WASM engine',
+    'CLI `init` exits 0 from the installed copy',
+    'CLI `analyze` exits 0 with the WASM engine',
+    'every package the RC supports answers a real call from the installed copy (store/auth/next/adapters/cli/editor/sdk/integrations/github)',
+  ]) {
+    const check = noRust.checks.find((c) => c.name === name);
+    assert.ok(check, 'the no-Rust report no longer contains: ' + name);
+    assert.equal(check.ok, true, 'without Rust: ' + name + ' → ' + JSON.stringify(check.detail).slice(0, 300));
+  }
 });
 
 await step('signing is marked PENDING and checksums are the only integrity record', () => {

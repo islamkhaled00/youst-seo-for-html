@@ -11,6 +11,7 @@
     "./permissions": "./src/permissions.mjs",
     "./password": "./src/password.mjs",
     "./sql-identity-repository": "./src/sql-identity-repository.mjs",
+    "./mfa": "./src/mfa.mjs",
     "./migrate": "./src/migrate.mjs"
   },
   "files": [

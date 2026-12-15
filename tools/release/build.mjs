@@ -7,6 +7,9 @@
  *
  * What it does, in order:
  *   1. `npm pack` each workspace package and the root, into one directory;
+ *      the ROOT source bundle is packed from a materialised copy of the tracked files at HEAD
+ *      (`git archive`), not from the working tree: a tarball of whatever happens to be on disk
+ *      absorbs untracked build leftovers, so its digest was not reproducible from the commit;
  *   2. open each tarball with our own reader (tools/release/tar.mjs) and check, from the bytes:
  *        · the shipped WASM artifact is present wherever the loader is present;
  *        · no path in the artifact is `yoastseo`;
@@ -19,6 +22,7 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -32,6 +36,61 @@ const WASM_REPO_PATH = 'packages/youst-core/wasm/youst_keyphrase_distribution.wa
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const native = (p) => p.split(path.sep).join('/');
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
+
+/**
+ * Paths that describe the release and are produced by this very build, so they must not be inside
+ * the root bundle: a manifest that contains the digest of a tarball that contains the manifest
+ * chases its own tail and can never be reproducible. Excluded from the root source bundle only.
+ */
+export const ROOT_BUNDLE_EXCLUDED = Object.freeze([
+  'release/MANIFEST.json',
+  'release/CHECKSUMS.txt',
+  'release/verify-report.json',
+  'release/dist',
+]);
+
+const gitCommit = () => {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Materialise exactly the files tracked at a commit into `dest`, using `git archive` through our own
+ * tar reader (no `tar` binary, no checkout, no reliance on working-tree state).
+ *
+ * This is the fix for the non-reproducible root digest: the bundle's content is a function of the
+ * commit, so an untracked `dist/`, `target/` or scratch directory cannot leak into it, and two
+ * builds of the same commit pack the same bytes. Returns what it wrote and what it deliberately left
+ * out, so the manifest can state both.
+ */
+export function materialiseCommit(commit, dest, { exclude = ROOT_BUNDLE_EXCLUDED } = {}) {
+  const archive = path.join(dest, '.root-bundle.archive.tar');
+  const buf = execFileSync('git', ['archive', '--format=tar', commit], { cwd: REPO, maxBuffer: 512 * 1024 * 1024 });
+  fs.writeFileSync(archive, buf);
+  let tar;
+  try {
+    tar = readTarball(archive);
+  } finally {
+    fs.rmSync(archive, { force: true });
+  }
+  const excluded = [];
+  const unsupported = [];
+  let files = 0;
+  for (const entry of tar.entries) {
+    const rel = entry.path.replace(/^\.\//, '');
+    if (!rel || entry.type === 'dir') continue;
+    if (exclude.some((x) => rel === x || rel.startsWith(x + '/'))) { excluded.push(rel); continue; }
+    if (entry.type !== 'file') { unsupported.push(rel + ' (' + entry.type + ')'); continue; }
+    const target = path.join(dest, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const bytes = tar.read(entry.path);
+    if (bytes) { fs.writeFileSync(target, bytes); files++; }
+  }
+  return { files, excluded, unsupported, entries: tar.entries.length };
+}
 
 /** Every directory under packages/ that has its own package.json, plus the root package. */
 export function packageTargets() {
@@ -136,9 +195,41 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
   const repoTarball = readJson(path.join(REPO, 'package.json'));
   const artifacts = [];
   const problems = [];
+  let rootBundle = null;
 
   for (const target of packageTargets()) {
-    const packed = npmSync(['pack', '--json', '--pack-destination', native(out)], { cwd: target.dir });
+    let packDir = target.dir;
+    let staging = null;
+    if (target.scope === 'root') {
+      // The root bundle is a SOURCE SNAPSHOT: it is defined as the files tracked at HEAD, so its
+      // bytes are a function of the commit and not of what happens to be on disk. Packing the
+      // working tree made the digest irreproducible (an untracked build directory changed it).
+      const commit = gitCommit();
+      if (!commit) {
+        throw Object.assign(
+          new Error('the root source bundle is packed from the commit (git archive …) and no commit could be read — run this inside the repository'),
+          { code: 'ENOGIT' },
+        );
+      }
+      staging = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-root-bundle-'));
+      const materialised = materialiseCommit(commit, staging);
+      if (materialised.unsupported.length) problems.push('root bundle: git archive entries that are not regular files were dropped: ' + materialised.unsupported.join(', '));
+      packDir = staging;
+      rootBundle = {
+        source: 'git archive ' + commit + ' (tracked files only, materialised outside the working tree)',
+        commit,
+        files: materialised.files,
+        excluded: materialised.excluded.slice().sort(),
+        unsupported: materialised.unsupported,
+        note: 'untracked and git-ignored files are never part of the source bundle; release/MANIFEST.json, release/CHECKSUMS.txt, release/verify-report.json and release/dist describe the release and are excluded so the digest does not depend on itself',
+      };
+    }
+    let packed;
+    try {
+      packed = npmSync(['pack', '--json', '--pack-destination', native(out)], { cwd: packDir });
+    } finally {
+      if (staging) fs.rmSync(staging, { recursive: true, force: true });
+    }
     const info = JSON.parse(packed)[0];
     const file = path.join(out, info.filename);
     if (!fs.existsSync(file)) throw new Error('npm pack reported ' + info.filename + ' but it is not on disk');
@@ -155,6 +246,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
       scope: target.scope,
       file: info.filename,
       path: native(path.relative(path.dirname(manifestFile), file)),
+      source: target.scope === 'root' && rootBundle ? rootBundle.source : 'packages/' + path.basename(target.dir),
       bytes: bytes.length,
       sha256: sha256(bytes),
       npmIntegrity: info.integrity || null,
@@ -195,7 +287,27 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
       npm: safeNpmVersion(),
       platform: process.platform + '-' + process.arch,
       git: gitInfo(),
-      reproducible: 'npm pack normalises entry mtimes, so packing the same tree twice yields the same bytes; tests/m11-packaging.test.mjs asserts it',
+      rootBundle: rootBundle || { source: 'working tree (git unavailable)', reproducible: false },
+      reproducibility: {
+        scope: 'same commit, same platform',
+        workspaceTarballs: {
+          status: 'byte-identical on rebuild',
+          how: 'npm pack normalises entry mtimes and ownership, so packing the same tree twice yields the same bytes',
+          assertedBy: 'tests/m11-packaging.test.mjs ("packing is reproducible")',
+        },
+        rootBundle: {
+          status: rootBundle ? 'byte-identical on rebuild of the same commit' : 'NOT reproducible',
+          how: rootBundle
+            ? 'content is exactly the files tracked at build.rootBundle.commit (git archive), packed outside the working tree, so untracked build output cannot change the digest'
+            : 'git was unavailable, so the bundle was packed from the working tree and its digest is not a function of the commit',
+          excludedFromBundle: rootBundle ? rootBundle.excluded : [],
+          assertedBy: 'tests/m11-packaging.test.mjs ("the root source bundle is the tracked tree, nothing else")',
+        },
+        crossPlatform: {
+          claimed: false,
+          why: "neither npm's writer nor zlib's gzip header is platform-neutral (the header records the host OS byte), so byte-identity across win32/darwin/linux is not claimed for any artifact — only across rebuilds on one platform",
+        },
+      },
     },
     artifacts,
     totals: {

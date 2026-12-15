@@ -23,7 +23,7 @@ const fail = (code, message, extra = {}) => Object.assign(new Error(message), { 
 
 /** The real analyser, loaded lazily so importing this module never touches WASM. */
 export async function defaultAnalyzer(input) {
-  const mod = await import('../../youst-core/src/lib/independent-analysis.mjs');
+  const mod = await import('@youst/core/lib/independent-analysis.mjs');
   return mod.analyzeIndependent(input);
 }
 

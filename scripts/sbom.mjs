@@ -1,13 +1,28 @@
 #!/usr/bin/env node
 /**
- * CycloneDX 1.5 SBOM from the *installed* dependency tree.
+ * CycloneDX 1.5 SBOM from `package-lock.json` — never from the installed tree.
  *
- * Why not `npx @cyclonedx/cyclonedx-npm` (what CI does today): that tool has to be downloaded from
- * the registry, so the SBOM step needs network access and its output changes shape between tool
- * versions. This script reads `package-lock.json` (which `npm ci` materialises exactly into
- * `node_modules/`) plus each installed package's own `package.json` for the license, and needs
- * nothing but Node's standard library. It is byte-stable: identical tree → identical file.
+ * Why the installed tree is the WRONG source (this was a defect, not a preference): `node_modules`
+ * only holds the packages that resolved for *this* platform and CPU. npm records every
+ * platform-optional package in the lockfile (`@esbuild/linux-x64`, `@img/sharp-darwin-arm64`,
+ * `@next/swc-win32-x64-msvc`, …) but installs only the matching ones, so a licence read from
+ * `node_modules/<pkg>/package.json` exists on one platform and is absent on the next. A generator
+ * that reads the installed tree can only be "current" on the machine that produced it: `--check`
+ * passed on win32 and failed on every Linux runner, which is what turned CI red. The lockfile is
+ * the platform-independent truth — name, version, integrity and licence for every resolved package,
+ * installed here or not — so this script reads it and nothing else outside the repository.
  *
+ * Why not `npx @cyclonedx/cyclonedx-npm`: that tool has to be downloaded from the registry, so the
+ * SBOM step would need network access and its output changes shape between tool versions. This
+ * script needs nothing but Node's standard library.
+ *
+ * Field sources:
+ *   name, version   lockfile `packages` entries
+ *   integrity       lockfile `integrity` (sha512 → hex); omitted only when the lockfile has none
+ *   licence         lockfile `license`; for a first-party workspace, its in-repository
+ *                   `package.json` — a tracked file, byte-identical on every platform
+ *
+ * Byte-stable by construction: same lockfile → same bytes, on win32, darwin and linux alike.
  * Deliberate omission: `metadata.timestamp`. A build time would make the committed example churn on
  * every run and turn a real diff into noise. `serialNumber` is derived from a hash of the component
  * list instead, so it changes *only* when the dependency set changes.
@@ -46,7 +61,7 @@ const omitDev = flag('--omit-dev');
 
 const lockPath = path.join(root, 'package-lock.json');
 if (!fs.existsSync(lockPath)) {
-  console.error('sbom: no package-lock.json — run `npm ci` first');
+  console.error('sbom: no package-lock.json — it is the only dependency source this generator reads');
   process.exit(2);
 }
 const lock = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
@@ -71,15 +86,6 @@ const licenseEntry = (value) => {
   return { license: { name: trimmed } };
 };
 
-const readInstalledPkg = (relPath) => {
-  const p = path.join(root, relPath, 'package.json');
-  try {
-    return JSON.parse(fs.readFileSync(p, 'utf8'));
-  } catch {
-    return null;
-  }
-};
-
 const purlName = (name) => (name.startsWith('@') ? '%40' + name.slice(1).replace('/', '%2F') : name);
 const purl = (name, version) => `pkg:npm/${purlName(name)}${version ? '@' + version : ''}`;
 
@@ -95,17 +101,19 @@ const hashFromIntegrity = (integrity) => {
   return null;
 };
 
-/** name@version → merged record. Nested duplicates and npm-dedupe copies collapse to one component. */
+/**
+ * name@version → merged record. Nested duplicates and npm-dedupe copies collapse to one component.
+ * `link` entries (`node_modules/@youst/core` → `packages/youst-core`) are not components of their
+ * own; the workspace loop below emits each first-party package once, from its manifest.
+ */
 const merged = new Map();
-let installedFiles = 0;
 
 for (const [key, entry] of Object.entries(lock.packages)) {
   if (!key || !key.includes('node_modules/')) continue;
+  if (entry.link) continue;
   const name = entry.name || key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length);
   const version = entry.version || null;
   if (entry.dev && omitDev) continue;
-  const installed = readInstalledPkg(key);
-  if (installed) installedFiles++;
   const id = `${name}@${version || 'workspace'}`;
   const existing = merged.get(id);
   const hash = hashFromIntegrity(entry.integrity);
@@ -122,7 +130,10 @@ for (const [key, entry] of Object.entries(lock.packages)) {
     optional: entry.optional === true,
     hashes: hash ? [hash] : [],
     paths: new Set([key]),
-    installed: installed || null,
+    // From the lockfile entry, which exists for every resolved package on every platform. Never
+    // from node_modules: see the header comment.
+    license: entry.license || null,
+    licenseSource: entry.license ? 'package-lock.json' : null,
   });
 }
 
@@ -146,7 +157,8 @@ for (const ws of rootPkg.workspaces || []) {
       optional: false,
       hashes: [],
       paths: new Set([path.join(base, name).replace(/\\/g, '/')]),
-      installed: pkg,
+      license: pkg.license || null,
+      licenseSource: pkg.license ? 'workspace-package.json' : null,
       workspace: true,
     });
   }
@@ -157,7 +169,7 @@ for (const ws of rootPkg.workspaces || []) {
 const components = [...merged.values()]
   .sort((a, b) => (a.name === b.name ? String(a.version).localeCompare(String(b.version)) : a.name.localeCompare(b.name)))
   .map((c) => {
-    const license = licenseEntry(c.installed?.license || c.installed?.licenses);
+    const license = licenseEntry(c.license);
     const component = {
       type: 'library',
       'bom-ref': purl(c.name, c.version),
@@ -174,6 +186,7 @@ const components = [...merged.values()]
     if (c.optional) properties.push({ name: 'youst:dependency', value: 'optional' });
     if (!c.hashes.length && !c.workspace) properties.push({ name: 'youst:integrity', value: 'recorded-in-lock-but-unparsed' });
     if (c.workspace) properties.push({ name: 'youst:integrity', value: 'local-workspace-no-registry-hash' });
+    properties.push({ name: 'youst:license-source', value: c.licenseSource || 'not-recorded-in-lockfile' });
     properties.push({ name: 'youst:paths', value: [...c.paths].sort().join(',') });
     component.properties = properties;
     return component;
@@ -199,8 +212,8 @@ const bom = {
         {
           type: 'application',
           name: 'youst-sbom',
-          version: '1.0.0',
-          description: 'First-party CycloneDX generator (scripts/sbom.mjs), stdlib only',
+          version: '1.1.0',
+          description: 'First-party CycloneDX generator (scripts/sbom.mjs) — reads package-lock.json, never node_modules',
         },
       ],
     },
@@ -215,7 +228,8 @@ const bom = {
     },
     properties: [
       { name: 'youst:generated-by', value: 'node scripts/sbom.mjs' },
-      { name: 'youst:source', value: 'package-lock.json + installed package.json files' },
+      { name: 'youst:source', value: 'package-lock.json (first-party licences from their tracked package.json)' },
+      { name: 'youst:installed-tree-read', value: 'false — platform-optional packages differ per OS, so node_modules is not a source' },
       { name: 'youst:timestamp-omitted', value: 'true (deterministic output; the file changes only when the tree changes)' },
       { name: 'youst:include-dev', value: omitDev ? 'false' : 'true' },
     ],
@@ -229,8 +243,10 @@ const summary = {
   components: components.length,
   dev: components.filter((c) => c.properties.some((p) => p.value === 'dev')).length,
   workspaces: components.filter((c) => c.properties.some((p) => p.name === 'youst:workspace')).length,
+  optional: components.filter((c) => c.properties.some((p) => p.value === 'optional')).length,
   withHashes: components.filter((c) => c.hashes).length,
-  installedPackageJsonFilesRead: installedFiles,
+  withoutLicense: components.filter((c) => !c.licenses).length,
+  source: 'package-lock.json',
   serialNumber,
 };
 

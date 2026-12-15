@@ -20,7 +20,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { parseKey, encryptSecret, decryptSecret } from '../../youst-auth/src/mfa.mjs';
+// Sibling packages are imported through their package specifier, never by a path relative to this
+// file: inside node_modules a relative `../../youst-auth/src/…` resolves to `@youst/youst-auth`,
+// which does not exist. The subpath is declared in @youst/auth's `exports` map.
+import { parseKey, encryptSecret, decryptSecret } from '@youst/auth/mfa';
 
 export const SECRET_KINDS = Object.freeze({
   GSC_SERVICE_ACCOUNT: 'gsc_service_account',

@@ -12,8 +12,10 @@
  *   · npm resolves the workspace tarballs into real directories (not symlinks into the repo);
  *   · no `yoastseo` anywhere in the installed tree or the lockfile;
  *   · the WASM artifact is on disk, with the same sha256 as the committed artifact;
- *   · the analyzer runs — twice, deterministically — with cargo/rustc removed from PATH, and they
- *     are shown to be absent in that child environment (they are present before the strip);
+ *   · the analyzer runs — twice, deterministically — with cargo/rustc removed from PATH; the child
+ *     environment is asserted to have no Rust resolver, whether the host had one to remove or
+ *     never had one at all. A clean host with no Rust toolchain is the environment this gate must
+ *     pass in: requiring Rust here would certify the opposite of the product's claim;
  *   · the CLI (init → analyze → export), the installer (plan → apply), the plugin SDK, the editor
  *     and every other shipped package load and answer from the installed copy;
  *   · the root source tarball installs on its own and carries the same wasm + adapters.
@@ -62,6 +64,38 @@ export function stripRust(env = process.env) {
 function which(name, env) {
   const r = spawnSync(WIN ? 'where' : 'which', [name], { env, encoding: 'utf8' });
   return { found: r.status === 0, out: String(r.stdout || '').trim().split('\n')[0] || null };
+}
+
+/**
+ * The Rust-independence gate, on its own so a test can point it at a clean host cheaply.
+ *
+ * Rust being installed is NOT a requirement: the product ships a WASM artifact precisely so a
+ * customer never needs cargo. So there are two honest cases and both must pass —
+ *   · the host has cargo/rustc → the strip removes them and the chain proves they are gone;
+ *   · the host has none             → nothing to remove, and the analysis below still runs, which is
+ *                                    the stronger proof.
+ * The only failing case is a PATH from which a present toolchain was NOT removed.
+ */
+export function rustGate(env = process.env) {
+  const before = { cargo: which('cargo', env), rustc: which('rustc', env) };
+  const rustOnHost = before.cargo.found || before.rustc.found;
+  const stripped = stripRust(env);
+  const after = { cargo: which('cargo', stripped.env), rustc: which('rustc', stripped.env) };
+  const checks = [
+    {
+      name: 'no cargo/rustc is resolvable in the environment the analyzer runs in',
+      ok: !after.cargo.found && !after.rustc.found,
+      detail: {
+        rustOnHost,
+        presentBefore: { cargo: before.cargo.found, rustc: before.rustc.found },
+        removedFromPath: stripped.removed,
+        note: rustOnHost
+          ? 'a toolchain was on the host and is provably gone from the analyzer environment'
+          : 'the host has no Rust toolchain at all — the required state for a customer machine',
+      },
+    },
+  ];
+  return { checks, env: stripped.env, before, after, rustOnHost, removed: stripped.removed };
 }
 
 /** Run a script with the packaged node binary, in the installed project, and capture the truth. */
@@ -124,6 +158,7 @@ process.stdout.write(JSON.stringify({
 
 const PROOF_MODULES = String.raw`
 import path from 'node:path';
+import crypto from 'node:crypto';
 const out = {};
 const fail = (name, e) => { out[name] = { ok: false, error: (e && (e.code || e.message)) || String(e) }; };
 
@@ -144,8 +179,23 @@ try {
 
 try {
   const integ = await import('@youst/integrations');
-  const robots = integ.buildRobotsTxt({ settings: {}, baseUrl: 'https://client.test' });
-  out.integrations = { ok: true, robotsHasSitemap: /Sitemap:/i.test(robots), states: Object.keys(integ.STATES).length };
+  const robots = integ.buildRobotsTxt({
+    settings: { groups: [{ userAgent: ['*'], rules: [{ type: 'disallow', path: '/admin' }] }], sitemaps: ['https://client.test/sitemap.xml'] },
+    baseUrl: 'https://client.test',
+  });
+  // The vault is the surface that broke first (it imports @youst/auth/mfa): prove the crypto really
+  // round-trips from the installed copies, not just that the module loaded.
+  const vaultModule = await import('@youst/integrations/vault');
+  const vault = vaultModule.createVault({ port: vaultModule.memoryPort(), key: crypto.randomBytes(32) });
+  await vault.put({ tenantId: 't1', websiteId: 'w1', kind: 'psi_api_key', value: 'secret-123' });
+  const fetched = await vault.get({ tenantId: 't1', websiteId: 'w1', kind: 'psi_api_key' });
+  out.integrations = {
+    ok: true,
+    robotsHasSitemap: /Sitemap:/i.test(robots),
+    states: Object.keys(integ.STATES).length,
+    vaultRoundTrip: fetched && fetched.value === 'secret-123',
+    encrypted: vault.encrypted,
+  };
 } catch (e) { fail('integrations', e); }
 
 try {
@@ -162,7 +212,18 @@ try {
 try {
   const github = await import('@youst/github');
   const cfg = await import('@youst/github/config');
-  out.github = { ok: true, integration: typeof github.createGithubIntegration, configExports: Object.keys(cfg).length };
+  // metadata.mjs is the module that imports @youst/core/engine/patch.js: a real proposal proves the
+  // patch helper is reachable through the package specifier from an installed copy, not just that
+  // the import statement parsed.
+  const md = await import('@youst/github/metadata');
+  const longTitle = 'x'.repeat(80);
+  const proposal = md.proposeMetadata({ source: '<html><head><title>' + longTitle + '</title></head><body><h1>PET bottles for export</h1><p>Food-grade bottles with traceability.</p></body></html>' });
+  out.github = {
+    ok: true,
+    integration: typeof github.createGithubIntegration,
+    configExports: Object.keys(cfg).length,
+    proposalChanged: Array.isArray(proposal.changed) ? proposal.changed.length : -1,
+  };
 } catch (e) { fail('github', e); }
 
 try {
@@ -211,7 +272,7 @@ function makeChecks() {
   return { checks, add };
 }
 
-export function verifyInstall({ tarballsDir, work, manifestPath = null, log = () => {} }) {
+export function verifyInstall({ tarballsDir, work, manifestPath = null, env = process.env, log = () => {} }) {
   const tarballs = path.resolve(tarballsDir || path.join(REPO, 'release', 'dist'));
   if (!fs.existsSync(tarballs)) throw Object.assign(new Error('no tarball directory: ' + tarballs + ' (run node tools/release/build.mjs first)'), { code: 'ENOTARBALLS' });
 
@@ -236,6 +297,9 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, log = ()
 
   const { checks, add } = makeChecks();
   const defects = [];
+  // Declared here because finish() runs on the early-return path too, before the Rust gate below.
+  let rustOnHost = null;
+  let rustBefore = null;
   log('work dir      ' + workDir);
   log('tarballs      ' + artifacts.length + ' (' + workspaceArtifacts.length + ' workspace + ' + rootArtifacts.length + ' root)');
 
@@ -294,11 +358,14 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, log = ()
   add('no installed package runs the Rust toolchain at install time', rustInstallScripts.length === 0, rustInstallScripts);
 
   /* ---- the stripped-PATH environment ---- */
-  const stripped = stripRust(process.env);
-  const rustBefore = { cargo: which('cargo', process.env), rustc: which('rustc', process.env) };
-  const rustAfter = { cargo: which('cargo', stripped.env), rustc: which('rustc', stripped.env) };
-  add('cargo/rustc exist on the normal PATH (so the strip is meaningful)', rustBefore.cargo.found && rustBefore.rustc.found, rustBefore);
-  add('cargo/rustc are NOT resolvable once PATH is stripped', !rustAfter.cargo.found && !rustAfter.rustc.found, { cargo: rustAfter.cargo.found, rustc: rustAfter.rustc.found, removed: stripped.removed });
+  // Rust on the host is NOT required (see rustGate): the gate is that the analyzer's environment
+  // has no cargo/rustc resolver, which holds both when a toolchain was stripped and when the host
+  // never had one. `env` lets a test model a clean Linux host on a machine that has Rust.
+  const gate = rustGate(env);
+  const stripped = { env: gate.env, removed: gate.removed };
+  rustBefore = gate.before;
+  rustOnHost = gate.rustOnHost;
+  for (const c of gate.checks) add(c.name, c.ok, c.detail);
 
   // 4. the analyzer, twice, deterministic, through the packaged module, with no Rust on PATH
   writeFile(path.join(customer, 'verify', 'analyze.mjs'), PROOF_ANALYZE);
@@ -366,23 +433,28 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, log = ()
   let mods = null;
   try { mods = JSON.parse(modules.stdout.trim()); } catch { mods = null; }
   if (mods) {
-    // Packages the release candidate actually supports installing. Anything else that fails is
-    // recorded as a defect, never smoothed over: the report and the manifest both keep the error.
-    const REQUIRED = ['store', 'auth', 'next', 'adapters', 'cli', 'editor', 'sdk'];
+    // Packages the release candidate actually supports installing. Every one of them is required:
+    // @youst/integrations and @youst/github used to be excused here as a "defect", which is exactly
+    // how two unusable packages reached a release candidate. They import their siblings through
+    // bare package specifiers now, so a failure here is a blocker, not a footnote.
+    const REQUIRED = ['store', 'auth', 'next', 'adapters', 'cli', 'editor', 'sdk', 'integrations', 'github'];
     const broken = Object.entries(mods).filter(([, v]) => !v || v.ok !== true).map(([k]) => k);
     const brokenRequired = broken.filter((k) => REQUIRED.includes(k));
     const brokenOptional = broken.filter((k) => !REQUIRED.includes(k));
     add('every package the RC supports answers a real call from the installed copy (' + REQUIRED.join('/') + ')', brokenRequired.length === 0, brokenRequired.map((k) => ({ package: k, error: mods[k] && mods[k].error })));
+    add('no shipped package fails to load from the installed copy (no monorepo-relative imports)', broken.length === 0, broken.map((k) => ({ package: k, error: mods[k] && mods[k].error })));
     for (const k of brokenOptional) {
       defects.push({
         id: 'package-not-usable:' + k,
         severity: 'blocker for that package',
         package: k,
         error: mods[k] && mods[k].error,
-        detail: 'packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path',
+        detail: 'packed and installed, but importing it from node_modules fails',
       });
     }
     add('the store round-trips a page from the installed copy', mods.store && mods.store.ok === true && mods.store.pages === 1 && mods.store.title === 'PET bottles', mods.store);
+    add('the integrations vault encrypts and decrypts a secret from the installed copy', !!mods.integrations && mods.integrations.vaultRoundTrip === true && mods.integrations.encrypted === true, mods.integrations);
+    add('the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @youst/core)', !!mods.github && mods.github.proposalChanged > 0, mods.github);
     add('the SDK registers a plugin and runs its hook', mods.sdk && mods.sdk.registered === 1 && mods.sdk.ranOk === true, mods.sdk);
     add('the editor serves its page and assets from the installed copy', mods.editor && mods.editor.pageBytes > 300 && mods.editor.jsBytes > 1000 && mods.editor.cssBytes > 100, mods.editor);
   } else {
@@ -444,6 +516,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, log = ()
       tarballs: artifacts.map((a) => ({ file: a.file, name: a.name, version: a.version, bytes: a.bytes, sha256: a.sha256 })),
       env: {
         rustOnPathBefore: rustBefore,
+        rustOnHost,
         rustRemovedFromPath: stripped.removed,
       },
       checks,
@@ -511,4 +584,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
 }
 
-export default { verifyInstall, stripRust };
+export default { verifyInstall, stripRust, rustGate };
