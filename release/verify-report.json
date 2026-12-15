@@ -1,11 +1,11 @@
 {
   "ok": true,
   "status": "VERIFIED",
-  "at": "2026-12-15T19:32:07.667Z",
+  "at": "2026-12-15T20:15:06.892Z",
   "node": "v24.14.0",
   "platform": "win32-x64",
   "repo": "E:/tmp/wt-s21",
-  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp3l5tc-3d22c2",
+  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c",
   "workDirOutsideRepo": true,
   "tarballs": [
     {
@@ -19,8 +19,8 @@
       "file": "youst-auth-1.0.0.tgz",
       "name": "@youst/auth",
       "version": "1.0.0",
-      "bytes": 30477,
-      "sha256": "a4ce5b799ae31fd826152e5e3f9348736c7e20e1a888d53a4aa6db4f327d4878"
+      "bytes": 30444,
+      "sha256": "ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993"
     },
     {
       "file": "youst-cli-1.0.0.tgz",
@@ -40,8 +40,8 @@
       "file": "youst-editor-1.0.0.tgz",
       "name": "@youst/editor",
       "version": "1.0.0",
-      "bytes": 26876,
-      "sha256": "9c3602b20e77e4b3efc0b5a9b91792a0473f73b78dbfd20582936a00848c553c"
+      "bytes": 26850,
+      "sha256": "e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76"
     },
     {
       "file": "youst-github-1.0.0.tgz",
@@ -82,8 +82,8 @@
       "file": "youst-seo-for-html-0.1.0.tgz",
       "name": "youst-seo-for-html",
       "version": "0.1.0",
-      "bytes": 9062910,
-      "sha256": "69ceb8446f9b9fd574665768a76a58b1ad3a0967a7f8a149baf7111afb801a30"
+      "bytes": 9066178,
+      "sha256": "92dd38ded4bdc1098aad25be0d64355713b873db9845590b42df0f4e772f5087"
     },
     {
       "file": "youst-store-1.0.0.tgz",
@@ -141,7 +141,7 @@
     {
       "name": "the installed copy is a real directory, not a link into the repository",
       "ok": true,
-      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp3l5tc-3d22c2/customer/node_modules/@youst/core"
+      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c/customer/node_modules/@youst/core"
     },
     {
       "name": "node_modules/yoastseo does not exist",
@@ -234,7 +234,7 @@
       "name": "the wasm the analyzer loaded is the installed artifact",
       "ok": true,
       "detail": {
-        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp3l5tc-3d22c2\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp53yf6-66cc1c\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {
@@ -348,7 +348,7 @@
         "assets": 2,
         "pageBytes": 503,
         "jsBytes": 49311,
-        "cssBytes": 8769,
+        "cssBytes": 8651,
         "pageHasMount": true
       }
     },
@@ -358,7 +358,7 @@
       "detail": {
         "threw": true,
         "code": "ENOWASM",
-        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp3l5tc-3d22c2\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp53yf6-66cc1c\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {

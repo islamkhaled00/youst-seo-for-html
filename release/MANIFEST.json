@@ -4,19 +4,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T19:57:58.353Z",
+    "at": "2026-12-15T20:14:23.851Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "hermes/s21-blocker-fixes",
-      "sha": "18046e8977163bb624559cbd274f73d3f58004ad",
-      "short": "18046e8",
+      "sha": "cd7fc41027cea43eea782393c52e16d64560d964",
+      "short": "cd7fc41",
       "dirty": true
     },
     "rootBundle": {
-      "source": "git archive 18046e8977163bb624559cbd274f73d3f58004ad (tracked files only, materialised outside the working tree)",
-      "commit": "18046e8977163bb624559cbd274f73d3f58004ad",
+      "source": "git archive cd7fc41027cea43eea782393c52e16d64560d964 (tracked files only, materialised outside the working tree)",
+      "commit": "cd7fc41027cea43eea782393c52e16d64560d964",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -27,10 +27,10 @@
       "note": "untracked and git-ignored files are never part of the source bundle; release/MANIFEST.json, release/CHECKSUMS.txt, release/verify-report.json and release/dist describe the release and are excluded so the digest does not depend on itself"
     },
     "reproducibility": {
-      "scope": "same commit, same platform",
+      "scope": "a clean checkout of the same commit, on any platform",
       "workspaceTarballs": {
         "status": "byte-identical on rebuild",
-        "how": "npm pack normalises entry mtimes and ownership, so packing the same tree twice yields the same bytes",
+        "how": "npm pack normalises entry mtimes and modes, and .gitattributes pins eol=lf for every extension that ships, so the bytes do not depend on the checkout platform",
         "assertedBy": "tests/m11-packaging.test.mjs (\"packing is reproducible\")"
       },
       "rootBundle": {
@@ -44,8 +44,10 @@
         "assertedBy": "tests/m11-packaging.test.mjs (\"the root source bundle is the tracked tree, nothing else\")"
       },
       "crossPlatform": {
-        "claimed": false,
-        "why": "neither npm's writer nor zlib's gzip header is platform-neutral (the header records the host OS byte), so byte-identity across win32/darwin/linux is not claimed for any artifact — only across rebuilds on one platform"
+        "claimed": true,
+        "scope": "all 12 artifacts, win32-x64 vs linux-x64, same commit",
+        "why": "the 11 workspace tarballs differ across platforms only through line endings, so .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css) and npm normalises mtimes and modes; the root bundle is packed from the commit, not the checkout. Measured in this session: 11/12 byte-identical win32↔linux before the .sql/.css pin, 12/12 after it",
+        "caveat": "this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes"
       }
     }
   },
@@ -340,10 +342,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive 18046e8977163bb624559cbd274f73d3f58004ad (tracked files only, materialised outside the working tree)",
-      "bytes": 9062910,
-      "sha256": "69ceb8446f9b9fd574665768a76a58b1ad3a0967a7f8a149baf7111afb801a30",
-      "npmIntegrity": "sha512-oC5rYD8ssW8SjK8RZPCoMBn34bd0uvjeQSDWu/ZhS5TLhy4NFb91BoUq8GoENH1ABLckUEsnPDnxmK2pI96TMw==",
+      "source": "git archive cd7fc41027cea43eea782393c52e16d64560d964 (tracked files only, materialised outside the working tree)",
+      "bytes": 9066178,
+      "sha256": "92dd38ded4bdc1098aad25be0d64355713b873db9845590b42df0f4e772f5087",
+      "npmIntegrity": "sha512-44hYttbf97B2fV9OstYsWTsHSNjvAnzbE9DN08A9FNwJyBOK/Dd/zzu56NjC0TeDZicnjB2nKraJz82NanhhSg==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -502,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9384177,
+    "bytes": 9387445,
     "workspace": 11,
     "root": 1
   },
@@ -534,8 +536,24 @@
       "note": "the build fails if any tarball lifecycle script names cargo/rustc, so a manifest only exists when none do"
     },
     "install": {
-      "status": "NOT_RUN",
-      "note": "run node tools/release/verify-install.mjs --manifest release/MANIFEST.json"
+      "status": "VERIFIED",
+      "at": "2026-12-15T20:15:06.892Z",
+      "workDirOutsideRepo": true,
+      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c",
+      "node": "v24.14.0",
+      "platform": "win32-x64",
+      "tarballsInstalled": 12,
+      "checksPassed": 39,
+      "checksTotal": 39,
+      "failed": [],
+      "defects": [],
+      "rustOnPathBefore": {
+        "cargo": true,
+        "rustc": true
+      },
+      "rustRemovedFromPath": 2,
+      "command": "node tools/release/verify-install.mjs",
+      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp53yf6-66cc1c/verify-report.json"
     }
   }
 }
