@@ -15,6 +15,12 @@
  * What this module is NOT: it does not crawl, does not fetch, does not call an LLM, does not
  * do semantic / embedding similarity, does not recognise entities, does not translate and does
  * not score readability. It reads text and counts things, and says which numbers are facts.
+ *
+ * The second half of the file (`technical checks over supplied data`) applies the same house
+ * rules to data a page already carries: hreflang lists, breadcrumb trails, Product/FAQ/HowTo
+ * objects and anchor+host pairs. Those checks are structural facts about what the caller
+ * supplied, so they are reported as `confirmed`; the judgement calls in them stay `heuristic`,
+ * and nothing here claims a rich result.
  */
 
 // ---------------------------------------------------------------------------
@@ -1282,10 +1288,771 @@ export function analyzeSite(pages, opts = {}) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// technical checks over supplied data
+// ---------------------------------------------------------------------------
+//
+// These checks run on data a page already carries (hreflang entries, a breadcrumb trail, a
+// Product/FAQ/HowTo object, anchor+host pairs). Nothing is fetched: a check that needs a crawl
+// or a registry says so instead of guessing. Every finding carries the same fields as the
+// content findings above plus `recommendation` and `limitation`, so one row renderer serves
+// both halves of this module.
+
+/**
+ * Limits of the technical checks. Kept apart from LIMITS so a caller can show the content and
+ * the technical boundaries independently.
+ */
+export const TECH_LIMITS = Object.freeze([
+  'hreflang: language and region membership is checked against the lists the caller supplies (knownLanguages / knownRegions); no ISO 639-1, ISO 3166-1 or IANA subtag registry is embedded, so a market the caller did not declare is reported as "not declared", never as "invalid"',
+  'hreflang: a page must reference itself; that can only be checked when selfUrl is supplied, otherwise the row is needs_site',
+  'breadcrumbs: the trail is validated exactly as supplied — nothing is crawled to confirm that the parent pages exist or that the URLs resolve',
+  'Product: the fields in notChecked are not inspected by design; rich-result eligibility also depends on page-level price accuracy, shipping, returns and review provenance that no offline check can see, so this module never claims eligibility',
+  'FAQ and HowTo: the builders validate the arrays they are given; Google restricts FAQ rich results to authoritative government and health sites and retired HowTo rich results, so valid JSON-LD is not a rich result',
+  'links: internal/external is decided from the host string the caller supplies — internal when the host part is empty, has no scheme, or is siteHost; no redirect, canonical, status-code or crawl check happens here',
+]);
+
+const LANG_TAG = /^[a-z]{2,3}(?:-[a-z]{2}|-[0-9]{3})?$/;
+const HREFLANG_DEFAULT = 'x-default';
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+const NON_PAGE_SCHEME = /^(mailto|tel|sms|javascript|data|ftp):/i;
+const ABSOLUTE = /^[a-z][a-z0-9+.-]*:/i;
+// schema.org ItemAvailability is an open enumeration: a value outside this list is reported as
+// `heuristic` (our list may lag the vocabulary), never as an error.
+const AVAILABILITY = new Set([
+  'instock', 'outofstock', 'preorder', 'backorder', 'discontinued', 'instoreonly',
+  'limitedavailability', 'onlineonly', 'presale', 'soldout', 'notavailable',
+]);
+// The vague-anchor lexicon is the one content.rs already uses, so both paths agree on it.
+const VAGUE_ANCHORS = new Set(['click here', 'read more', 'here', 'more']);
+const VAGUE_ANCHORS_AR = ['اضغط هنا', 'اقرأ المزيد'];
+
+function techFinding(id, state, detail, recommendation, limitation, extra = {}) {
+  const out = { id, state, detail, recommendation, limitation };
+  if (extra.count !== undefined) out.count = extra.count;
+  if (extra.items !== undefined) out.items = extra.items;
+  return out;
+}
+
+/**
+ * Compare two URLs by their path, so a relative entry and an absolute selfUrl still match:
+ * '/ar/' and 'https://example.com/ar' are the same page for the purpose of self-reference.
+ */
+function pathKey(value) {
+  const s = normalizeSpaces(str(value));
+  if (!s) return '';
+  let out = s;
+  try {
+    out = new URL(s, 'https://youst.invalid/').pathname;
+  } catch {
+    out = s.split('#')[0].split('?')[0];
+  }
+  try { out = decodeURIComponent(out); } catch { /* keep the encoded form */ }
+  return out.replace(/\/+$/, '') || '/';
+}
+
+function samePath(a, b) {
+  const x = pathKey(a);
+  return x !== '' && x === pathKey(b);
+}
+
+function hostOf(value) {
+  const s = normalizeSpaces(str(value));
+  if (!s) return '';
+  try {
+    return new URL(s.includes('://') ? s : 'https:' + (s.startsWith('//') ? s : '//' + s)).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function isSiteHost(value, siteHost) {
+  const want = hostOf(siteHost);
+  if (!want) return false;
+  return hostOf(value) === want;
+}
+
+function splitTag(tag) {
+  const m = /^([a-z]{2,3})(?:-([a-z]{2}|[0-9]{3}))?$/.exec(tag);
+  if (!m) return { base: tag, region: null };
+  return { base: m[1], region: m[2] ? m[2].toUpperCase() : null };
+}
+
+function classifyLink(hrefRaw, hostRaw, siteHost) {
+  const href = normalizeSpaces(str(hrefRaw));
+  if (!href) return 'empty';
+  if (NON_PAGE_SCHEME.test(href)) return 'nonpage';
+  const host = normalizeSpaces(str(hostRaw));
+  if (host) {
+    // content.rs rule: a host without a scheme is a relative reference, hence internal.
+    if (!host.includes('://')) return 'internal';
+    return isSiteHost(host, siteHost) ? 'internal' : 'external';
+  }
+  if (ABSOLUTE.test(href) || href.startsWith('//')) return isSiteHost(href, siteHost) ? 'internal' : 'external';
+  return 'internal';
+}
+
+/**
+ * Validate a supplied hreflang list. Structural problems in the list (missing tag, missing URL,
+ * a duplicated pair, two URLs for one language, no self-reference) are `confirmed` facts about
+ * what was supplied. Region/language membership is checked only against the caller's declared
+ * markets, because no registry is embedded.
+ *
+ * @param {Array|undefined} entries [{ lang|hreflang, url|href }] (a plain string is read as a
+ *   language tag when it looks like one, otherwise as a URL)
+ * @param {{selfUrl?:string, pageLang?:string, knownLanguages?:string[], knownRegions?:string[]}} [opts]
+ */
+export function validateHreflang(entries, opts = {}) {
+  const limitation = TECH_LIMITS[0];
+  const findings = [];
+  const problems = [];
+  const isList = Array.isArray(entries);
+  const list = isList ? entries : [];
+  const rows = [];
+
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const asString = typeof raw === 'string' ? normalizeSpaces(raw) : '';
+    const stringIsTag = asString !== '' && (asString.toLowerCase() === HREFLANG_DEFAULT || LANG_TAG.test(asString.toLowerCase()));
+    const lang = normalizeSpaces(str(obj.lang || obj.hreflang || obj.value || (stringIsTag ? asString : ''))).toLowerCase();
+    const url = normalizeSpaces(str(obj.url || obj.href || obj.item || obj.target || (asString && !stringIsTag ? asString : '')));
+    const tag = splitTag(lang);
+    rows.push({ index: i, lang, url, base: tag.base, region: tag.region });
+  }
+
+  if (!isList) {
+    findings.push(techFinding('hreflang/inventory', STATE.NEEDS_SITE,
+      'no hreflang list was supplied (received ' + describe(entries) + '), so there is nothing to validate',
+      'Supply the page\'s hreflang entries to check them.', limitation));
+  } else if (!rows.length) {
+    findings.push(techFinding('hreflang/inventory', STATE.NOT_APPLICABLE,
+      'an empty hreflang list is valid for a single-language site; nothing to validate',
+      'No action: one language needs no hreflang set.', limitation, { count: 0 }));
+  } else {
+    findings.push(techFinding('hreflang/inventory', STATE.CONFIRMED,
+      rows.length + ' hreflang entr' + (rows.length === 1 ? 'y' : 'ies') + ' validated as supplied',
+      'No action: this row reports the size of the supplied list.', limitation, { count: rows.length }));
+  }
+
+  if (rows.length) {
+    const noLang = rows.filter((r) => !r.lang).map((r) => r.index);
+    if (noLang.length) {
+      problems.push('hreflang/missing-language');
+      findings.push(techFinding('hreflang/missing-language', STATE.CONFIRMED,
+        noLang.length + ' entr' + (noLang.length === 1 ? 'y has' : 'ies have') + ' no language tag (index ' + noLang.join(', ') + ')',
+        'Every entry needs an ISO 639-1 language tag; add one or drop the entry.',
+        limitation, { count: noLang.length, items: noLang }));
+    }
+    const noUrl = rows.filter((r) => r.lang && !r.url).map((r) => r.index);
+    if (noUrl.length) {
+      problems.push('hreflang/missing-url');
+      findings.push(techFinding('hreflang/missing-url', STATE.CONFIRMED,
+        noUrl.length + ' entr' + (noUrl.length === 1 ? 'y has' : 'ies have') + ' a language but no URL (index ' + noUrl.join(', ') + ')',
+        'An hreflang entry is a pair: without a URL it declares nothing.',
+        limitation, { count: noUrl.length, items: noUrl }));
+    }
+    const badFormat = rows.filter((r) => r.lang && r.lang !== HREFLANG_DEFAULT && !LANG_TAG.test(r.lang));
+    if (badFormat.length) {
+      problems.push('hreflang/invalid-format');
+      findings.push(techFinding('hreflang/invalid-format', STATE.CONFIRMED,
+        badFormat.length + ' tag(s) do not match the accepted shape language[-REGION] or x-default: ' + badFormat.map((r) => r.lang).join(', '),
+        'Use an ISO 639-1 language with an optional ISO 3166-1 alpha-2 region (or 3-digit UN M49 area), e.g. en, ar-EG, es-419.',
+        limitation, { count: badFormat.length, items: badFormat.map((r) => r.lang) }));
+    }
+
+    const pairs = new Map();
+    for (const r of rows) {
+      if (!r.lang || !r.url) continue;
+      const key = r.lang + '\u0000' + r.url;
+      if (!pairs.has(key)) pairs.set(key, []);
+      pairs.get(key).push(r.index);
+    }
+    const dupes = [...pairs.values()].filter((v) => v.length > 1);
+    if (dupes.length) {
+      problems.push('hreflang/duplicate-entry');
+      findings.push(techFinding('hreflang/duplicate-entry', STATE.CONFIRMED,
+        dupes.length + ' language/URL pair(s) appear more than once',
+        'One entry per language/URL pair; remove the repeat.', limitation,
+        { count: dupes.length, items: dupes.map((v) => v.join(',')) }));
+    }
+
+    const byLang = groupBy(rows.filter((r) => r.lang && r.url), (r) => r.lang);
+    const conflicts = byLang
+      .map((g) => ({ lang: g.key, urls: [...new Set(g.items.map((r) => r.url))].sort(cmp) }))
+      .filter((c) => c.urls.length > 1);
+    if (conflicts.length) {
+      problems.push('hreflang/conflicting-language');
+      findings.push(techFinding('hreflang/conflicting-language', STATE.CONFIRMED,
+        conflicts.length + ' language tag(s) point at more than one URL: ' + conflicts.map((c) => c.lang + ' -> ' + c.urls.join(' | ')).join('; '),
+        'Each language tag must name exactly one URL for this page; pick the right one.',
+        limitation, { count: conflicts.length, items: conflicts }));
+    }
+
+    // x-default legitimately points at one of the variants, so it is excluded here: the rule is
+    // that two *languages* may not share one URL.
+    const byUrl = groupBy(rows.filter((r) => r.lang && r.url && r.lang !== HREFLANG_DEFAULT), (r) => r.url);
+    const doubled = byUrl
+      .map((g) => ({ url: g.key, langs: [...new Set(g.items.map((r) => r.lang))].sort(cmp) }))
+      .filter((g) => g.langs.length > 1);
+    if (doubled.length) {
+      problems.push('hreflang/conflicting-url');
+      findings.push(techFinding('hreflang/conflicting-url', STATE.CONFIRMED,
+        doubled.length + ' URL(s) are declared under more than one language: ' + doubled.map((d) => d.url + ' (' + d.langs.join(', ') + ')').join('; '),
+        'One URL is one language variant; split the page or fix the tag.',
+        limitation, { count: doubled.length, items: doubled }));
+    }
+
+    const selfUrl = normalizeSpaces(str(opts.selfUrl));
+    const pageLang = normalizeSpaces(str(opts.pageLang)).toLowerCase();
+    if (!selfUrl) {
+      findings.push(techFinding('hreflang/self-reference', STATE.NEEDS_SITE,
+        'the page\'s own URL was not supplied (selfUrl), so self-reference cannot be checked',
+        'Pass selfUrl to check that the page lists itself, which Google requires.',
+        TECH_LIMITS[1]));
+    } else {
+      const self = rows.filter((r) => samePath(r.url, selfUrl));
+      if (!self.length) {
+        problems.push('hreflang/self-reference');
+        findings.push(techFinding('hreflang/self-reference', STATE.CONFIRMED,
+          'no entry points at the page itself (' + selfUrl + ')',
+          'Add a self-referencing entry: every hreflang set must include the page it sits on.',
+          TECH_LIMITS[1]));
+      } else if (pageLang) {
+        const wrong = self.filter((r) => r.lang !== pageLang && r.lang !== HREFLANG_DEFAULT);
+        if (wrong.length) {
+          problems.push('hreflang/self-language');
+          findings.push(techFinding('hreflang/self-language', STATE.CONFIRMED,
+            'the self-referencing entry declares ' + wrong.map((r) => r.lang).join(', ') + ' but the page language is ' + pageLang,
+            'The self-reference must carry the page\'s own language, or the cluster points at the wrong variant.',
+            TECH_LIMITS[1], { count: wrong.length, items: wrong.map((r) => r.lang) }));
+        }
+      }
+    }
+
+    const knownLanguages = Array.isArray(opts.knownLanguages) ? opts.knownLanguages.map((x) => normalizeSpaces(str(x)).toLowerCase()).filter(Boolean) : null;
+    const knownRegions = Array.isArray(opts.knownRegions) ? opts.knownRegions.map((x) => normalizeSpaces(str(x)).toUpperCase()).filter(Boolean) : null;
+    if (!knownLanguages && !knownRegions) {
+      findings.push(techFinding('hreflang/declared-markets', STATE.NEEDS_SITE,
+        'no declared markets were supplied, so membership of a language or region cannot be checked offline',
+        'Pass knownLanguages (ISO 639-1) and/or knownRegions (ISO 3166-1 alpha-2) to check that every tag names a market you actually declared.',
+        limitation));
+    } else {
+      if (knownLanguages) {
+        const undeclared = rows.filter((r) => r.lang && r.lang !== HREFLANG_DEFAULT && !knownLanguages.includes(r.base));
+        if (undeclared.length) {
+          problems.push('hreflang/language-not-declared');
+          findings.push(techFinding('hreflang/language-not-declared', STATE.CONFIRMED,
+            undeclared.length + ' tag(s) use a language outside the declared list (' + knownLanguages.join(', ') + '): ' + undeclared.map((r) => r.lang).join(', '),
+            'Either the tag is wrong or the market list is stale; reconcile them.',
+            limitation, { count: undeclared.length, items: undeclared.map((r) => r.lang) }));
+        }
+      }
+      if (knownRegions) {
+        const undeclared = rows.filter((r) => r.region && !knownRegions.includes(r.region));
+        if (undeclared.length) {
+          problems.push('hreflang/region-not-declared');
+          findings.push(techFinding('hreflang/region-not-declared', STATE.CONFIRMED,
+            undeclared.length + ' tag(s) use a region outside the declared list (' + knownRegions.join(', ') + '): ' + undeclared.map((r) => r.lang).join(', '),
+            'Add the region to the declared markets or fix the tag; this is a fact about the list you supplied, not an ISO lookup.',
+            limitation, { count: undeclared.length, items: undeclared.map((r) => r.lang) }));
+        }
+      }
+    }
+  }
+
+  return {
+    state: !isList ? STATE.NEEDS_SITE : rows.length ? STATE.CONFIRMED : STATE.NOT_APPLICABLE,
+    ok: problems.length === 0,
+    problems,
+    entries: rows.map((r) => ({ index: r.index, lang: r.lang, url: r.url, base: r.base, region: r.region })),
+    findings,
+  };
+}
+
+/**
+ * Build a BreadcrumbList JSON-LD block from a supplied trail and validate it. The trail is
+ * taken as given: nothing here discovers the parent pages or resolves a URL.
+ *
+ * @param {Array<{name?:string, label?:string, title?:string, url?:string, item?:string, href?:string}>} trail
+ * @param {{baseUrl?:string}} [opts] baseUrl turns a root-relative item into an absolute URL
+ */
+export function buildBreadcrumb(trail, opts = {}) {
+  const limitation = TECH_LIMITS[2];
+  const findings = [];
+  const problems = [];
+  if (!Array.isArray(trail) || !trail.length) {
+    findings.push(techFinding('breadcrumb/trail', STATE.NEEDS_SITE,
+      Array.isArray(trail) ? 'the trail is empty, so there is nothing to build' : 'no trail was supplied (received ' + describe(trail) + ')',
+      'Supply the ordered trail, root first, to build BreadcrumbList JSON-LD.', limitation));
+    return { state: STATE.NEEDS_SITE, valid: false, jsonLd: null, trail: [], findings, problems: [] };
+  }
+
+  const baseUrl = normalizeSpaces(str(opts.baseUrl)).replace(/\/+$/, '');
+  const rows = trail.map((raw, i) => {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const name = normalizeSpaces(str(obj.name || obj.label || obj.title || (typeof raw === 'string' ? raw : '')));
+    const url = normalizeSpaces(str(obj.url || obj.item || obj.href));
+    const absolute = url ? (baseUrl && url.startsWith('/') ? baseUrl + url : url) : '';
+    return { position: i + 1, name, url, item: absolute };
+  });
+
+  const missingName = rows.filter((r) => !r.name).map((r) => r.position);
+  if (missingName.length) {
+    problems.push('breadcrumb/missing-name');
+    findings.push(techFinding('breadcrumb/missing-name', STATE.CONFIRMED,
+      'item ' + missingName.join(', ') + ' has no name; a ListItem without a name renders nothing',
+      'Give every crumb a visible label.', limitation, { count: missingName.length, items: missingName }));
+  }
+
+  const missingUrl = rows.filter((r) => !r.url && r.position !== rows.length).map((r) => r.position);
+  if (missingUrl.length) {
+    problems.push('breadcrumb/missing-url');
+    findings.push(techFinding('breadcrumb/missing-url', STATE.CONFIRMED,
+      'item ' + missingUrl.join(', ') + ' has no URL; only the last crumb (the current page) may omit it',
+      'Add the parent page URL to every crumb except the last.', limitation,
+      { count: missingUrl.length, items: missingUrl }));
+  }
+
+  const relative = rows.filter((r) => r.url && !/^https?:\/\//i.test(r.url) && !r.url.startsWith('/')).map((r) => r.position);
+  if (relative.length) {
+    findings.push(techFinding('breadcrumb/relative-url', STATE.HEURISTIC,
+      'item ' + relative.join(', ') + ' uses a relative URL; JSON-LD consumers resolve it against the document, which is easy to get wrong',
+      'Use an absolute URL, or pass baseUrl so this builder can make it absolute.',
+      limitation, { count: relative.length, items: relative }));
+  }
+
+  const urls = rows.filter((r) => r.url).map((r) => r.url);
+  const dupes = [...new Set(urls.filter((u, i) => urls.indexOf(u) !== i))];
+  if (dupes.length) {
+    problems.push('breadcrumb/duplicate-url');
+    findings.push(techFinding('breadcrumb/duplicate-url', STATE.CONFIRMED,
+      dupes.length + ' URL(s) appear more than once in the trail: ' + dupes.join(', '),
+      'A trail is a path; each step must be a different page.', limitation, { count: dupes.length, items: dupes }));
+  }
+
+  if (rows.length === 1) {
+    findings.push(techFinding('breadcrumb/depth', STATE.HEURISTIC,
+      'the trail has a single item, so there is no hierarchy to describe',
+      'A one-item BreadcrumbList is valid but useless; either add the parents or omit the block.',
+      limitation, { count: 1 }));
+  } else {
+    findings.push(techFinding('breadcrumb/depth', STATE.CONFIRMED,
+      'the trail has ' + rows.length + ' levels, all named' + (rows[rows.length - 1].url ? '' : ' (the last crumb has no URL, which is allowed)'),
+      'No action: this row reports the depth of the supplied trail.', limitation, { count: rows.length }));
+  }
+
+  const valid = problems.length === 0;
+  const jsonLd = valid
+    ? {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: rows.map((r) => {
+        const node = { '@type': 'ListItem', position: r.position, name: r.name };
+        if (r.item) node.item = r.item;
+        return node;
+      }),
+    }
+    : null;
+
+  return { state: STATE.CONFIRMED, valid, jsonLd, trail: rows, findings, problems };
+}
+
+/**
+ * Validate a supplied Product object against the fields that can be checked offline: required
+ * name/image/offers, an offered price, an ISO 4217-shaped currency and one currency across all
+ * offers. It reports what was checked and what was not; it never claims rich-result eligibility.
+ */
+export function validateProduct(product) {
+  const limitation = TECH_LIMITS[3];
+  const findings = [];
+  const problems = [];
+  const notChecked = [
+    'availability transition (live stock state)',
+    'shippingDetails and hasMerchantReturnPolicy',
+    'review / aggregateRating provenance',
+    'price accuracy against the rendered page',
+    'image reachability (Google wants a crawlable image; nothing is fetched here)',
+    'rich-result eligibility itself',
+  ];
+
+  if (!product || typeof product !== 'object' || Array.isArray(product)) {
+    findings.push(techFinding('product/node', STATE.NEEDS_SITE,
+      'no Product object was supplied (received ' + describe(product) + ')',
+      'Supply the Product node to validate it.', limitation));
+    return { state: STATE.NEEDS_SITE, valid: false, jsonLd: null, findings, problems: [], notChecked, claimsRichResult: false };
+  }
+
+  const name = normalizeSpaces(str(product.name));
+  if (!name) {
+    problems.push('product/name');
+    findings.push(techFinding('product/name', STATE.CONFIRMED,
+      'the Product has no name', 'Give the product a name; it is the headline of the result.',
+      limitation));
+  }
+
+  const images = [];
+  const collectImages = (v) => {
+    if (v === undefined || v === null || v === '') return;
+    if (Array.isArray(v)) { for (const x of v) collectImages(x); return; }
+    if (typeof v === 'string') { if (normalizeSpaces(v)) images.push(v); return; }
+    if (typeof v === 'object') { const u = normalizeSpaces(str(v.url || v.contentUrl || v['@id'])); images.push(u); }
+  };
+  collectImages(product.image);
+  if (!images.length) {
+    problems.push('product/image');
+    findings.push(techFinding('product/image', STATE.CONFIRMED,
+      'the Product has no image', 'Add at least one image URL; without it the product cannot be presented.',
+      limitation));
+  } else if (images.some((u) => !u)) {
+    problems.push('product/image');
+    findings.push(techFinding('product/image', STATE.CONFIRMED,
+      'an image entry has no URL (expected a string or an ImageObject with url)',
+      'Use an image URL or an ImageObject with a url property.', limitation, { count: 1 }));
+  }
+
+  const offersIn = Array.isArray(product.offers) ? product.offers : product.offers ? [product.offers] : [];
+  const offers = offersIn.filter((o) => o && typeof o === 'object' && !Array.isArray(o));
+  if (!offers.length) {
+    problems.push('product/offers');
+    findings.push(techFinding('product/offers', STATE.CONFIRMED,
+      offersIn.length ? 'the offers entry is not an object' : 'the Product has no offers',
+      'An offer (or an AggregateOffer) is what makes a Product a product.', limitation));
+  } else {
+    const currencies = [];
+    const noPrice = [];
+    const noCurrency = [];
+    const badPrice = [];
+    const unknownAvailability = [];
+    offers.forEach((o, i) => {
+      const raw = o.price !== undefined ? o.price : o.lowPrice !== undefined ? o.lowPrice : undefined;
+      if (raw === undefined || raw === null || raw === '') noPrice.push(i);
+      else if (!Number.isFinite(Number(raw)) || Number(raw) < 0) badPrice.push(i);
+      const cur = normalizeSpaces(str(o.priceCurrency)).toUpperCase();
+      if (!cur) noCurrency.push(i);
+      else if (CURRENCY_CODE.test(cur)) currencies.push(cur);
+      else noCurrency.push(i);
+      const av = normalizeSpaces(str(o.availability));
+      if (av) {
+        const tail = av.split('/').pop().toLowerCase();
+        if (!AVAILABILITY.has(tail)) unknownAvailability.push(av);
+      }
+    });
+    if (noPrice.length) {
+      problems.push('product/offer-price');
+      findings.push(techFinding('product/offer-price', STATE.CONFIRMED,
+        'offer ' + noPrice.join(', ') + ' has no price or lowPrice',
+        'Every offer needs a numeric price.', limitation, { count: noPrice.length, items: noPrice }));
+    }
+    if (badPrice.length) {
+      problems.push('product/offer-price');
+      findings.push(techFinding('product/offer-price', STATE.CONFIRMED,
+        'offer ' + badPrice.join(', ') + ' has a price that is not a non-negative number',
+        'Send the price as a number or a numeric string, without a currency symbol.', limitation,
+        { count: badPrice.length, items: badPrice }));
+    }
+    if (noCurrency.length) {
+      problems.push('product/offer-currency');
+      findings.push(techFinding('product/offer-currency', STATE.CONFIRMED,
+        'offer ' + noCurrency.join(', ') + ' has no valid priceCurrency (expected a 3-letter ISO 4217 code)',
+        'Add priceCurrency, e.g. EGP or USD.', limitation, { count: noCurrency.length, items: noCurrency }));
+    }
+    const distinct = [...new Set(currencies)].sort(cmp);
+    if (distinct.length > 1) {
+      problems.push('product/currency-mismatch');
+      findings.push(techFinding('product/currency-mismatch', STATE.CONFIRMED,
+        'offers declare ' + distinct.length + ' different currencies: ' + distinct.join(', '),
+        'One product page should quote one currency; split the offers by currency.',
+        limitation, { count: distinct.length, items: distinct }));
+    }
+    if (unknownAvailability.length) {
+      findings.push(techFinding('product/availability', STATE.HEURISTIC,
+        'availability value(s) not in the checked schema.org ItemAvailability set: ' + unknownAvailability.join(', '),
+        'Use a schema.org ItemAvailability term (InStock, OutOfStock, PreOrder…); the list here may lag the vocabulary.',
+        limitation, { count: unknownAvailability.length, items: unknownAvailability }));
+    }
+  }
+
+  const valid = problems.length === 0;
+  return {
+    state: STATE.CONFIRMED,
+    valid,
+    claimsRichResult: false,
+    jsonLd: valid
+      ? {
+        '@context': 'https://schema.org',
+        '@type': 'Product',
+        name,
+        image: images.length === 1 ? images[0] : images,
+        offers: product.offers,
+      }
+      : null,
+    findings,
+    problems,
+    notChecked,
+  };
+}
+
+/**
+ * Build and validate a FAQPage block from a supplied Q&A array. `valid` means the array is
+ * structurally complete; it does not mean Google will show an FAQ rich result.
+ */
+export function buildFaq(items) {
+  const limitation = TECH_LIMITS[4];
+  const findings = [];
+  const problems = [];
+  if (!Array.isArray(items) || !items.length) {
+    findings.push(techFinding('faq/items', STATE.NEEDS_SITE,
+      Array.isArray(items) ? 'the Q&A array is empty' : 'no Q&A array was supplied (received ' + describe(items) + ')',
+      'Supply the question/answer pairs that are visible on the page.', limitation));
+    return { state: STATE.NEEDS_SITE, valid: false, jsonLd: null, findings, problems: [], claimsRichResult: false };
+  }
+
+  const rows = items.map((raw) => {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const answerObj = obj.acceptedAnswer && typeof obj.acceptedAnswer === 'object' ? obj.acceptedAnswer : {};
+    return {
+      question: normalizeSpaces(str(obj.question || obj.q || obj.name)),
+      answer: normalizeSpaces(str(obj.answer || obj.a || obj.text || answerObj.text)),
+    };
+  });
+
+  const noQ = rows.map((r, i) => (r.question ? null : i)).filter((i) => i !== null);
+  const noA = rows.map((r, i) => (r.answer ? null : i)).filter((i) => i !== null);
+  if (noQ.length) {
+    problems.push('faq/missing-question');
+    findings.push(techFinding('faq/missing-question', STATE.CONFIRMED,
+      'item ' + noQ.join(', ') + ' has no question', 'Every Question needs a name.', limitation,
+      { count: noQ.length, items: noQ }));
+  }
+  if (noA.length) {
+    problems.push('faq/missing-answer');
+    findings.push(techFinding('faq/missing-answer', STATE.CONFIRMED,
+      'item ' + noA.join(', ') + ' has no accepted answer', 'Every Question needs an acceptedAnswer text.', limitation,
+      { count: noA.length, items: noA }));
+  }
+
+  const seen = new Map();
+  for (let i = 0; i < rows.length; i++) {
+    const k = rows[i].question.toLowerCase();
+    if (!k) continue;
+    if (!seen.has(k)) seen.set(k, []);
+    seen.get(k).push(i);
+  }
+  const dupes = [...seen.values()].filter((v) => v.length > 1);
+  if (dupes.length) {
+    problems.push('faq/duplicate-question');
+    findings.push(techFinding('faq/duplicate-question', STATE.CONFIRMED,
+      dupes.length + ' question(s) appear more than once', 'Merge the duplicate questions into one answer.',
+      limitation, { count: dupes.length, items: dupes.map((v) => v.join(',')) }));
+  }
+
+  const thin = rows.map((r, i) => (r.answer && r.answer.split(/\s+/).length < 3 ? i : null)).filter((i) => i !== null);
+  if (thin.length) {
+    findings.push(techFinding('faq/thin-answer', STATE.HEURISTIC,
+      'item ' + thin.join(', ') + ' answers in fewer than 3 words; a one-word answer rarely helps the reader',
+      'Expand the answer, or drop the question if there is nothing to say.',
+      limitation, { count: thin.length, items: thin }));
+  }
+
+  findings.push(techFinding('faq/items', STATE.CONFIRMED,
+    rows.length + ' question/answer pair(s) validated as supplied',
+    'No action: this row reports the size of the supplied array.', limitation, { count: rows.length }));
+
+  const valid = problems.length === 0;
+  return {
+    state: STATE.CONFIRMED,
+    valid,
+    claimsRichResult: false,
+    jsonLd: valid
+      ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: rows.map((r) => ({
+          '@type': 'Question',
+          name: r.question,
+          acceptedAnswer: { '@type': 'Answer', text: r.answer },
+        })),
+      }
+      : null,
+    findings,
+    problems,
+    notChecked: [
+      'whether Google shows an FAQ rich result (restricted to authoritative government and health sites)',
+      'whether the Q&A is visible on the rendered page, which Google requires',
+    ],
+  };
+}
+
+/**
+ * Build and validate a HowTo block from supplied steps. Structural completeness only: Google
+ * retired HowTo rich results, and this builder does not imply otherwise.
+ */
+export function buildHowTo(steps, opts = {}) {
+  const limitation = TECH_LIMITS[4];
+  const findings = [];
+  const problems = [];
+  const name = normalizeSpaces(str(opts.name));
+  if (!name) {
+    findings.push(techFinding('howto/name', STATE.NEEDS_SITE,
+      'no name was supplied for the HowTo (opts.name)', 'A HowTo node needs a name; pass it with the steps.',
+      limitation));
+  }
+  if (!Array.isArray(steps) || !steps.length) {
+    findings.push(techFinding('howto/steps', STATE.NEEDS_SITE,
+      Array.isArray(steps) ? 'the step array is empty' : 'no step array was supplied (received ' + describe(steps) + ')',
+      'Supply the ordered steps that are visible on the page.', limitation));
+    return { state: STATE.NEEDS_SITE, valid: false, jsonLd: null, findings, problems: [], claimsRichResult: false };
+  }
+
+  const rows = steps.map((raw, i) => {
+    const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return {
+      position: i + 1,
+      name: normalizeSpaces(str(obj.name || obj.title || obj.heading || (typeof raw === 'string' ? raw : ''))),
+      text: normalizeSpaces(str(obj.text || obj.description || obj.content)),
+    };
+  });
+
+  const noName = rows.filter((r) => !r.name).map((r) => r.position);
+  const noText = rows.filter((r) => !r.text).map((r) => r.position);
+  if (noName.length) {
+    problems.push('howto/missing-step-name');
+    findings.push(techFinding('howto/missing-step-name', STATE.CONFIRMED,
+      'step ' + noName.join(', ') + ' has no name', 'Every HowToStep needs a short name.', limitation,
+      { count: noName.length, items: noName }));
+  }
+  if (noText.length) {
+    problems.push('howto/missing-step-text');
+    findings.push(techFinding('howto/missing-step-text', STATE.CONFIRMED,
+      'step ' + noText.join(', ') + ' has no text', 'Every HowToStep needs the instruction text.', limitation,
+      { count: noText.length, items: noText }));
+  }
+  if (rows.length < 2) {
+    findings.push(techFinding('howto/depth', STATE.HEURISTIC,
+      'a HowTo with ' + rows.length + ' step is a sentence, not a procedure',
+      'Add the remaining steps, or do not mark the page up as HowTo.', limitation, { count: rows.length }));
+  }
+  const names = rows.map((r) => r.name.toLowerCase()).filter(Boolean);
+  const dupes = [...new Set(names.filter((x, i) => names.indexOf(x) !== i))];
+  if (dupes.length) {
+    findings.push(techFinding('howto/duplicate-step-name', STATE.HEURISTIC,
+      dupes.length + ' step name(s) repeat: ' + dupes.join(', '),
+      'Distinct step names make the procedure readable and the markup unambiguous.', limitation,
+      { count: dupes.length, items: dupes }));
+  }
+
+  const valid = problems.length === 0 && Boolean(name);
+  return {
+    state: name ? STATE.CONFIRMED : STATE.NEEDS_SITE,
+    valid,
+    claimsRichResult: false,
+    jsonLd: valid
+      ? {
+        '@context': 'https://schema.org',
+        '@type': 'HowTo',
+        name,
+        step: rows.map((r) => ({ '@type': 'HowToStep', position: r.position, name: r.name, text: r.text })),
+      }
+      : null,
+    findings,
+    problems,
+    notChecked: ['whether Google shows a HowTo rich result (retired)', 'step images, tools and supplies', 'totalTime and estimatedCost'],
+  };
+}
+
+/**
+ * Count links from supplied anchors and hosts. The rule is the one content.rs already uses:
+ * a link is internal when its host part is empty, has no scheme, or is the site host.
+ * Counts are facts about the supplied list; only the "vague anchor" judgement is heuristic.
+ *
+ * @param {Array|{anchors?:string[], hosts?:string[], links?:Array}} input
+ * @param {{siteHost?:string}} [opts]
+ */
+export function countLinks(input, opts = {}) {
+  const limitation = TECH_LIMITS[5];
+  const findings = [];
+  let items = null;
+
+  if (Array.isArray(input)) {
+    items = input.map((x) => (x && typeof x === 'object'
+      ? { href: str(x.href || x.url || x.anchor), text: str(x.text || x.anchorText || x.label), host: str(x.host) }
+      : { href: str(x), text: '', host: '' }));
+  } else if (input && typeof input === 'object') {
+    if (Array.isArray(input.links)) {
+      items = input.links.map((x) => (x && typeof x === 'object'
+        ? { href: str(x.href || x.url || x.anchor), text: str(x.text || x.anchorText || x.label), host: str(x.host) }
+        : { href: str(x), text: '', host: '' }));
+    } else if (Array.isArray(input.anchors)) {
+      const hosts = Array.isArray(input.hosts) ? input.hosts : [];
+      items = input.anchors.map((a, i) => ({ href: str(a), text: '', host: str(hosts[i]) }));
+      if (Array.isArray(input.hosts) && input.hosts.length !== input.anchors.length) {
+        findings.push(techFinding('links/inventory', STATE.CONFIRMED,
+          'anchors.length (' + input.anchors.length + ') and hosts.length (' + input.hosts.length + ') differ; a missing host is treated as empty (internal)',
+          'Pass one host per anchor, in the same order.', limitation,
+          { count: Math.abs(input.anchors.length - input.hosts.length) }));
+      }
+    }
+  }
+
+  if (!items) {
+    findings.push(techFinding('links/inventory', STATE.NEEDS_SITE,
+      'no link inventory was supplied (received ' + describe(input) + ')',
+      'Supply the page\'s anchors and hosts (or href/text pairs) to count links.', limitation));
+    return { state: STATE.NEEDS_SITE, counts: null, links: [], findings };
+  }
+
+  const siteHost = normalizeSpaces(str(opts.siteHost));
+  const rows = items.map((x) => ({ href: x.href, text: x.text, kind: classifyLink(x.href, x.host, siteHost) }));
+  const count = (k) => rows.filter((r) => r.kind === k).length;
+  const counts = {
+    total: rows.length,
+    internal: count('internal'),
+    external: count('external'),
+    empty: count('empty'),
+    nonpage: count('nonpage'),
+  };
+  const pageLinks = rows.filter((r) => r.kind === 'internal' || r.kind === 'external');
+  const textSupplied = pageLinks.some((r) => normalizeSpaces(r.text));
+  const emptyText = pageLinks.filter((r) => !normalizeSpaces(r.text)).length;
+  const vague = pageLinks.filter((r) => {
+    const t = normalizeSpaces(r.text);
+    if (!t) return false;
+    return VAGUE_ANCHORS.has(normalizeWord(t)) || VAGUE_ANCHORS_AR.includes(t);
+  }).length;
+  counts.emptyText = textSupplied ? emptyText : null;
+  counts.vague = textSupplied ? vague : null;
+
+  findings.push(techFinding('links/internal-external', STATE.CONFIRMED,
+    counts.total + ' links · ' + counts.internal + ' internal · ' + counts.external + ' external · '
+      + counts.empty + ' empty · ' + counts.nonpage + ' non-page (mailto/tel/js)',
+    counts.internal === 0 && counts.total > 0
+      ? 'Every link leaves the site; add internal links to the pages this one should lead to.'
+      : 'No action: this row counts the links you supplied.',
+    limitation, { count: counts.total }));
+
+  if (textSupplied) {
+    findings.push(techFinding('links/anchor-text', STATE.CONFIRMED,
+      emptyText + ' of ' + pageLinks.length + ' anchors have no text',
+      emptyText ? 'Give every link anchor text: a bare URL or an icon is not a label.' : 'Every link has anchor text.',
+      limitation, { count: emptyText }));
+    findings.push(techFinding('links/vague-anchor', STATE.HEURISTIC,
+      vague + ' anchor(s) use a generic label (click here / read more / here / more / اضغط هنا / اقرأ المزيد)',
+      vague ? 'Generic anchors describe nothing out of context; name the target instead.' : 'No generic anchor label was found.',
+      limitation, { count: vague }));
+  } else {
+    findings.push(techFinding('links/anchor-text', STATE.NEEDS_SITE,
+      'anchor text was not supplied with the links, so neither an empty nor a generic label can be counted',
+      'Pass href/text pairs to check anchor text.', limitation));
+  }
+
+  return { state: STATE.CONFIRMED, counts, links: rows, findings };
+}
+
 export default {
   STATE,
   STATES,
   LIMITS,
+  TECH_LIMITS,
   detectLanguage,
   stripHtml,
   decodeEntities,
@@ -1302,4 +2069,10 @@ export default {
   similarity,
   analyzeContent,
   analyzeSite,
+  validateHreflang,
+  buildBreadcrumb,
+  validateProduct,
+  buildFaq,
+  buildHowTo,
+  countLinks,
 };
