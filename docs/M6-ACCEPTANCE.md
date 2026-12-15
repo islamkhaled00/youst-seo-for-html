@@ -194,7 +194,7 @@ Base `m7-parity` @ `75dac9d`. Executed in `E:/tmp/wt-s19cd` (Windows 10, Node v2
 | `node tests/m6-row18.test.mjs` | `ALL 10 DENY-BY-DEFAULT CHECKS PASSED` |
 | `node tests/m11-security-artifacts.test.mjs` | `ALL 19 M11 SECURITY ARTIFACT CHECKS PASSED` |
 | `npm audit --omit=dev` | `2 vulnerabilities (1 moderate, 1 high)` — 0 critical; the high one is `postcss` (transitive, build-time) and is **accepted with a written reason** + gate in `docs/M11-ACCEPTANCE.md` §2 |
-| `node scripts/secret-scan.mjs` | `401 tracked text files … 0 finding(s)` — clean |
+| `node scripts/secret-scan.mjs` | `413 tracked text files … 0 finding(s)` — clean |
 | `node scripts/sbom.mjs` | CycloneDX 1.5, **171 components**, deterministic (`--check` passes) → `sbom/youst-sbom.cdx.json` |
 | `node scripts/checksums.mjs` (temp dir) | manifest in `sha256sum` format; `MISMATCH` / `MISSING` / `EXTRA` each detected, exit 1 |
 | release signing | **PENDING** — no key, no signing step, no signature file in the tree |

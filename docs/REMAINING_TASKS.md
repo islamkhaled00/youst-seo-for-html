@@ -10,7 +10,7 @@
 |---|---|
 | الفرع | `hermes/s19-security-docs` (من `origin/m7-parity` @ `75dac9d`) |
 | آخر CI معروف على الأساس | **success · 7/7 jobs** → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49562102560 |
-| CI على فرع هذه الجلسة | **لم يُشغَّل بعد** (يبدأ بالدفع) — لا يُدَّعى غير ذلك |
+| CI على فرع هذه الجلسة | **success · 7/7 jobs** على `fa2d8be` → https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49577546594 |
 | `npm ci` | `added 103 packages in 44s` (Node 24.14.0، Windows) |
 | `main` | لم يُمس · لا force-push · لا نشر · الترخيص GPL-3.0 كما هو |
 | multi-instance | **معطّل** حتى قبول WP-D |

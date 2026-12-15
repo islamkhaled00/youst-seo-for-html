@@ -15,7 +15,7 @@
 - **`scripts/secret-scan.mjs`** — فحص الشجرة **المتعقَّبة** (`git ls-files`) بـ8 قواعد: كتلة مفتاح خاص،
   رموز GitHub (`ghp_`…`github_pat_`)، مفاتيح `sk-`، AWS AKID، Slack، Stripe، مفتاح حساب خدمة Google،
   ورموز npm، مع رفض أي ملف `.env` غير `.env.example`. القواعد تتطلب حمولة بطول اعتماد حقيقي، فذكر النمط
-  في التوثيق لا يُنتج إنذاراً. النتيجة على هذا الالتزام: **401 ملفاً نصياً · 3.2MB · 0 نتيجة**.
+  في التوثيق لا يُنتج إنذاراً. النتيجة على هذا الالتزام: **413 ملفاً نصياً · 3.5MB · 0 نتيجة**.
 - **`scripts/checksums.mjs`** — مانيفست SHA-256 بصيغة `sha256sum` (`<64hex>␠␠<path>`، LF، مرتَّب، شرطات مائلة)
   ليعمل `sha256sum -c` بدونه، مع `--verify` يفرّق بين **MISMATCH** (تغيّر المحتوى) و**MISSING** (حُذف بعد
   التوقيع) و**EXTRA** (أُضيف بعد التوقيع) ويخرج 1 في كل حالة.
@@ -31,7 +31,7 @@
 npm audit --omit=dev   → 2 vulnerabilities (1 moderate, 1 high) · critical 0
                          prod 103 · dev 28 · optional 67 · total 171
 node scripts/sbom.mjs  → 171 components · dev 28 · workspaces 11 · withHashes 149
-node scripts/secret-scan.mjs → 401 files · 0 findings
+node scripts/secret-scan.mjs → 413 files · 0 findings
 node scripts/checksums.mjs   → 3-entry manifest in a temp dir · MISMATCH/MISSING/EXTRA each exit 1
 ```
 

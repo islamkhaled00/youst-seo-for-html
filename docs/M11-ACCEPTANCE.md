@@ -11,8 +11,9 @@
 
 | Item | Status | Evidence |
 |---|---|---|
+| CI on this branch | **verified** | [run 49577546594](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49577546594) @ `fa2d8be` — **7/7 jobs `success`**, including `security hygiene` (gitleaks, `npm audit --omit=dev --audit-level=critical`, CycloneDX step) and `npm run test:all` on node 22/24 |
 | Dependency audit recorded, with a gate | **implemented + verified** | `npm audit --omit=dev` executed; `tests/m11-security-artifacts.test.mjs` fails on any undocumented high/critical |
-| Secret scanning of the tracked tree | **implemented + verified** | `scripts/secret-scan.mjs` → 0 findings over 401 tracked text files; the scanner is mutation-tested against a planted key and token |
+| Secret scanning of the tracked tree | **implemented + verified** | `scripts/secret-scan.mjs` → 0 findings over 413 tracked text files; the scanner is mutation-tested against a planted key and token |
 | CycloneDX 1.5 SBOM from the real installed tree | **implemented + verified** | `node scripts/sbom.mjs` → 171 components; `--check` proves the committed file is current |
 | SHA-256 artifact checksums + tamper detection | **implemented + verified** | `scripts/checksums.mjs`; the suite tampers, deletes and adds files and expects `MISMATCH`/`MISSING`/`EXTRA` |
 | Release signing | **PENDING** | no key, no signing step, no signature file — stated, not simulated |
@@ -59,7 +60,7 @@ named in this document.
 
 ```
 $ node scripts/secret-scan.mjs
-secret scan: 401 tracked text files, 3.2 MB, 8 rules — 0 finding(s), 0 allow-listed
+secret scan: 413 tracked text files, 3.5 MB, 8 rules — 0 finding(s), 0 allow-listed
 secret scan: clean
 ```
 

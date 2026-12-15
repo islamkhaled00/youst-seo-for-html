@@ -6,8 +6,11 @@
 
 **Base-state CI evidence:** [run 49562102560](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49562102560)
 — `m7-parity` @ `75dac9d`, **7 of 7 jobs `success`** (`rust component`, `security hygiene`, `unit + integration (node 22)`,
-`unit + integration (node 24)`, `real postgres`, `github app`, `browser acceptance`). The branch created for this
-session (`hermes/s19-security-docs`) has **no CI run of its own yet**; nothing in this document pretends otherwise.
+`unit + integration (node 24)`, `real postgres`, `github app`, `browser acceptance`).
+
+**This branch's CI evidence:** [run 49577546594](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49577546594)
+— `hermes/s19-security-docs` @ `fa2d8be` (the commit that introduced this document), **7 of 7 jobs `success`**, including
+`npm run test:all` on node 22 and 24, `real postgres` (39 steps) and `node scripts/parity-stats.mjs --check`.
 
 ## 1. Acceptance status — what M7 actually delivers
 
