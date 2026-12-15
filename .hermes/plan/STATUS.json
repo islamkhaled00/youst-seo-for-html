@@ -7,6 +7,7 @@
   "units": {
     "u1-postgres-lifecycle": {
       "id": "u1-postgres-lifecycle",
+      "role": "implementer",
       "state": "merged",
       "commit": "002a5e4",
       "command": "tests/m7-keyphrase-persistence.test.mjs",
@@ -15,6 +16,7 @@
     },
     "u2-runtime": {
       "id": "u2-runtime",
+      "role": "implementer",
       "state": "merged",
       "commit": "fd6ed5a",
       "command": "node tests/m7-independent-runtime.test.mjs",
@@ -23,6 +25,7 @@
     },
     "u4-content-intel": {
       "id": "u4-content-intel",
+      "role": "implementer",
       "state": "merged",
       "commit": "f6c012b",
       "command": "node tests/m7-content-intel.test.mjs",
@@ -31,6 +34,7 @@
     },
     "m6-pg-browser": {
       "id": "m6-pg-browser",
+      "role": "implementer",
       "state": "merged",
       "commit": "33c3d65",
       "command": "npx playwright test tests/browser/pg-persistence.spec.mjs",
@@ -39,6 +43,7 @@
     },
     "u3-remove-yoast": {
       "id": "u3-remove-yoast",
+      "role": "implementer",
       "state": "merged",
       "commit": "d328fdf",
       "command": "npm ls yoastseo && npm run test:all",
@@ -47,6 +52,7 @@
     },
     "m6-live-cache": {
       "id": "m6-live-cache",
+      "role": "implementer",
       "state": "merged",
       "commit": "f4efd00",
       "command": "node tests/m6-cache-live.test.mjs",
@@ -55,6 +61,7 @@
     },
     "u5-parity-audit": {
       "id": "u5-parity-audit",
+      "role": "implementer",
       "state": "merged",
       "commit": "8fcf8ae",
       "command": "node scripts/parity-stats.mjs --check",
@@ -63,6 +70,7 @@
     },
     "fix-scan-locale": {
       "id": "fix-scan-locale",
+      "role": "implementer",
       "state": "merged",
       "commit": "8c8895f",
       "command": "node tests/m7-cli-scan-locale.test.mjs",
@@ -71,6 +79,7 @@
     },
     "aud": {
       "id": "aud",
+      "role": "auditor",
       "state": "merged",
       "commit": "0c72c01",
       "command": "cat .hermes/workflow/04_audit/audit.md",
@@ -79,6 +88,7 @@
     },
     "aud2": {
       "id": "aud2",
+      "role": "auditor",
       "state": "merged",
       "commit": "fe974f6",
       "command": "cat .hermes/workflow/04_audit/audit.md",

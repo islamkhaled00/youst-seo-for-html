@@ -13,7 +13,7 @@ executed and the exit code or the suite summary it printed.
 - `node tests/m7-cli-scan-locale.test.mjs` → **ALL 29 CHECKS PASSED** (17/29 fail with the fix stashed)
 - `node tests/m4-editor-analysis.test.mjs` → **ALL 10 CHECKS PASSED**
 - `node tests/m4-editor-http.test.mjs` → **ALL 11 CHECKS PASSED**
-- `npm ls yoastseo` → **(empty), exit 1** — the vendor engine is not a dependency
+- `npm ls yoastseo` → (empty), exit 1 — the vendor engine is not a dependency
 - `npm ci` from scratch → 101 packages, analysis still works (auditor reproduced it in a clean worktree)
 - `node scripts/parity-stats.mjs --check` → **consistent** 33 ok / 18 partial / 0 missing / 4 unverified (55 in-scope rows)
 
