@@ -36,13 +36,14 @@ Reproducibility is claimed per commit and per platform, and the manifest says ex
   `dist/`, `target/`, `reports/` or scratch file cannot change its digest. `release/MANIFEST.json`,
   `release/CHECKSUMS.txt`, `release/verify-report.json` and `release/dist` are excluded from the
   bundle, because a manifest that sits inside the tarball it describes chases its own tail;
-* across platforms it holds **because the line endings are pinned**: `.gitattributes` marks every
-  extension that ships (`*.mjs`, `*.js`, `*.json`, `*.md`, `*.xml`, `*.txt`, plus `*.sql` and `*.css`)
-  as `text eol=lf`. Without the last two, a Windows checkout gives `@youst/auth`'s migrations and
-  `@youst/editor`'s assets CRLF, and those two tarballs (plus the source bundle that contains them)
-  had different digests per platform. Measured: 11/12 identical win32↔linux before that pin, 12/12
-  after it. A bind-mounted or otherwise modified checkout can still present different file modes, so
-  reproduce from a clean checkout.
+* across platforms it holds **because the line endings are pinned in two places**: `.gitattributes`
+  marks every extension that ships (`*.mjs`, `*.js`, `*.json`, `*.md`, `*.xml`, `*.txt`, plus `*.sql`
+  and `*.css`) as `text eol=lf`, and the source bundle is taken with
+  `git archive -c core.autocrlf=false -c core.eol=lf`. Without the first, `@youst/auth`'s migrations
+  and `@youst/editor`'s assets were CRLF on Windows and LF on Linux; without the second, the archive
+  carried CRLF for `LICENSE`, `*.html` and friends. Measured: 11/12 identical before, 12/12 after
+  both pins. A bind-mounted or otherwise mode-modified checkout is outside the claim, so reproduce
+  from a clean checkout.
 
 `tests/m11-packaging.test.mjs` asserts all of it, including the negative case (a rebuild with a stray
 untracked file in the tree must produce the same 12 digests).

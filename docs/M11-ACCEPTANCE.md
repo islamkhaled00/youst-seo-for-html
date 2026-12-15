@@ -303,10 +303,15 @@ digest was inside the file it was hashing.
 **Fix.** The root bundle is packed from a materialised copy of the files **tracked at HEAD** (`git archive HEAD` via
 `tools/release/tar.mjs`) in a directory outside the working tree, with `release/MANIFEST.json`, `release/CHECKSUMS.txt`,
 `release/verify-report.json` and `release/dist` excluded so the digest cannot depend on itself. Three further causes
-were found and fixed on the way: `.gitattributes` now pins `eol=lf` for `*.sql` and `*.css` — the only extensions that
-ship inside a package and were **not** normalised, so `@youst/auth`'s migrations and `@youst/editor`'s assets shipped
-CRLF on Windows and LF on Linux; the manifest states the reproducibility scope in machine-readable form
-(`build.reproducibility`); and the committed manifest/checksums are now regenerated at the release commit.
+were found and fixed on the way, all of them line endings:
+
+1. `.gitattributes` now pins `eol=lf` for `*.sql` and `*.css` — the only extensions that ship inside a package and
+   were **not** normalised, so `@youst/auth`'s migrations and `@youst/editor`'s assets shipped CRLF on Windows.
+2. `git archive` performs checkout conversions, so with `core.autocrlf=true` a Windows machine wrote CRLF into the
+   archive for every text file without an `eol` attribute (`LICENSE`, `*.html`, `.gitattributes`). The archive is now
+   taken with `-c core.autocrlf=false -c core.eol=lf`.
+3. The manifest states the scope in machine-readable form (`build.reproducibility`), and the committed
+   manifest/checksums are regenerated at the release commit instead of another branch's commit.
 
 **After**:
 
@@ -318,8 +323,10 @@ $ node tools/release/build.mjs --out …Δ1 ; node tools/release/build.mjs --out
 # independent Windows clone of the same commit
 independent Windows clone rebuild vs committed CHECKSUMS: 12 / 12
 
-# clean linux-x64 checkout of the same commit (node:24 container)
-windows vs linux rebuild: 11 / 12 before the .sql/.css pin, 12 / 12 after it
+# clean linux-x64 clone of the same commit (node:24 container)
+linux rebuild vs committed (windows-built) CHECKSUMS: 12 / 12
+#   intermediate measurements on the way: 9/12 (both line-ending causes present),
+#   11/12 after the .sql/.css pin, 12/12 after the archive-conversion pin
 ```
 
 `tests/m11-packaging.test.mjs` asserts that every path inside the root bundle is a path tracked at

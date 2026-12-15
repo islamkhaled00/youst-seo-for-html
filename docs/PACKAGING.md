@@ -31,13 +31,20 @@ install-time script that names `cargo`/`rustc`/`rustup`/`wasm-pack`.
 |---|---|---|
 | 11 workspace tarballs | byte-identical on rebuild | `npm pack` normalises entry mtimes and modes, and `.gitattributes` pins `eol=lf` for every extension that ships, so the bytes do not depend on the checkout platform |
 | root source bundle | byte-identical on rebuild of the same commit | content is a function of the commit (`git archive`), not of the working tree |
-| any artifact, across operating systems | byte-identical, from a clean checkout of the same commit | measured win32-x64 ↔ linux-x64: 11/12 before the `.sql`/`.css` line-ending pin, 12/12 after it |
+| any artifact, across operating systems | byte-identical, from a clean checkout of the same commit | measured win32-x64 ↔ linux-x64: **12/12** (after the two line-ending causes below were fixed) |
 
-The line-ending pin is the load-bearing part: `core.autocrlf` rewrites text files on a Windows
-checkout, so without `eol=lf` the `@youst/auth` migrations (`.sql`) and `@youst/editor` assets
-(`.css`) shipped CRLF on Windows and LF on Linux — same source, different bytes. `tests/m11-packaging`
-now asserts that every extension which appears inside a package is pinned in `.gitattributes`, so the
-claim cannot rot when a new file type is added.
+Line endings were the whole story, and there were two of them:
+
+1. **Packages.** `core.autocrlf` rewrites text files on a Windows checkout, so `@youst/auth`'s
+   migrations (`.sql`) and `@youst/editor`'s assets (`.css`) — the only shipped extensions that were
+   not pinned — went into the tarball as CRLF on Windows and LF on Linux. `.gitattributes` now pins
+   `eol=lf` for them, and `tests/m11-packaging` asserts that every extension which appears inside a
+   package is pinned, so the claim cannot rot when a new file type is added.
+2. **The source bundle.** `git archive` performs checkout conversions too, so with
+   `core.autocrlf=true` a Windows machine wrote CRLF into the archive for every text file whose
+   extension has no `eol` attribute (`LICENSE`, `*.html`, `.gitattributes` itself, …). The archive is
+   now taken with `-c core.autocrlf=false -c core.eol=lf`, which makes its payload a function of the
+   commit alone. Measured before that pin: 11/12 identical, the source bundle differing.
 
 A bind-mounted or otherwise mode-modified checkout is outside the claim: npm records each file's mode
 from the filesystem, and a Windows drive mounted into a container presents `0777`.

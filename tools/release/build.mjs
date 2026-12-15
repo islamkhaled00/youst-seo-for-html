@@ -68,7 +68,15 @@ const gitCommit = () => {
  */
 export function materialiseCommit(commit, dest, { exclude = ROOT_BUNDLE_EXCLUDED } = {}) {
   const archive = path.join(dest, '.root-bundle.archive.tar');
-  const buf = execFileSync('git', ['archive', '--format=tar', commit], { cwd: REPO, maxBuffer: 512 * 1024 * 1024 });
+  // `git archive` performs checkout conversions, and with core.autocrlf=true a Windows machine would
+  // write CRLF into the archive for every text file whose extension has no `eol` attribute (LICENSE,
+  // *.html, …) — the same commit then packed different bytes per platform. Pinning the conversion
+  // here makes the bundle's content a function of the commit alone.
+  const buf = execFileSync(
+    'git',
+    ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=tar', commit],
+    { cwd: REPO, maxBuffer: 512 * 1024 * 1024 },
+  );
   fs.writeFileSync(archive, buf);
   let tar;
   try {
@@ -306,7 +314,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
         crossPlatform: {
           claimed: true,
           scope: 'all 12 artifacts, win32-x64 vs linux-x64, same commit',
-          why: "the 11 workspace tarballs differ across platforms only through line endings, so .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css) and npm normalises mtimes and modes; the root bundle is packed from the commit, not the checkout. Measured in this session: 11/12 byte-identical win32↔linux before the .sql/.css pin, 12/12 after it",
+          why: "two line-ending causes, both fixed: .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css), and the source bundle is taken with `git archive -c core.autocrlf=false -c core.eol=lf` so its payload is a function of the commit rather than of the checkout. npm normalises mtimes and modes. Measured this session on a clean linux-x64 clone of this commit: 11/12 before the .sql/.css pin, 11/12 with the source bundle still differing, 12/12 after the archive pin",
           caveat: 'this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes',
         },
       },
