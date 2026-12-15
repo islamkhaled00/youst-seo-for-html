@@ -24,6 +24,75 @@ const actorFor = (ctx) => (ctx.user ? ctx.user.id : (ctx.apiKey ? 'apikey:' + ct
 /** Routes that only make sense for a signed-in human (they act on the session itself). */
 const HUMAN_ONLY = /^(auth\/|users(\/|$)|api-keys(\/|$)|accept-invite|invite)/;
 
+/* ---------------------------------------------------------------- locale handling (M7) ---- */
+
+/**
+ * The languages the analysis engine implements. `rust/keyphrase-distribution-rs/src/content.rs`
+ * switches its thresholds and its recommendation wording on exactly these two.
+ */
+const SUPPORTED_LANGUAGES = Object.freeze(['ar', 'en']);
+/** The last-resort language, used only when nothing at all declares one. */
+const DEFAULT_LANGUAGE = 'ar';
+
+/** `ar-EG` → `ar`, `en_US` → `en`, `zz` → `zz`, `!!` → ''. */
+const languageCode = (value) => (String(value == null ? '' : value).toLowerCase().match(/^([a-z]{2,3})(?:[-_]|$)/) || [])[1] || '';
+
+/** The language a document declares for itself: `<html lang="…">`. */
+const declaredLang = (html) => languageCode((String(html == null ? '' : html).match(/<html\b[^>]*\blang\s*=\s*["']([^"']+)["']/i) || [])[1] || '');
+
+/**
+ * Decide which language an analysis runs in, and say why.
+ *
+ * The bug this replaces was one line — `const lang = b.lang === 'en' ? 'en' : 'ar'` — which meant
+ * any code that was not exactly `en` (`fr`, `de`, `en-GB`, a typo, a numeric value) was analysed
+ * with Arabic thresholds and reported back as `'ar'`: a silent wrong answer that looked like a
+ * right one. The rules are explicit now:
+ *
+ *   • `ar` and `en` are honoured, including regional forms (`ar-EG`, `en_US`), which resolve to
+ *     their primary subtag and report `languageSupported: true`;
+ *   • a well-formed but unsupported code is NOT coerced: the request answers 200 with
+ *     `language: '<code>'`, `languageSupported: false` and a `message`, while `analysisLanguage`
+ *     names the language the analysis was actually produced in (the document's, else the default);
+ *   • an absent or malformed `lang` falls back to the document's own `<html lang>` — the analysed
+ *     body first, then the stored record body — and finally to 'ar';
+ *   • every answer names where the language came from in `languageSource`
+ *     (`request` | `document` | `default`), so a fallback is visible instead of silent.
+ *
+ * @param {unknown} requested  the `lang` value from the request body
+ * @param {string[]} bodies    HTML bodies to read `<html lang>` from, most specific first
+ */
+export function resolveAnalysisLanguage(requested, bodies = []) {
+  const asked = typeof requested === 'string' ? requested.trim() : '';
+  const documentCode = bodies.map(declaredLang).find(Boolean) || '';
+  // The fallback the engine will use when the request cannot be honoured: the document's language
+  // when it is one we implement, otherwise the default. Reported separately from `language`, because
+  // "what was asked for" and "what was analysed" must never be the same field.
+  const fallback = SUPPORTED_LANGUAGES.includes(documentCode)
+    ? { language: documentCode, source: 'document' }
+    : { language: DEFAULT_LANGUAGE, source: 'default' };
+
+  if (!asked) return { language: fallback.language, languageSupported: true, languageSource: fallback.source, analysisLanguage: fallback.language };
+
+  const code = languageCode(asked);
+  // Malformed, not foreign: '???' declares nothing, so it is treated as absent rather than as a
+  // language this build refuses.
+  if (!code) return { language: fallback.language, languageSupported: true, languageSource: fallback.source, analysisLanguage: fallback.language };
+
+  if (SUPPORTED_LANGUAGES.includes(code)) {
+    return { language: code, languageSupported: true, languageSource: 'request', analysisLanguage: code };
+  }
+
+  return {
+    language: code,
+    languageSupported: false,
+    languageSource: 'request',
+    analysisLanguage: fallback.language,
+    message: `Language '${code}' is not supported by this build: the analyser implements ${SUPPORTED_LANGUAGES.join(' and ')}. `
+      + `The page was analysed as '${fallback.language}' (${fallback.source === 'document' ? 'declared by <html lang>' : 'default fallback'}) `
+      + `and the result is labelled languageSupported: false so it is not mistaken for an ${fallback.language === 'ar' ? 'Arabic' : 'English'} page.`,
+  };
+}
+
 
 class Api {
   constructor({ identity, store, config = {}, routes = [], limiter = null }) {
@@ -661,7 +730,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const content = typeof b.content === 'string' && b.content.trim() ? b.content
       : (typeof rec.content === 'string' ? rec.content : '');
     if (!content.trim()) throw Object.assign(new Error('content is required for a live analysis'), { code: 'EVALID' });
-    const lang = b.lang === 'en' ? 'en' : 'ar';
+    // Language: explicit, reported, never coerced to Arabic — see `resolveAnalysisLanguage`.
+    const langInfo = resolveAnalysisLanguage(b.lang, [content, rec.content]);
+    const lang = langInfo.analysisLanguage;
     const keyphrase = String(b.keyphrase != null ? b.keyphrase : (rec.keyphrase || ''));
     const permalink = (api.config.publicUrl || 'https://site.local') + (rec.url || '');
     const base = {
@@ -687,7 +758,17 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       lang, permalink,
     });
     const stripLinks = (t) => String(t == null ? '' : t).replace(/<a\b[^>]*>([\s\S]*?)<\/a>/gi, '$1').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    const packChecks = (arr) => (arr || []).map((r) => ({ id: r.id, score: typeof r.score === 'number' ? r.score : null, rating: r.rating, hasScore: r.hasScore !== false, text: stripLinks(r.text) }));
+    // `source` is restored here, additively: the independent assessments each name the component
+    // that produced them ('rust-wasm' for a check, 'rust-score' where the row is a score), and
+    // dropping it on the wire made a check indistinguishable from a number this server invented.
+    const packChecks = (arr, fallback = 'rust-wasm') => (arr || []).map((r) => ({
+      id: r.id,
+      score: typeof r.score === 'number' ? r.score : null,
+      rating: r.rating,
+      hasScore: r.hasScore !== false,
+      text: stripLinks(r.text),
+      source: r.source || fallback,
+    }));
     const seo = packChecks(out.seo);
     const readability = packChecks(out.readability);
     const arabicLayer = (out.arabic || []).map((r) => ({ id: r.id, status: r.status || r.rating || null, text: stripLinks(r.text || r.message || '') }));
@@ -703,7 +784,14 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       .map((r) => ({ id: r.id, rating: r.rating, hint: i18n.hintFor(r.id, lang) || stripLinks(r.text) }));
     return {
       page: { id: rec.id, url: rec.url || null, websiteId: p.wid },
-      language: lang,
+      // What was asked for, whether this build implements it, where it came from, and what the
+      // analysis was actually produced in. Four fields, because collapsing them is how the old
+      // `b.lang === 'en' ? 'en' : 'ar'` turned 'fr' into a silent Arabic analysis.
+      language: langInfo.language,
+      languageSupported: langInfo.languageSupported,
+      languageSource: langInfo.languageSource,
+      analysisLanguage: lang,
+      ...(langInfo.message ? { message: langInfo.message } : {}),
       direction: lang === 'ar' ? 'rtl' : 'ltr',
       // The route builds the response explicitly, so the independent assessment has to be
       // part of that object — mutating `out` upstream is not enough.
@@ -722,7 +810,12 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       measurements: {
         words: (out.content && out.content.words) != null ? out.content.words : (out.measurements && out.measurements.wordCount) || 0,
         characters: (out.content && out.content.characters) != null ? out.content.characters : String(content || '').length,
+        // A real number on the independent path, and labelled: the engine that produced it runs in
+        // Node, so it is the nominal estimate that mirrors the Rust `width_px`, not a canvas
+        // measurement. `titleWidthEstimate: false` is reserved for a browser-measured value.
         titleWidth: out.titleWidth == null ? null : out.titleWidth,
+        titleWidthEstimate: out.titleWidthEstimate !== false,
+        titleWidthMethod: out.titleWidthMethod || 'nominal-unigram-per-char-class',
       },
       notes: out.notes || [],
     };

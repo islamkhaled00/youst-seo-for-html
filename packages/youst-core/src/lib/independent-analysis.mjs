@@ -1,13 +1,14 @@
 /**
  * The independent analysis path.
  *
- * This module deliberately imports only the Rust/WASM boundary: no `engine/entry.js`, no Yoast
- * assessor construction. Everything the editor and the API need is produced here — distribution,
- * the keyphrase group, content/metadata/structure/image/link/readability findings and the score
- * from `rust-score`. The legacy path still exists for comparison, but nothing in this file can
- * reach it, which is what makes "no Yoast executed" a testable claim rather than a slogan.
+ * This module deliberately imports only the Rust/WASM boundary plus the pure HTML helpers: no
+ * `engine/entry.js`, no Yoast assessor construction, no second analyser of any kind. Everything the
+ * editor and the API need is produced here — distribution, the keyphrase group,
+ * content/metadata/structure/image/link/readability findings and the score from `rust-score`.
  */
 import { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent, scoreAssessments } from './keyphrase-distribution-wasm.mjs';
+// Pure field helper (no assessment code): the title-width estimate mirrors the Rust `width_px`.
+import htmlFields from '../engine/html.js';
 
 const RATING_OF_STATE = (state) => {
   if (state === 'good' || state === 'even') return 'good';
@@ -96,6 +97,10 @@ export async function analyzeIndependent({
   }
   const scored = scoreAssessments(instance, contributions, lang);
   const checks = buildChecks(verdict, group, contentRows, lang);
+  // The title width the result list truncates at. This path runs in Node, where there is no canvas,
+  // so the value is the nominal estimate that mirrors the Rust `width_px` — and the response says so
+  // in `titleWidthEstimate` rather than passing an estimate off as a measurement.
+  const titleWidth = htmlFields.estimateTitleWidth(title);
 
   const recommendations = contentRows
     .filter((r) => r.state !== 'not_applicable' && r.state !== 'needs_site' && r.state !== 'good')
@@ -139,7 +144,11 @@ export async function analyzeIndependent({
     measurements: measurements(content),
     // The route reports these under `measurements`; the legacy engine shaped them as `content`.
     content: { words: measurements(content).wordCount, characters: String(content || '').length },
-    titleWidth: null,
+    titleWidth,
+    // Not a measurement: the browser's canvas is the only place a title width is measured, and this
+    // engine never runs there. `titleWidthEstimate`/`titleWidthMethod` say which number is being shown.
+    titleWidthEstimate: true,
+    titleWidthMethod: 'nominal-unigram-per-char-class',
     notes: ['independent-engine'],
     premium: {
       keyphraseDistribution: verdict.applicable,
