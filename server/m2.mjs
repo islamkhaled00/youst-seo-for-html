@@ -10,6 +10,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
+import { createAdminApi } from './admin.mjs';
 import { openIdentity } from '../packages/youst-auth/src/index.mjs';
 import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
 import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
@@ -67,10 +68,13 @@ export async function startServer({ env = process.env } = {}) {
   }
 
   const api = await createApi({ identity, store, config: cfg, limiter, plugins });
+  const admin = createAdminApi({ identity, store, config: cfg, limiter });
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
+    // M9: central multi-site dashboard — inventory API, bulk analysis and the AR/EN UI.
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/__youst/admin/') || url.pathname.startsWith('/api/admin')) return admin.handle(req, res);
     if (url.pathname === '/healthz') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ status: 'ok', uptimeSec: Math.round(process.uptime()) }));
