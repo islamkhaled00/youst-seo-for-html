@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/browser.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -24,7 +24,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18 && npm run test:ci-workflow && npm run test:m6-cache && npm run test:m6-installer && npm run test:m6-installer-lifecycle && npm run test:m6-packaged && npm run test:m7-independent-runtime && npm run test:m7-content-intel",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18 && npm run test:ci-workflow && npm run test:m6-cache && npm run test:m6-installer && npm run test:m6-installer-lifecycle && npm run test:m6-packaged && npm run test:m7-independent-runtime && npm run test:m7-content-intel && npm run test:m7-scan-locale",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -95,7 +95,8 @@
     "test:m7-keyphrase-persistence": "node tests/m7-keyphrase-persistence.test.mjs",
     "test:m7-independent-runtime": "node tests/m7-independent-runtime.test.mjs",
     "test:m7-content-intel": "node tests/m7-content-intel.test.mjs",
-    "test:browser:postgres": "playwright test tests/browser/pg-persistence.spec.mjs"
+    "test:browser:postgres": "playwright test tests/browser/pg-persistence.spec.mjs",
+    "test:m7-scan-locale": "node tests/m7-cli-scan-locale.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
