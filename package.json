@@ -2,7 +2,7 @@
   "name": "youst-seo-for-html",
   "version": "0.1.0",
   "private": true,
-  "description": "Youst SEO for HTML \u2014 Yoast-equivalent content analysis for static HTML sites",
+  "description": "Youst SEO for HTML — Yoast-equivalent content analysis for static HTML sites",
   "license": "GPL-3.0",
   "scripts": {
     "build": "esbuild engine/browser.js --bundle --format=iife --global-name=YoustBundle --minify --define:global=globalThis --outfile=dist/youst-engine.js",
@@ -24,7 +24,7 @@
     "dedupe": "node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply",
     "init": "node cli/init.mjs --site E:/_youst_site_out --out youst.map.json",
     "cross": "node cli/cross-audit.mjs --site E:/_youst_site_out --out reports/cross-audit.json",
-    "test:all": "npm run build && npm test && npm run test:patch && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18 && npm run test:ci-workflow && npm run test:m6-cache && npm run test:m6-isr && npm run test:m6-installer && npm run test:m6-installer-lifecycle && npm run test:m6-packaged && npm run test:m7-independent-runtime && npm run test:m7-content-intel && npm run test:m7-scan-locale && npm run test:m7-distribution && npm run test:m7-distribution-scoring && npm run test:m7-distribution-http && npm run test:m7-distribution-package && npm run test:m7-keyphrase-group && npm run test:m7-content && npm run test:m7-transport && npm run test:m7-locale && npm run test:m7-ci-inventory && npm run test:m7-content-intel-integration && npm run test:m7-seo-technical && npm run test:m7-locale-handling && npm run test:m8-github-app && npm run test:m9-multisite && npm run test:m10-integrations && npm run test:m10-sitemaps",
+    "test:all": "npm run build && npm test && npm run test:patch && npm run test:bundle && npm run test:i18n && npm run test:overrides && npm run test:py && npm run test:scan && npm run test:schema && npm run test:server && npm run test:ar && npm run test:features && npm run test:verify && npm run test:measure && npm run test:schema-validate && npm run test:title-width && npm run test:gsc && npm run test:psi && npm run test:core && npm run test:next && npm run test:ssrf && npm run test:store && npm run test:m2-auth && npm run test:m2-security && npm run test:m2-contract && npm run test:m3-installer && npm run test:m3-sdk && npm run test:m3-host && npm run test:m4-editor && npm run test:m4-editor-http && npm run test:m5-settings && npm run test:m5-apply && npm run test:m6-adapters && npm run test:m6-row18 && npm run test:ci-workflow && npm run test:m6-cache && npm run test:m6-isr && npm run test:m6-installer && npm run test:m6-installer-lifecycle && npm run test:m6-packaged && npm run test:m7-independent-runtime && npm run test:m7-content-intel && npm run test:m7-scan-locale && npm run test:m7-distribution && npm run test:m7-distribution-scoring && npm run test:m7-distribution-http && npm run test:m7-distribution-package && npm run test:m7-keyphrase-group && npm run test:m7-content && npm run test:m7-transport && npm run test:m7-locale && npm run test:m7-ci-inventory && npm run test:m7-content-intel-integration && npm run test:m7-seo-technical && npm run test:m7-locale-handling && npm run test:m8-github-app && npm run test:m9-multisite && npm run test:m10-integrations && npm run test:m10-sitemaps && npm run test:m11-packaging && npm run test:m11-data-lifecycle && npm run test:m11-security",
     "serve": "node server/serve.mjs",
     "scan": "node cli/scan.mjs",
     "apply": "node cli/apply.mjs",
@@ -110,7 +110,10 @@
     "test:m8-github-app": "node tests/m8-github-app.test.mjs",
     "test:m9-multisite": "node tests/m9-multisite.test.mjs",
     "test:m10-integrations": "node tests/m10-integrations.test.mjs",
-    "test:m10-sitemaps": "node tests/m10-sitemaps-robots.test.mjs"
+    "test:m10-sitemaps": "node tests/m10-sitemaps-robots.test.mjs",
+    "test:m11-packaging": "node tests/m11-packaging.test.mjs",
+    "test:m11-data-lifecycle": "node tests/m11-data-lifecycle.test.mjs",
+    "test:m11-security": "node tests/m11-security-artifacts.test.mjs"
   },
   "dependencies": {
     "@youst/adapters": "file:packages/youst-adapters",
