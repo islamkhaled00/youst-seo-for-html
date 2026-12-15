@@ -3,6 +3,9 @@
 > هذا الملف هو **مصدر الحقيقة** للمصفوفة، وإحصاؤه يُولَّد منه بـ`scripts/parity-stats.mjs`.
 > كل صف يقول: ماذا يوجد، وأي اختبار يمارسه فعلاً، وأي محرك ينفّذه، وما حده المعروف.
 > التفصيل الكامل — الملكية، تكامل API/المحرّر/التخزين، اللغة، والتصنيفات المؤجَّلة — في **`docs/M7-PARITY-AUDIT.md`**.
+> قبول كل مرحلة بدليله الفعلي (أمر ← نتيجة، مع تمييز implemented/verified/partial/blocked/unsupported) في
+> **`docs/M7-ACCEPTANCE.md`** … **`docs/M11-ACCEPTANCE.md`**، والمتغيّرات الخارجية المطلوبة في **`docs/EXTERNAL-CREDENTIALS.md`**،
+> وتصنيف القدرات المنفَّذة في **`docs/CAPABILITIES.md`**.
 >
 > الحالة: ✅ implemented+verified · 🟡 implemented+partial · ❌ missing · ❓ unverified.
 > «مُتحقَّق» = هناك اختبار يمارس الصف **وشُغِّل في شجرة العمل هذه**؛ وجود ملف ليس دليلاً.
@@ -16,7 +19,7 @@
 |---|---|---|---|
 | 1 | تحليل SEO بصفحة مفتاحية (عنوان/وصف/مقدمة/عناوين فرعية/رابط/كثافة) | ✅ implemented+verified | content.rs (9 صفوف) + keyphrases.rs · `node tests/m7-content-assessments.test.mjs` 8/8 · `node tests/m7-keyphrase-group.test.mjs` 9/9 |
 | 2 | تحليل قابلية القراءة | ✅ implemented+verified | صف القراءة في content.rs بحدود عربية · `node tests/m7-content-assessments.test.mjs` 8/8 |
-| 3 | درجة إجمالية + تقييم لكل حكم (good/ok/bad) | ✅ implemented+verified | score.rs (أوزان YOUST) · `node tests/m7-distribution-scoring.test.mjs` 6/6 |
+| 3 | درجة إجمالية + تقييم لكل حكم (good/ok/bad) | ✅ implemented+verified | score.rs (أوزان YOUST) · `node tests/m7-distribution-scoring.test.mjs` 7/7 |
 | 4 | تعدد الكلمات المفتاحية / المرتبطة (Premium) | ✅ implemented+verified | keyphrases.rs + محرّر + تخزين · `node tests/m7-keyphrase-group.test.mjs` 9/9 · `node tests/m7-keyphrase-persistence.test.mjs` 18/18 · متصفح 18/18 |
 | 6 | تحليل عربي حقيقي (همزة/تاء/ياء/تشكيل/سوابق) | ✅ implemented+verified | arabic.rs + ar.js · `node tests/ar.test.mjs` 8/8 · `node tests/m7-content-intel.test.mjs` 43/43 |
 | 7 | عدّ الكلمات على **النص المرئي** لا HTML | ✅ implemented+verified | render-text.mjs · `node tests/measure.test.mjs` 7/7 |
@@ -104,7 +107,7 @@
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 60 | المحرك المستقل هو المسار الحاكم (API · المحرّر · CLI) | ✅ implemented+verified | `node tests/m7-independent-runtime.test.mjs` 9/9 (yoastseo محجوب) · `node tests/m7-distribution-http.test.mjs` 6/6 |
+| 60 | المحرك المستقل هو المسار الحاكم (API · المحرّر · CLI) | ✅ implemented+verified | `node tests/m7-independent-runtime.test.mjs` 8/8 (yoastseo محجوب) · `node tests/m7-distribution-http.test.mjs` 6/6 |
 | 61 | ذكاء المحتوى: جمل/مصطلحات/عبارات متكررة/موضوعات (AR/EN) | 🟡 implemented+partial | `node tests/m7-content-intel.test.mjs` 43/43 (مكتبة بلا مستهلك) |
 | 62 | المثبِّت الشامل + Plugin SDK (خطّافات واعتراض) | ✅ implemented+verified | `node tests/m6-installer.test.mjs` 8/8 · `node tests/m6-installer-lifecycle.test.mjs` 7/7 · `node tests/m3-plugin-sdk.test.mjs` 10/10 |
 | 63 | مسار المحرّر على PostgreSQL في متصفح حقيقي | ❓ unverified | `npx playwright test tests/browser/pg-persistence.spec.mjs` — CI فقط، لم يُشغَّل هنا |
@@ -116,13 +119,13 @@
 |---|---|---|---|---|
 | M11-5 | مقارنة المحتوى المنافس (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا كود ولا خطة تنفيذ: خصيصة Premium تتطلب مزوّد SERP أو محتوى منافساً مُدخلاً. |
 | M11-17 | محرر بلوكات Schema بصري (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا محرّر بلوكات Schema؛ المحرّر يختار نوع الصفحة فقط. |
-| M10-20 | sitemap صور/فيديو/أخبار | M10 | ⏭ out-of-scope-for-M7 | لا خرائط صور/فيديو/أخبار؛ sitemaps/products.xml موجود لكنه ليس خريطة وسائط. |
-| M10-21 | sitemap index للمواقع الكبيرة | M10 | ⏭ out-of-scope-for-M7 | ملف urlset واحد؛ لا sitemap index ولا تقسيم للمواقع الكبيرة. |
-| M10-23 | إدارة robots.txt | M10 | ⏭ out-of-scope-for-M7 | لا محرّر robots.txt؛ meta robots فقط. |
+| M10-20 | sitemap صور/فيديو/أخبار | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** امتداد الصور مُنفَّذ من حقل `og.image` المخزَّن (`m10-sitemaps-robots` 26 فحصاً)، والفيديو/الأخبار **غير قابلين للتنفيذ** لأن سجل الصفحة لا يحمل تاريخ نشر ولا وسائط فيديو — إخراجهما يعني اختراع قيم. |
+| M10-21 | sitemap index للمواقع الكبيرة | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** مُنفَّذ (`index: 'auto'` / `'always'` / `'never'`، أجزاء `sitemap-1.xml`…، والجزء المجهول 404) ومغطّى في `m10-sitemaps-robots`. |
+| M10-23 | إدارة robots.txt | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** مُنفَّذ لكل موقع (كائن كامل أو صيغة مختصرة `{userAgent, disallow[], allow[], sitemap}`) في `packages/youst-integrations/src/robots.mjs`، ومغطّى في `m10-sitemaps-robots`. |
 | M11-30 | Cornerstone content | M11 | ⏭ out-of-scope-for-M7 | content-intel يعلن bucket فارغاً باسم cornerstone بلا فحص. |
 | M11-31 | Internal linking AI (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا اقتراحات ربط داخلي بالذكاء الاصطناعي. |
-| M8-35 | IndexNow | M8 | ⏭ out-of-scope-for-M7 | لا أثر لـIndexNow في الكود. |
-| M9-48 | GitHub App (تركيب كإضافة) | M9 | ⏭ out-of-scope-for-M7 | لا تطبيق GitHub ولا تدفّق تثبيت/PR. |
+| M10-35 | IndexNow | **M10** (كان M8 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** IndexNow من M10 لا M8. مُنفَّذ في `packages/youst-integrations/src/indexnow.mjs` (مفتاح، ملف مفتاح `GET /<key>.txt`، إرسال، retry) ومُتحقَّق منه بلا شبكة في `m10-integrations` (41 فحصاً)؛ النداء الحي **محجوب** لغياب مفتاح/نطاق موثَّق. |
+| M8-48 | GitHub App (تركيب كإضافة) | **M8** (كان M9 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** GitHub App من M8 لا M9. مُنفَّذ في `packages/youst-github` ومُتحقَّق منه بلا شبكة (`m8-github-app` 41 فحصاً)؛ التركيب الحي على github.com **محجوب**. |
 
 ## الإحصاء
 

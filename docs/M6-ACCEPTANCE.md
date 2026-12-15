@@ -180,3 +180,29 @@ npx playwright test tests/browser/pg-persistence.spec.mjs
 | `jobs` / `redirects` / `sitemaps` / `reports` APIs | return `501`, classified as such by `tests/m6-row18.test.mjs` — unimplemented, not accepted |
 | a `17/17` live-cache run | no such number exists in the repository; the cache suite reports 11/11 (see §2), and 17 is the count of live browser tests |
 | byte-identical wasm reproducibility across platforms | measured false: the Linux build of the same source (same rustc 1.100.1) differs from the committed Windows build. The accepted claim is ABI parity + the boundary suite passing on both artifacts |
+
+## 9. Added on `hermes/s19-security-docs` (S19-C/D) — supply chain + re-run security suites
+
+Base `m7-parity` @ `75dac9d`. Executed in `E:/tmp/wt-s19cd` (Windows 10, Node v24.14.0) after `npm ci --no-audit --no-fund`
+(`added 103 packages in 44s`).
+
+| Command | Result |
+|---|---|
+| `node tests/m2-security.test.mjs` | `ALL 26 CHECKS PASSED` |
+| `node tests/m2-auth.test.mjs` | `ALL 18 CHECKS PASSED` |
+| `node tests/m2-api-contract.test.mjs` | `ALL 3 CHECKS PASSED · routes 53 · documented 53` |
+| `node tests/m6-row18.test.mjs` | `ALL 10 DENY-BY-DEFAULT CHECKS PASSED` |
+| `node tests/m11-security-artifacts.test.mjs` | `ALL 19 M11 SECURITY ARTIFACT CHECKS PASSED` |
+| `npm audit --omit=dev` | `2 vulnerabilities (1 moderate, 1 high)` — 0 critical; the high one is `postcss` (transitive, build-time) and is **accepted with a written reason** + gate in `docs/M11-ACCEPTANCE.md` §2 |
+| `node scripts/secret-scan.mjs` | `401 tracked text files … 0 finding(s)` — clean |
+| `node scripts/sbom.mjs` | CycloneDX 1.5, **171 components**, deterministic (`--check` passes) → `sbom/youst-sbom.cdx.json` |
+| `node scripts/checksums.mjs` (temp dir) | manifest in `sha256sum` format; `MISMATCH` / `MISSING` / `EXTRA` each detected, exit 1 |
+| release signing | **PENDING** — no key, no signing step, no signature file in the tree |
+
+**Correction to §5 of this document:** the authorization inventory recorded **48** API routes. On `75dac9d` the
+contract suite measures **53** (`routes 53 · documented 53`) because M8's `/api/v1/github/*` routes were added after
+that count was taken. 48 is history; 53 is current. The deny-by-default matrix is green at both counts.
+
+Nothing else in §1–§8 of this document was re-run in this session; the readings above are new executions, and the
+older CI citations still refer to the runs they name.
+
