@@ -22,6 +22,11 @@ desktop.ini
 youst-data/
 cache/
 
+# credentials (the GitHub App private key lives outside the repository)
+*.pem
+*.p8
+github-app.private-key
+
 # npm pack artifacts
 *.tgz
 

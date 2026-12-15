@@ -15,6 +15,8 @@ import { resolveMetadata } from '@youst/store';
 import i18n from '../packages/youst-core/src/engine/i18n.js';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
+// M8: the public projection of an installation record (no token, no key, no internals).
+import { describeInstallation as describeGithubInstallation } from '../packages/youst-github/src/installations.mjs';
 
 const SESSION_COOKIE = 'yse_sid';
 
@@ -309,7 +311,7 @@ function parseCookies(header) {
 let _perm;
 function awaitImportPermissions() { return _perm; }   // resolved in createApi
 
-export async function createApi({ identity, store, config = {}, limiter = null, plugins = null }) {
+export async function createApi({ identity, store, config = {}, limiter = null, plugins = null, github = null }) {
   const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
   _perm = { authorize };
   // per-instance routing: two servers in one process never share handlers
@@ -317,6 +319,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   const add = (method, pattern, permission, handler, opts = {}) =>
     routes.push({ method, parts: pattern.split('/').filter(Boolean), permission, handler, ...opts });
   const api = new Api({ identity, store, config, routes, limiter });
+
+  // M8: the GitHub App is built from the environment it runs in. Passing `github` explicitly
+  // (tests, embedded hosts) skips the environment entirely. An unconfigured App is a disabled
+  // feature — the server still starts and the routes say so; they never pretend to work.
+  const gh = github || await (await import('../packages/youst-github/src/index.mjs')).createGithubIntegration({ store });
 
   /* ---- health (no auth, no internals) ---- */
   add('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
@@ -903,6 +910,119 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     return { rows, total: rows.length, chain: await identity.verifyAuditChain() };
   });
 
+  /* ---- github app (M8) ---- */
+  //
+  // The webhook is the ONE anonymous route in this API, and it is not unauthenticated: its
+  // authentication is the HMAC of the raw body, checked before a single byte is parsed into
+  // meaning. With no webhook secret configured, no delivery can be authenticated at all, so the
+  // endpoint answers 401 rather than pretending to accept traffic.
+  add('POST', 'github/webhook', null, async (ctx) => {
+    if (!gh.configured) {
+      return { status: 401, body: { error: { code: 'WEBHOOK_NOT_CONFIGURED', message: 'this server has no GITHUB_WEBHOOK_SECRET, so no delivery can be authenticated', requestId: ctx.requestId } } };
+    }
+    let raw;
+    try {
+      raw = await readRaw(ctx.req, 1024 * 1024);
+    } catch (e) {
+      return { status: 413, body: { error: { code: 'EVALID', message: 'payload too large', requestId: ctx.requestId } } };
+    }
+    let payload;
+    try {
+      payload = raw.length ? JSON.parse(raw.toString('utf8')) : {};
+    } catch {
+      return { status: 400, body: { error: { code: 'EVALID', message: 'invalid json', requestId: ctx.requestId } } };
+    }
+    const out = await gh.handleWebhook({
+      deliveryId: String(ctx.req.headers['x-github-delivery'] || ''),
+      event: String(ctx.req.headers['x-github-event'] || ''),
+      payload,
+      rawBody: raw,
+      signature: String(ctx.req.headers['x-hub-signature-256'] || ''),
+    });
+    const body = out.body && out.body.error ? { ...out.body, requestId: ctx.requestId } : (out.body || {});
+    return { status: out.status, body };
+  });
+
+  /** The installations this tenant has claimed. Never includes a token. */
+  add('GET', 'github/installations', 'website.read', async (ctx) => {
+    const rows = await gh.repository.listForOrgs(orgIdsOf(ctx));
+    const pending = (await gh.repository.listPending()).length;
+    return {
+      configured: gh.configured,
+      storage: gh.storage,
+      permissions: gh.permissions,
+      rows: rows.map((r) => describeGithubInstallation(r)),
+      total: rows.length,
+      // Unclaimed installations (a webhook arrived, nobody has bound it to an organization yet).
+      // Counted, not detailed: an unclaimed installation belongs to no tenant.
+      pending,
+    };
+  });
+
+  /** Bind an unclaimed installation to one of the caller's organizations. */
+  add('POST', 'github/installations/:id/claim', 'website.manage', async (ctx, p) => {
+    const b = await body(ctx.req);
+    const orgId = String(b.orgId || (ctx.memberships[0] && ctx.memberships[0].orgId) || '');
+    if (!ctx.memberships.some((m) => m.orgId === orgId)) {
+      return { status: 403, body: { error: { code: 'FORBIDDEN', message: 'not a member of that organization', requestId: ctx.requestId } } };
+    }
+    try {
+      const rec = await gh.repository.claim(p.id, orgId);
+      return { installation: describeGithubInstallation(rec) };
+    } catch (e) {
+      if (e.code === 'EConflict') return { status: 409, body: { error: { code: 'EConflict', message: e.message, requestId: ctx.requestId } } };
+      if (e.code === 'ENotFound' || e.code === 'EInvalid') return { status: 404, body: { error: { code: 'ENOTFOUND', message: 'no such installation', requestId: ctx.requestId } } };
+      throw e;
+    }
+  });
+
+  /** Authorised repositories — asked of GitHub on every call, never read from a cached list. */
+  add('GET', 'github/installations/:id/repositories', 'website.read', async (ctx, p) => {
+    const rec = await gh.repository.findByInstallationId(p.id);
+    if (!rec || !rec.orgId || !orgIdsOf(ctx).includes(rec.orgId)) {
+      return { status: 404, body: { error: { code: 'ENOTFOUND', message: 'no such installation', requestId: ctx.requestId } } };
+    }
+    if (rec.suspendedAt) return { status: 403, body: { error: { code: 'ESUSPENDED', message: 'the installation is suspended', requestId: ctx.requestId } } };
+    if (!gh.configured) return { status: 503, body: { error: { code: 'NOT_CONFIGURED', message: 'the GitHub App is not configured on this server', requestId: ctx.requestId } } };
+    try {
+      const rows = await gh.client.listInstallationRepositories(p.id);
+      return { installationId: String(p.id), rows, total: rows.length };
+    } catch (e) {
+      if (e.code === 'ERevoked') return { status: 403, body: { error: { code: 'EREVOKED', message: e.message, requestId: ctx.requestId } } };
+      if (e.code === 'ERepo') return { status: 502, body: { error: { code: 'ERepo', message: e.message, requestId: ctx.requestId } } };
+      throw e;
+    }
+  });
+
+  /** The pull-request-only SEO workflow. Refuses cleanly instead of half-working. */
+  add('POST', 'github/repositories/:owner/:repo/seo-pr', 'apply.run', async (ctx, p) => {
+    const b = await body(ctx.req);
+    const installationId = String(b.installationId || '');
+    const rec = installationId ? await gh.repository.findByInstallationId(installationId) : null;
+    if (!rec || !rec.orgId || !orgIdsOf(ctx).includes(rec.orgId)) {
+      return { status: 404, body: { error: { code: 'ENOTFOUND', message: 'no such installation', requestId: ctx.requestId } } };
+    }
+    if (rec.suspendedAt) return { status: 403, body: { error: { code: 'ESUSPENDED', message: 'the installation is suspended', requestId: ctx.requestId } } };
+    if (!gh.configured) return { status: 503, body: { error: { code: 'NOT_CONFIGURED', message: 'the GitHub App is not configured on this server', requestId: ctx.requestId } } };
+    try {
+      const run = await gh.runSeo({
+        installationId,
+        repository: p.owner + '/' + p.repo,
+        keyphrase: String(b.keyphrase || ''),
+        ...(b.maxFiles ? { maxFiles: Number(b.maxFiles) } : {}),
+      });
+      if (run.status === 'refused') return { status: 403, body: { status: 'refused', code: run.code, structure: run.structure, evidence: run.evidence, requestId: ctx.requestId } };
+      if (run.status === 'no-change') return { status: 200, body: { ...run, requestId: ctx.requestId } };
+      return { status: 201, body: { ...run, requestId: ctx.requestId } };
+    } catch (e) {
+      const map = { EPermission: 403, ERepo: 403, ERevoked: 403, EProtected: 403, ENoEligibleFiles: 403, EBranchExists: 409, ERateLimit: 429, EAUTH: 502, EWorkflow: 502, EPullRequest: 502 };
+      const status = map[e.code] || 500;
+      if (status === 429 && e.retryAfterSec != null) ctx.res.setHeader('retry-after', String(e.retryAfterSec));
+      if (status === 500) console.error('[github]', ctx.requestId, e.code || 'INTERNAL', e.message);
+      return { status, body: { error: { code: e.code || 'INTERNAL', message: status === 500 ? 'internal error' : e.message, requestId: ctx.requestId } } };
+    }
+  });
+
   /* ---- explicitly unsupported in M2 ---- */
   // Unimplemented: 501 with no data, no writes, and no tenant scope to authorize against
   // (these routes take no website id). Classified explicitly in tests/m6-row18.test.mjs.
@@ -926,6 +1046,25 @@ function timingSafe(a, b) {
 function num(v, dflt) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 500) : dflt; }
 function pick(obj, keys) { const out = {}; for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') out[k] = obj[k]; return out; }
 function summary(r) { return { id: r.id, url: r.url, title: r.title, description: r.description, version: r.version, stale: r.analysisStale, websiteId: r.websiteId || 'site' }; }
+
+/** Raw bytes of a request (webhook signatures are computed over exactly these bytes). */
+function readRaw(req, limit = 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { tooLarge = true; chunks.length = 0; return; }   // drain, do not kill the socket
+      if (!tooLarge) chunks.push(c);
+    });
+    req.on('end', () => {
+      if (tooLarge) return reject(Object.assign(new Error('payload too large'), { code: 'EVALID' }));
+      resolve(Buffer.concat(chunks));
+    });
+    req.on('error', reject);
+  });
+}
 
 function body(req, limit = 1024 * 256) {
   return new Promise((resolve, reject) => {

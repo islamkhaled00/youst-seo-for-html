@@ -305,3 +305,31 @@ paths:
     post:
       summary: not implemented in M2
       responses: { '501': { description: NOT_IMPLEMENTED } }
+  # ---- M8: GitHub App ----
+  # The webhook carries no session and no API key: it is authenticated by the HMAC-SHA256 of the
+  # raw request body (`x-hub-signature-256`) and de-duplicated by `x-github-delivery`.
+  /github/webhook:
+    post:
+      summary: GitHub App webhook (raw-body HMAC, delivery-id dedupe)
+      parameters: []
+      responses: { '202': { description: accepted or duplicate }, '401': { description: bad signature or unconfigured } }
+  /github/installations:
+    get:
+      summary: installations claimed by the caller's organizations (never a token)
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok } }
+  /github/installations/{id}/claim:
+    post:
+      summary: bind an unclaimed installation to one of the caller's organizations
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: claimed }, '409': { description: already claimed } }
+  /github/installations/{id}/repositories:
+    get:
+      summary: repositories granted to the installation, asked of GitHub on every call
+      security: [{ sessionCookie: [] }]
+      responses: { '200': { description: ok }, '403': { description: revoked or suspended } }
+  /github/repositories/{owner}/{repo}/seo-pr:
+    post:
+      summary: analyse an authorised repository and open a pull request with the proposed metadata
+      security: [{ sessionCookie: [] }]
+      responses: { '201': { description: pull request opened }, '403': { description: refused (permissions, access, protected branch) }, '429': { description: rate limited } }

@@ -63,6 +63,24 @@ jobs:
         run: npm run test:m6-row18
       - run: node scripts/parity-stats.mjs --check
 
+  github-app:
+    name: github app (offline suite — JWT, webhook signatures, dedupe, PR workflow)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      # No GITHUB_* secret is provided to this job on purpose: the suite mints its own RSA keypair,
+      # signs its own App JWTs, computes real HMACs and injects an HTTP transport. Live sandbox
+      # acceptance is BLOCKED (docs/GITHUB-APP.md) and is never faked into a green tick.
+      - name: installation model, JWT→token exchange, webhook verification, dedupe, PR-only workflow
+        run: npm run test:m8-github-app
+      - name: the new routes are documented and the deny-by-default matrix still holds
+        run: |
+          npm run test:m2-contract
+          npm run test:m6-row18
+
   rust:
     name: rust component (fmt, clippy, cargo test, wasm build)
     runs-on: ubuntu-latest
