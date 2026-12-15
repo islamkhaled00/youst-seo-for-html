@@ -1,0 +1,9 @@
+{
+  "_note": "Written to the documented Search Console searchAnalytics.query contract (webmasters/v3). Not captured from a live account: no Google credentials exist in this environment.",
+  "responseAggregationType": "byProperty",
+  "rows": [
+    { "keys": ["seo audit"], "clicks": 18, "impressions": 1200, "ctr": 0.015, "position": 12.4 },
+    { "keys": ["yoast alternative"], "clicks": 0, "impressions": 340, "ctr": 0, "position": 8.9 },
+    { "keys": ["sitemap generator"], "clicks": 64, "impressions": 4100, "ctr": 0.0156, "position": 6.2 }
+  ]
+}

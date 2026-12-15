@@ -1,0 +1,35 @@
+{
+  "name": "@youst/integrations",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Youst provider integrations (Search Console, PageSpeed/CrUX, IndexNow) with transport injection and typed states, plus deterministic sitemap/robots generation",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./gsc": "./src/gsc.mjs",
+    "./psi": "./src/psi.mjs",
+    "./indexnow": "./src/indexnow.mjs",
+    "./sitemaps": "./src/sitemaps.mjs",
+    "./robots": "./src/robots.mjs",
+    "./vault": "./src/vault.mjs",
+    "./states": "./src/states.mjs",
+    "./transport": "./src/transport.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "seo",
+    "search-console",
+    "pagespeed",
+    "crux",
+    "indexnow",
+    "sitemap",
+    "robots"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
