@@ -36,8 +36,13 @@ Reproducibility is claimed per commit and per platform, and the manifest says ex
   `dist/`, `target/`, `reports/` or scratch file cannot change its digest. `release/MANIFEST.json`,
   `release/CHECKSUMS.txt`, `release/verify-report.json` and `release/dist` are excluded from the
   bundle, because a manifest that sits inside the tarball it describes chases its own tail;
-* cross-platform byte-identity is **not** claimed: both npm's tar writer and zlib's gzip header
-  record host-specific bytes, so the digest is a same-platform, same-commit claim.
+* across platforms it holds **because the line endings are pinned**: `.gitattributes` marks every
+  extension that ships (`*.mjs`, `*.js`, `*.json`, `*.md`, `*.xml`, `*.txt`, plus `*.sql` and `*.css`)
+  as `text eol=lf`. Without the last two, a Windows checkout gives `@youst/auth`'s migrations and
+  `@youst/editor`'s assets CRLF, and those two tarballs (plus the source bundle that contains them)
+  had different digests per platform. Measured: 11/12 identical win32↔linux before that pin, 12/12
+  after it. A bind-mounted or otherwise modified checkout can still present different file modes, so
+  reproduce from a clean checkout.
 
 `tests/m11-packaging.test.mjs` asserts all of it, including the negative case (a rebuild with a stray
 untracked file in the tree must produce the same 12 digests).
@@ -99,5 +104,6 @@ excused ones:
 * `server/` is not part of any published package, so an install made only from tarballs has no HTTP
   API process. The HTTP contract is covered by the repository's own suites.
 * `release/dist/*.tgz` is git-ignored: the artifacts are reproducible from the commit recorded in
-  `MANIFEST.json` (`build.git.sha`, and `build.rootBundle.commit` for the source bundle) on the same
-  platform, they are not stored in git. Rebuilding the same commit reproduced all 12 digests.
+  `MANIFEST.json` (`build.git.sha`, and `build.rootBundle.commit` for the source bundle), they are not
+  stored in git. Rebuilding the same commit reproduced all 12 digests — on Windows, and across
+  win32↔linux from a clean checkout.

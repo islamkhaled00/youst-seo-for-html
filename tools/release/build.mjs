@@ -289,10 +289,10 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
       git: gitInfo(),
       rootBundle: rootBundle || { source: 'working tree (git unavailable)', reproducible: false },
       reproducibility: {
-        scope: 'same commit, same platform',
+        scope: 'a clean checkout of the same commit, on any platform',
         workspaceTarballs: {
           status: 'byte-identical on rebuild',
-          how: 'npm pack normalises entry mtimes and ownership, so packing the same tree twice yields the same bytes',
+          how: 'npm pack normalises entry mtimes and modes, and .gitattributes pins eol=lf for every extension that ships, so the bytes do not depend on the checkout platform',
           assertedBy: 'tests/m11-packaging.test.mjs ("packing is reproducible")',
         },
         rootBundle: {
@@ -304,8 +304,10 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
           assertedBy: 'tests/m11-packaging.test.mjs ("the root source bundle is the tracked tree, nothing else")',
         },
         crossPlatform: {
-          claimed: false,
-          why: "neither npm's writer nor zlib's gzip header is platform-neutral (the header records the host OS byte), so byte-identity across win32/darwin/linux is not claimed for any artifact — only across rebuilds on one platform",
+          claimed: true,
+          scope: 'all 12 artifacts, win32-x64 vs linux-x64, same commit',
+          why: "the 11 workspace tarballs differ across platforms only through line endings, so .gitattributes pins eol=lf for every extension that ships (*.mjs, *.js, *.json, *.md, *.xml, *.txt, *.sql, *.css) and npm normalises mtimes and modes; the root bundle is packed from the commit, not the checkout. Measured in this session: 11/12 byte-identical win32↔linux before the .sql/.css pin, 12/12 after it",
+          caveat: 'this holds for a clean checkout of the commit; a bind-mounted or otherwise modified checkout can present different file modes',
         },
       },
     },

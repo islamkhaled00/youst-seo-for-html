@@ -166,7 +166,27 @@ await step('the root source bundle is exactly the tracked tree at its commit —
   }
   assert.ok(!inside.some((p) => p.startsWith('node_modules/') || p.includes('/node_modules/')), 'the source bundle carries node_modules');
   assert.ok(inside.some((p) => p.endsWith('youst_keyphrase_distribution.wasm')), 'the source bundle lost the wasm artifact');
-  assert.equal(built.manifest.build.reproducibility.crossPlatform.claimed, false, 'cross-platform byte-identity is not established and must not be claimed');
+});
+
+await step('the cross-platform claim is backed by a pinned line-ending rule for every extension that ships', () => {
+  // The reason a Windows build and a Linux build of the same commit can produce different tarballs is
+  // CRLF: core.autocrlf rewrites text files on checkout. Every extension that ends up inside a package
+  // must therefore be pinned to LF in .gitattributes, or the claim in the manifest is not true.
+  const claim = built.manifest.build.reproducibility.crossPlatform;
+  assert.equal(claim.claimed, true, 'the manifest does not state the reproducibility scope');
+  const attrs = fs.readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf8').replace(/\r/g, '');
+  const pinned = new Set([...attrs.matchAll(/^\*\.([a-z0-9]+) text eol=lf$/gim)].map((m) => m[1].toLowerCase()));
+  const shipped = new Set();
+  for (const a of built.manifest.artifacts.filter((x) => x.scope === 'workspace')) {
+    const tar = readTarball(path.resolve(path.dirname(MANIFEST), a.path));
+    for (const entry of tar.entries) {
+      if (entry.type !== 'file') continue;
+      const ext = /\.([a-z0-9]+)$/i.exec(entry.path);
+      if (ext) shipped.add(ext[1].toLowerCase());
+    }
+  }
+  const unpinned = [...shipped].filter((ext) => ext !== 'wasm' && !pinned.has(ext));
+  assert.deepEqual(unpinned, [], 'shipped extensions not pinned to LF (their tarballs differ across platforms): ' + unpinned.join(', '));
 });
 
 await step('a tarball with the wasm loader and no artifact is refused by the verifier', () => {

@@ -191,3 +191,146 @@ signing is PENDING.
 It **is** wired into `npm run test:all` (`test:m11-security`, `test:m11-packaging`, `test:m11-data-lifecycle`), which is
 how the previous candidate's Linux run went red: the suites finally ran on a non-Windows host. Their platform
 dependence is the thing that was fixed in S21 (§10 F3/F4), not something hidden by leaving them out of the gate.
+
+## 10. Audit blockers F1–F5 — closed, with before/after evidence
+
+An independent audit (`docs/AUDIT-FINAL.md`, `release/AUDIT-REPORT.json`) reproduced five blockers on `a8c7947` and
+returned `blocked`. This section is the acceptance record of the fixes. Every "after" line is a command that was run on
+this branch; nothing here is a description of an intention.
+
+### F1 / F2 — the packed packages could not be imported from an installed copy
+
+**Before** (fresh project outside the repository, `npm install` of the packed tarballs, audit's reproduction):
+
+```
+$ node --input-type=module -e "await import('@youst/integrations')"
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '…\node_modules\@youst\youst-auth\src\mfa.mjs'
+  imported from …\node_modules\@youst\integrations\src\vault.mjs
+$ node --input-type=module -e "await import('@youst/github')"
+Error [ERR_MODULE_NOT_FOUND]: Cannot find module '…\node_modules\@youst\youst-core\src\engine\patch.js'
+  imported from …\node_modules\@youst\github\src\metadata.mjs
+```
+
+**Fix.** Every cross-package import in `@youst/integrations` and `@youst/github` uses a bare package specifier
+(`@youst/auth/mfa`, `@youst/core/engine/patch.js`, `@youst/core/lib/independent-analysis.mjs`), the subpaths are
+declared in the sibling packages' `exports` maps, and the sibling is declared under `dependencies`. The files stay where
+they are: no crypto or code is duplicated, and `grep -rn "\.\./\.\./" packages/youst-integrations packages/youst-github`
+now returns nothing.
+
+**After** (same fresh project, installing the twelve tarballs from `release/dist`):
+
+```
+$ node gate.mjs
+{ "@youst/core": {"ok": true, "exports": 32},
+  "@youst/integrations": {"ok": true, "exports": 72},
+  "@youst/github": {"ok": true, "exports": 35},
+  "vaultRoundTrip": true,                       # @youst/integrations vault ⇄ @youst/auth/mfa crypto
+  "githubProposalChanges": ["title", "description"],   # @youst/github → @youst/core/engine/patch.js
+  "analyzer": "function" }
+```
+
+and `verify-install.mjs` now treats both packages as **required** (39/39 checks, `status: VERIFIED`), including
+`the integrations vault encrypts and decrypts a secret from the installed copy` and `the GitHub PR metadata proposal
+rewrites a page from the installed copy (patch.js through @youst/core)`. A regression is a failing check, not a
+recorded "defect" as it was before.
+
+### F3 — the SBOM was platform-dependent, which is what turned CI red
+
+**Before** (Linux container, `node:24`, tree at `e25e433`, `npm ci` inside the container, the generator from that
+commit):
+
+```
+$ node scripts/sbom.mjs --check
+sbom: sbom/youst-sbom.cdx.json is stale — run: node scripts/sbom.mjs
+BEFORE_SBOM_EXIT=1
+```
+
+**Fix.** `scripts/sbom.mjs` reads `package-lock.json` only — name, version and `integrity` from the lock entry, licence
+from the lock entry (or, for a first-party workspace, its tracked `package.json`) — and never `node_modules`. The header
+of the script states why the installed tree is the wrong source: it holds only the platform-optional packages that
+resolved for the running OS (`@esbuild/linux-x64` vs `@esbuild/win32-x64`, `@img/sharp-*`, `@next/swc-*`), so a licence
+read from there exists on one platform and is missing on the next. Each component now records its licence source in
+`youst:license-source`.
+
+**After** (same Linux tree, same Linux `node_modules`, same command):
+
+```
+$ node scripts/sbom.mjs --check
+sbom consistent: {"specVersion":"1.5","components":160,"dev":28,"workspaces":11,"optional":67,
+                  "withHashes":149,"withoutLicense":1,"source":"package-lock.json",
+                  "serialNumber":"urn:uuid:9e9cbf5c-733c-5304-ab7a-7d2567918aa4"}
+AFTER_SBOM_EXIT=0
+```
+
+`node scripts/sbom.mjs --check` is exit 0 on Windows and on the Linux container, on the **same bytes**
+(`sha256 b0c945eb…e0963`). `tests/m11-security-artifacts.test.mjs` also regenerates the SBOM in a directory that
+contains no `node_modules` at all and requires byte-identical output — the platform dependence cannot come back.
+
+### F4 — the release gate demanded a Rust toolchain
+
+**Before** (`tools/release/verify-install.mjs` at `e25e433`, on a host with no Rust, which is the host the product is
+for):
+
+```
+add('cargo/rustc exist on the normal PATH (so the strip is meaningful)', rustBefore.cargo.found && rustBefore.rustc.found, rustBefore);
+=> on THIS host the old check would fail, because cargo/rustc do not exist
+```
+
+**Fix.** The gate now asserts the thing the product claims — *no `cargo`/`rustc` resolver in the analyzer's
+environment* — which is true both when a toolchain was stripped and when the host never had one, and it records which
+case applied in `env.rustOnHost`. `verifyInstall({ env })` accepts an environment, so the suite can model a Rust-free
+host on a machine that has Rust.
+
+**After**:
+
+```
+# Windows, full install verification with a PATH that never saw Rust
+await step('the packaging gate is green on a host that has no Rust toolchain at all')
+  ✓ 13/13 packaging checks passed
+
+# Linux container (node:24), no cargo, no rustc:
+$ npm run test:all
+TESTALL_EXIT=0
+```
+
+### F5 — the root source bundle's digest was not reproducible
+
+**Before** (audit): rebuilding from a fresh `a8c7947` checkout reproduced **11 of 12** digests; the root bundle's bytes
+depended on the tree that packed it (`dist/youst-seo-for-html-0.1.0.tgz dd56232e51… != committed 68def739ee…`), and
+`MANIFEST.json` was stamped `7d09710` — a different branch. The bundle also contained `release/MANIFEST.json`, whose
+digest was inside the file it was hashing.
+
+**Fix.** The root bundle is packed from a materialised copy of the files **tracked at HEAD** (`git archive HEAD` via
+`tools/release/tar.mjs`) in a directory outside the working tree, with `release/MANIFEST.json`, `release/CHECKSUMS.txt`,
+`release/verify-report.json` and `release/dist` excluded so the digest cannot depend on itself. Three further causes
+were found and fixed on the way: `.gitattributes` now pins `eol=lf` for `*.sql` and `*.css` — the only extensions that
+ship inside a package and were **not** normalised, so `@youst/auth`'s migrations and `@youst/editor`'s assets shipped
+CRLF on Windows and LF on Linux; the manifest states the reproducibility scope in machine-readable form
+(`build.reproducibility`); and the committed manifest/checksums are now regenerated at the release commit.
+
+**After**:
+
+```
+$ node tools/release/build.mjs --out …Δ1 ; node tools/release/build.mjs --out …Δ2
+12/12 digests identical across two builds of the same tree
+(and with a stray untracked file + a 64 KiB junk .tgz dropped into the repository: still 12/12)
+
+# independent Windows clone of the same commit
+independent Windows clone rebuild vs committed CHECKSUMS: 12 / 12
+
+# clean linux-x64 checkout of the same commit (node:24 container)
+windows vs linux rebuild: 11 / 12 before the .sql/.css pin, 12 / 12 after it
+```
+
+`tests/m11-packaging.test.mjs` asserts that every path inside the root bundle is a path tracked at
+`build.rootBundle.commit`, that the describing files are excluded, that a rebuild with untracked junk yields the same
+12 digests, and that every shipped extension is pinned to LF in `.gitattributes` — so the claim fails loudly if a new
+file type is added without pinning it.
+
+### Still not done (stated, not implied)
+
+* **No signature.** `signing.status = "PENDING"`; the checksums prove integrity, not authenticity (§6).
+* **A green CI run on the pushed commit.** This session cannot read Actions logs without a token. What is proven here
+  is `npm run test:all` exit 0 on Windows (63 script blocks, 880 check lines) and exit 0 in a `node:24` container with
+  no Rust installed, plus `sbom --check`, `parity-stats --check` and `verify-install --manifest` exit 0.
+* **PostgreSQL evidence** stays CI-bound (`real postgres` job).

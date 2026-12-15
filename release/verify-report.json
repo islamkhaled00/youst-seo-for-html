@@ -1,11 +1,11 @@
 {
   "ok": true,
-  "status": "VERIFIED_WITH_DEFECTS",
-  "at": "2026-12-15T16:25:56.681Z",
+  "status": "VERIFIED",
+  "at": "2026-12-15T19:32:07.667Z",
   "node": "v24.14.0",
   "platform": "win32-x64",
-  "repo": "E:/tmp/wt-s19ab",
-  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162",
+  "repo": "E:/tmp/wt-s21",
+  "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp3l5tc-3d22c2",
   "workDirOutsideRepo": true,
   "tarballs": [
     {
@@ -19,8 +19,8 @@
       "file": "youst-auth-1.0.0.tgz",
       "name": "@youst/auth",
       "version": "1.0.0",
-      "bytes": 30474,
-      "sha256": "93a81346343f955401cce0f8cdfbbeff1e04d468128e2d0680e5983db07da249"
+      "bytes": 30477,
+      "sha256": "a4ce5b799ae31fd826152e5e3f9348736c7e20e1a888d53a4aa6db4f327d4878"
     },
     {
       "file": "youst-cli-1.0.0.tgz",
@@ -47,8 +47,8 @@
       "file": "youst-github-1.0.0.tgz",
       "name": "@youst/github",
       "version": "1.0.0",
-      "bytes": 28976,
-      "sha256": "c01784c9f8cf179c06ab45e7d1de4503abdc6e41664ace3a0ea1b4316e521dd8"
+      "bytes": 29076,
+      "sha256": "1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9"
     },
     {
       "file": "youst-installer-1.0.0.tgz",
@@ -61,8 +61,8 @@
       "file": "youst-integrations-1.0.0.tgz",
       "name": "@youst/integrations",
       "version": "1.0.0",
-      "bytes": 27354,
-      "sha256": "b97e25647b57a2f90a361590a0ee532ead60feec6a7d913719c69a0480ff8c3b"
+      "bytes": 27502,
+      "sha256": "958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c"
     },
     {
       "file": "youst-next-1.0.0.tgz",
@@ -82,8 +82,8 @@
       "file": "youst-seo-for-html-0.1.0.tgz",
       "name": "youst-seo-for-html",
       "version": "0.1.0",
-      "bytes": 8982570,
-      "sha256": "68def739ee047b7ea29497d76f1292c13f014bbc67c0ee83ae64397a67b41a16"
+      "bytes": 9062910,
+      "sha256": "69ceb8446f9b9fd574665768a76a58b1ad3a0967a7f8a149baf7111afb801a30"
     },
     {
       "file": "youst-store-1.0.0.tgz",
@@ -104,6 +104,7 @@
         "out": "E:\\rust\\cargo\\bin\\rustc.exe"
       }
     },
+    "rustOnHost": true,
     "rustRemovedFromPath": [
       "E:\\tools\\rust-anything\\rust-anything-v6.0.0-x86_64-pc-windows-msvc",
       "E:\\rust\\cargo\\bin"
@@ -140,7 +141,7 @@
     {
       "name": "the installed copy is a real directory, not a link into the repository",
       "ok": true,
-      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxowxt6o-74b162/customer/node_modules/@youst/core"
+      "detail": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp3l5tc-3d22c2/customer/node_modules/@youst/core"
     },
     {
       "name": "node_modules/yoastseo does not exist",
@@ -171,29 +172,19 @@
       "detail": []
     },
     {
-      "name": "cargo/rustc exist on the normal PATH (so the strip is meaningful)",
+      "name": "no cargo/rustc is resolvable in the environment the analyzer runs in",
       "ok": true,
       "detail": {
-        "cargo": {
-          "found": true,
-          "out": "E:\\rust\\cargo\\bin\\cargo.exe"
+        "rustOnHost": true,
+        "presentBefore": {
+          "cargo": true,
+          "rustc": true
         },
-        "rustc": {
-          "found": true,
-          "out": "E:\\rust\\cargo\\bin\\rustc.exe"
-        }
-      }
-    },
-    {
-      "name": "cargo/rustc are NOT resolvable once PATH is stripped",
-      "ok": true,
-      "detail": {
-        "cargo": false,
-        "rustc": false,
-        "removed": [
+        "removedFromPath": [
           "E:\\tools\\rust-anything\\rust-anything-v6.0.0-x86_64-pc-windows-msvc",
           "E:\\rust\\cargo\\bin"
-        ]
+        ],
+        "note": "a toolchain was on the host and is provably gone from the analyzer environment"
       }
     },
     {
@@ -243,7 +234,7 @@
       "name": "the wasm the analyzer loaded is the installed artifact",
       "ok": true,
       "detail": {
-        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxowxt6o-74b162\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "analyzer": "E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp3l5tc-3d22c2\\customer\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {
@@ -297,7 +288,12 @@
       "detail": null
     },
     {
-      "name": "every package the RC supports answers a real call from the installed copy (store/auth/next/adapters/cli/editor/sdk)",
+      "name": "every package the RC supports answers a real call from the installed copy (store/auth/next/adapters/cli/editor/sdk/integrations/github)",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "no shipped package fails to load from the installed copy (no monorepo-relative imports)",
       "ok": true,
       "detail": []
     },
@@ -309,6 +305,27 @@
         "pages": 1,
         "title": "PET bottles",
         "schemaVersion": 1
+      }
+    },
+    {
+      "name": "the integrations vault encrypts and decrypts a secret from the installed copy",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "robotsHasSitemap": true,
+        "states": 4,
+        "vaultRoundTrip": true,
+        "encrypted": true
+      }
+    },
+    {
+      "name": "the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @youst/core)",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "integration": "function",
+        "configExports": 9,
+        "proposalChanged": 2
       }
     },
     {
@@ -341,7 +358,7 @@
       "detail": {
         "threw": true,
         "code": "ENOWASM",
-        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxowxt6o-74b162\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
+        "message": "wasm artifact not built: E:\\HermesWorkspace\\Temp\\youst-rc-verify-mxp3l5tc-3d22c2\\no-wasm\\node_modules\\@youst\\core\\wasm\\youst_keyphrase_distribution.wasm"
       }
     },
     {
@@ -369,22 +386,7 @@
     }
   ],
   "failed": [],
-  "defects": [
-    {
-      "id": "package-not-usable:integrations",
-      "severity": "blocker for that package",
-      "package": "integrations",
-      "error": "ERR_MODULE_NOT_FOUND",
-      "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
-    },
-    {
-      "id": "package-not-usable:github",
-      "severity": "blocker for that package",
-      "package": "github",
-      "error": "ERR_MODULE_NOT_FOUND",
-      "detail": "packed and installed, but importing it from node_modules fails — it imports a sibling package by a monorepo-relative path"
-    }
-  ],
+  "defects": [],
   "analysis": {
     "engine": "rust-wasm",
     "scores": {

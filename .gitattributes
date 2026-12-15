@@ -10,3 +10,9 @@ docs/PARITY.md text eol=lf
 *.xml text eol=lf
 *.txt text eol=lf
 *.md text eol=lf
+# Files that SHIP inside a package must be canonical LF too, or the same tarball has different bytes
+# on Windows and Linux (core.autocrlf rewrites them on checkout) and the committed digest stops being
+# reproducible cross-platform. Measured: without these two lines the @youst/auth migrations (.sql) and
+# the @youst/editor assets (.css) differed by exactly the CRLF bytes.
+*.sql text eol=lf
+*.css text eol=lf

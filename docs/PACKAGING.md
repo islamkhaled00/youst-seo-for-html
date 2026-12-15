@@ -29,9 +29,18 @@ install-time script that names `cargo`/`rustc`/`rustup`/`wasm-pack`.
 
 | Artifact | Claim | Why it holds |
 |---|---|---|
-| 11 workspace tarballs | byte-identical on rebuild | `npm pack` normalises entry mtimes and ownership |
+| 11 workspace tarballs | byte-identical on rebuild | `npm pack` normalises entry mtimes and modes, and `.gitattributes` pins `eol=lf` for every extension that ships, so the bytes do not depend on the checkout platform |
 | root source bundle | byte-identical on rebuild of the same commit | content is a function of the commit (`git archive`), not of the working tree |
-| any artifact, across operating systems | **not claimed** | npm's tar writer and zlib's gzip header both record host-specific bytes |
+| any artifact, across operating systems | byte-identical, from a clean checkout of the same commit | measured win32-x64 ↔ linux-x64: 11/12 before the `.sql`/`.css` line-ending pin, 12/12 after it |
+
+The line-ending pin is the load-bearing part: `core.autocrlf` rewrites text files on a Windows
+checkout, so without `eol=lf` the `@youst/auth` migrations (`.sql`) and `@youst/editor` assets
+(`.css`) shipped CRLF on Windows and LF on Linux — same source, different bytes. `tests/m11-packaging`
+now asserts that every extension which appears inside a package is pinned in `.gitattributes`, so the
+claim cannot rot when a new file type is added.
+
+A bind-mounted or otherwise mode-modified checkout is outside the claim: npm records each file's mode
+from the filesystem, and a Windows drive mounted into a container presents `0777`.
 
 The root bundle excludes `release/MANIFEST.json`, `release/CHECKSUMS.txt`,
 `release/verify-report.json` and `release/dist`. A manifest cannot sit inside the tarball whose digest
@@ -118,7 +127,8 @@ see the S21 session report for the executed evidence.
 
 * **No signature.** `signing.status = "PENDING"` everywhere; there is no key and no signing step. The
   checksums prove integrity relative to the manifest, not authenticity.
-* **Cross-platform byte-identity** of tarballs — see §2.
+* **Cross-platform byte-identity** of tarballs holds only from a clean checkout of the same commit,
+  with the line endings `.gitattributes` pins — see §2.
 * **PostgreSQL** lifecycle evidence, which is CI-bound (`real postgres` job).
 * That a *published* artifact came from this tree: the checksums are not signed, so provenance needs
   a signature and a published checksum URL (see `release/README.md` § Signing: PENDING).
