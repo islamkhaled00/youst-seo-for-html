@@ -66,7 +66,11 @@ export function emptyRecord(over = {}) {
     url: '/',
     historicalUrls: [],
     slug: '',
-    locale: 'ar',
+    // `null` means "no language was declared for this page". The store must not guess: a hardcoded
+    // 'ar' here outranked `<html lang="en">` in the CLI's `langOf`, so every English page was
+    // analysed with Arabic readability thresholds. Resolution order is now record → site →
+    // document `<html lang>` → 'ar' (see packages/youst-cli/src/index.mjs).
+    locale: null,
     keyphrase: '',
     keyphrases: [],
     relatedKeyphrases: [],
