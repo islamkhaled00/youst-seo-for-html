@@ -4,19 +4,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T20:29:22.061Z",
+    "at": "2026-12-15T20:41:45.724Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "hermes/s21-blocker-fixes",
-      "sha": "ff4cdbab847d6042ca5ce8518307b99ea25b136d",
-      "short": "ff4cdba",
+      "sha": "718721933dc06ab98f84d31a7c0abd2d2742c607",
+      "short": "7187219",
       "dirty": false
     },
     "rootBundle": {
-      "source": "git archive ff4cdbab847d6042ca5ce8518307b99ea25b136d (tracked files only, materialised outside the working tree)",
-      "commit": "ff4cdbab847d6042ca5ce8518307b99ea25b136d",
+      "source": "git archive 718721933dc06ab98f84d31a7c0abd2d2742c607 (tracked files only, materialised outside the working tree)",
+      "commit": "718721933dc06ab98f84d31a7c0abd2d2742c607",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -342,10 +342,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive ff4cdbab847d6042ca5ce8518307b99ea25b136d (tracked files only, materialised outside the working tree)",
-      "bytes": 9066388,
-      "sha256": "f3453b6c5714d6a6ba05fbc8d94822421fb328839a902e5d77b606b768be7008",
-      "npmIntegrity": "sha512-fnnuL/83AnHR+gup+rmP/ORxj9opbbW/Crgqa+EvOa7YZw7oKgm1Z1J1ehUskLK5o9LlQUDdqLbVX7F6vnqe0Q==",
+      "source": "git archive 718721933dc06ab98f84d31a7c0abd2d2742c607 (tracked files only, materialised outside the working tree)",
+      "bytes": 9066515,
+      "sha256": "d59ecc03b1ac368efafad7da241f1b10cb9d9e2489340e106c615afe92184b5f",
+      "npmIntegrity": "sha512-EoidI4Y5wh47GMtVyqmEuKlg6omkgwDE4UfVXHdaPNZEtmlv5+fv4p1We0kuIpNuyJXgsoZXzEN8kLeSA30Q/A==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -504,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9387655,
+    "bytes": 9387782,
     "workspace": 11,
     "root": 1
   },
@@ -537,9 +537,9 @@
     },
     "install": {
       "status": "VERIFIED",
-      "at": "2026-12-15T20:29:39.192Z",
+      "at": "2026-12-15T20:42:06.303Z",
       "workDirOutsideRepo": true,
-      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d",
+      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp63590-4d151d",
       "node": "v24.14.0",
       "platform": "win32-x64",
       "tarballsInstalled": 12,
@@ -553,7 +553,7 @@
       },
       "rustRemovedFromPath": 2,
       "command": "node tools/release/verify-install.mjs",
-      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp5n7g9-feb71d/verify-report.json"
+      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp63590-4d151d/verify-report.json"
     }
   }
 }

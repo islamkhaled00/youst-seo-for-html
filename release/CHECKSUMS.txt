@@ -8,5 +8,5 @@ e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76  dist/youst-edi
 958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c  dist/youst-integrations-1.0.0.tgz
 35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a  dist/youst-next-1.0.0.tgz
 86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64  dist/youst-plugin-sdk-1.0.0.tgz
-f3453b6c5714d6a6ba05fbc8d94822421fb328839a902e5d77b606b768be7008  dist/youst-seo-for-html-0.1.0.tgz
+d59ecc03b1ac368efafad7da241f1b10cb9d9e2489340e106c615afe92184b5f  dist/youst-seo-for-html-0.1.0.tgz
 60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba  dist/youst-store-1.0.0.tgz
