@@ -87,12 +87,139 @@ volumes: { youst-data: {} }
 
 ## الصحة
 
-- `GET /api/v1/health` — حياة فقط، بلا تفاصيل بنية.
-- `GET /api/v1/ready` — نوع التخزين فقط حالياً. فحص اتصال Postgres جاهز في `store.health()` ولم يُوصَل بعد.
+- `GET /healthz` و`GET /api/v1/health` — حياة فقط، بلا تفاصيل بنية.
+- `GET /api/v1/ready` (و`/readyz`) — يستدعي فعلياً `identity.health()` و`store.health()` بمهلة 2 ثانية، ويعيد
+  `storage` (`json`/`sqlite`/`postgres`) و`checks`، و503 عند فشل أي فحص.
+- حالة الترحيل (schema state) ليست داخل العملية: يقرأها `tools/release/ready.mjs` من المخزن مباشرة
+  (انظر §4 أدناه).
+
+## 4. نشر حزمة الإصدار (M11 / S19)
+
+### 4.1 ما يُنشَر
+
+```bash
+node tools/release/build.mjs          # → release/dist/*.tgz + release/MANIFEST.json + release/CHECKSUMS.txt
+cd release && sha256sum -c CHECKSUMS.txt && cd ..
+node tools/release/verify-install.mjs --manifest release/MANIFEST.json
+```
+
+`MANIFEST.json` يسجل لكل حزمة الاسم والحجم و`sha256` وبصمة ملف WASM. **التوقيع ما زال PENDING**: لا يوجد
+مفتاح توقيع في هذه البيئة، ولم تُختَرع أي توقيع. ملفات `release/dist/*.tgz` غير مُتتبَّعة في git
+(`*.tgz` في `.gitignore`) — تُبنى ولا تُنشَر.
+
+### 4.2 systemd
+
+```ini
+# /etc/systemd/system/youst.service
+[Unit]
+Description=Youst SEO server
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=youst
+Group=youst
+WorkingDirectory=/srv/youst
+EnvironmentFile=/etc/youst/youst.env      # 0600 root:root — never in the repository
+ExecStart=/usr/bin/node /srv/youst/server/m2.mjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/youst
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### 4.3 reverse proxy + HTTPS (نموذج مُختبر يدوياً على المنطق نفسه)
+
+```nginx
+# /etc/nginx/conf.d/youst.conf
+upstream youst { server 127.0.0.1:4757; keepalive 16; }
+
+server {                                    # 80 → 443 فقط
+  listen 80;
+  server_name seo.example.com;
+  return 301 https://$host$request_uri;
+}
+
+server {
+  listen 443 ssl;
+  http2 on;
+  server_name seo.example.com;
+
+  ssl_certificate     /etc/letsencrypt/live/seo.example.com/fullchain.pem;
+  ssl_certificate_key /etc/letsencrypt/live/seo.example.com/privkey.pem;
+  ssl_protocols       TLSv1.2 TLSv1.3;
+  ssl_session_cache   shared:SSL:10m;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+  client_max_body_size 4m;                  # a page + its analysis payload
+
+  location / {
+    proxy_pass         http://youst;
+    proxy_http_version 1.1;
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header   X-Forwarded-Proto $scheme;
+    proxy_set_header   X-Request-Id      $request_id;
+    proxy_read_timeout 30s;
+  }
+
+  location = /healthz { proxy_pass http://youst; access_log off; }
+}
+```
+
+مع:
+
+```
+NODE_ENV=production
+YOUST_PUBLIC_URL=https://seo.example.com
+YOUST_ALLOWED_ORIGINS=https://seo.example.com
+YOUST_TRUST_PROXY=1
+YOUST_STORAGE=postgres://youst_runtime:…@127.0.0.1:5432/youst
+YOUST_IDENTITY=postgres
+YOUST_MULTI_INSTANCE=1
+```
+
+تحذير: الخادم يرفض البدء في الإنتاج إذا كان `YOUST_PUBLIC_URL` غير https، أو `YOUST_ALLOWED_ORIGINS`
+فارغاً أو يحوي `*`، أو كان التخزين JSON/SQLite مع `YOUST_MULTI_INSTANCE=1`، أو `YOUST_ALLOW_PRIVATE=1`.
+
+### 4.4 فحص الجاهزية مع حالة الترحيل
+
+```bash
+node tools/release/ready.mjs --store /var/lib/youst --url http://127.0.0.1:4757
+# exit 0 = ready · 1 = not ready
+# schema.state: current | needs-upgrade | legacy-shape | empty | corrupted | unreachable
+```
+
+### 4.5 الأسرار
+
+- كل الإعدادات متغيرات بيئة؛ لا أسرار في المستودع (`.gitignore` يستثني `*.pem` و`*.p8` و`github-app.private-key`).
+- `EnvironmentFile` بصلاحيات `0600` مملوك لـ root، والمفتاح الخاص لتطبيق GitHub خارج شجرة المستودع.
+- `.youst/env.example` الذي يكتبه المُثبِّت يذكر أسماء المتغيرات فقط، بلا قيم.
+
+### 4.6 المسارات المُختبرة فعلياً مقابل المُقيَّدة بـ CI
+
+| ما تم | الحالة |
+|---|---|
+| تركيب الحزم من `release/dist` في مشروع npm جديد خارج المستودع | مُنفَّذ (Windows 10، bash/MSYS، Node 24.14) |
+| تشغيل المحلل من النسخة المُركَّبة بدون `cargo`/`rustc` على PATH | مُنفَّذ |
+| CLI / المُثبِّت / SDK / المحرر من النسخة المُركَّبة | مُنفَّذ |
+| JSON + SQLite: تهيئة، ترقية مخزن قديم، نسخ، استعادة في مجلد جديد، rollback، إلغاء تركيب | مُنفَّذ |
+| Linux: نفس الأوامر موثّقة كمسار مدعوم | موثّق، لم يُنفَّذ على جهاز Linux هنا |
+| PostgreSQL (adapter + `pg_dump`/`pg_restore`) | **مُقيَّد بـ CI** — لا خادم على `127.0.0.1:5432` |
+| توقيع الحزم | **PENDING** — بلا مفتاح |
+| عيوب معروفة: `@youst/integrations` و`@youst/github` لا يعملان من نسخة مُركَّبة | مسجَّل في `MANIFEST.json` |
+
 
 ## ما ينقص قبل نشر حقيقي
 
-- اتصال `/ready` بـ`health()`.
-- ترحيلات مُرقّمة (runner).
-- نسخ احتياطي مجدول + اختبار استعادة (BACKUP-RECOVERY).
+- توقيع الحزم (PENDING: بلا مفتاح في هذه البيئة) + نشرها إلى سجل.
+- ترحيلات مُرقّمة (runner) — حالياً الترقية تحدث عند أول كتابة، ويُبلَّغ عنها في `ready.mjs`.
+- نسخ احتياطي مجدول على مستوى التشغيل + تدريب استعادة دوري (الآلية والاستعادة مُختبرتان لـ JSON/SQLite).
+- PostgreSQL: تنفيذ دورة الحياة كاملة على خادم فعلي (مُقيَّد بـ CI).
 - RLS + قفل موزّع (TENANT-ISOLATION).
+- إصلاح الاستيرادات النسبية في `@youst/integrations` و`@youst/github` قبل نشرهما كحزم.
