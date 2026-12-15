@@ -2,6 +2,92 @@
 
 كل إصدار يذكر: ما نُفِّذ · ما تغيّر · الاختبارات · دليل التثبيت · القيود · الأمان.
 
+## [S19-C/D] — 2026-12-15 (فرع `hermes/s19-security-docs` فوق `m7-parity` @ `75dac9d`)
+
+### أُضيف — سلسلة توريد قابلة للفحص (لا وصف لها بدون تنفيذ)
+
+- **`scripts/sbom.mjs`** — يولّد CycloneDX **1.5** من الشجرة المثبَّتة فعلاً: يقرأ `package-lock.json`
+  (الذي يطبّقه `npm ci` حرفياً) + `package.json` لكل حزمة مثبَّتة للترخيص. **171 مكوّناً**، منها 11 حزمة داخلية
+  (workspace) بلا تجزئة سجل — تُعلن ذلك في `youst:integrity` بدل اختراع قيمة، و149 مكوّناً بتجزئة SHA-512
+  من `integrity` في القفل. **حتمي**: لا `metadata.timestamp`، و`serialNumber` مشتق من هاش قائمة المكوّنات،
+  فالتغيّر يحدث فقط عند تغيّر الشجرة. الملف الملتزَم: `sbom/youst-sbom.cdx.json`، و`--check` يفشل إن كان قديماً.
+  بديل عن `@cyclonedx/cyclonedx-npm` الذي يحتاج تنزيلاً من الشبكة في CI.
+- **`scripts/secret-scan.mjs`** — فحص الشجرة **المتعقَّبة** (`git ls-files`) بـ8 قواعد: كتلة مفتاح خاص،
+  رموز GitHub (`ghp_`…`github_pat_`)، مفاتيح `sk-`، AWS AKID، Slack، Stripe، مفتاح حساب خدمة Google،
+  ورموز npm، مع رفض أي ملف `.env` غير `.env.example`. القواعد تتطلب حمولة بطول اعتماد حقيقي، فذكر النمط
+  في التوثيق لا يُنتج إنذاراً. النتيجة على هذا الالتزام: **413 ملفاً نصياً · 3.5MB · 0 نتيجة**.
+- **`scripts/checksums.mjs`** — مانيفست SHA-256 بصيغة `sha256sum` (`<64hex>␠␠<path>`، LF، مرتَّب، شرطات مائلة)
+  ليعمل `sha256sum -c` بدونه، مع `--verify` يفرّق بين **MISMATCH** (تغيّر المحتوى) و**MISSING** (حُذف بعد
+  التوقيع) و**EXTRA** (أُضيف بعد التوقيع) ويخرج 1 في كل حالة.
+- **`tests/m11-security-artifacts.test.mjs`** — 19 فحصاً: تدقيق `npm audit --omit=dev` حقيقي (صفر critical،
+  وكل high/critical **موثَّق بسبب مكتوب** وإلا فشل، وجدول القبول لا يصبح قديماً فيُفشل عند إصلاح الثغرة)،
+  فحص الأسرار على الشجرة + **إثبات أن الفاحص يكتشف** مفتاحاً ورماً مزروعين (فحص غير عبثي)، تطابق الـSBOM
+  وحتميّته وبنيته وتطابق إصداراته مع المثبَّت، وصيغة المجاميع وكشف العبث/الحذف/الإضافة، ومنع أي ملف توقيع وهمي،
+  وإلزام أن يكون التوقيع **PENDING** في وثيقة القبول.
+
+### الأرقام الحقيقية (لا وعود)
+
+```
+npm audit --omit=dev   → 2 vulnerabilities (1 moderate, 1 high) · critical 0
+                         prod 103 · dev 28 · optional 67 · total 171
+node scripts/sbom.mjs  → 171 components · dev 28 · workspaces 11 · withHashes 149
+node scripts/secret-scan.mjs → 413 files · 0 findings
+node scripts/checksums.mjs   → 3-entry manifest in a temp dir · MISMATCH/MISSING/EXTRA each exit 1
+```
+
+الثغرة العالية الوحيدة `postcss <= 8.5.22` (تابعة عبر `next@15`) **مقبولة بسبب مكتوب** في
+`docs/M11-ACCEPTANCE.md` §2.1: أداة بناء CSS لا يستوردها أي مسار نشِط، والإصلاح الوحيد `next@16.5.1`
+قفزة major تكسر عقد محوّل Next المُتحقَّق. القبول ينتهي تلقائياً عند ترقية Next أو إذا ظهرت critical
+(الفحص يفشل فوراً) أو إذا بدأ المنتج يعالج CSS من المستخدم.
+
+### أُضيف — وثائق القبول (بدليل: أمر ← نتيجة، وتمييز صريح للحالات)
+
+- **`docs/M7-ACCEPTANCE.md`** — المحرك المستقل والتكافؤ: `node scripts/parity-stats.mjs --check` →
+  **33 ✅ / 18 🟡 / 0 ❌ / 4 ❓ من 55 صفاً** (الأربعة غير المتحقَّقة مسمّاة صراحة: GSC · PSI · CrUX · مسار
+  المحرّر على PostgreSQL)، مع 13 حزمة M7 شُغِّلت فعلاً في هذه الشجرة وأرقامها كما طُبعت.
+- **`docs/M8-ACCEPTANCE.md`** — GitHub App: `m8-github-app` **41 فحصاً** بلا شبكة، و**التركيب الحي BLOCKED**
+  (لا تطبيق ولا مفتاح ولا مستودع تجريبي)، وخطوات فتح القفل.
+- **`docs/M9-ACCEPTANCE.md`** — تعدد المواقع: `m9-multisite` **20 فحصاً** على خادم حقيقي ومؤسستين وثلاثة مواقع.
+- **`docs/M10-ACCEPTANCE.md`** — التكاملات: **41 فحصاً** للعقود + **26 فحصاً** لـsitemaps/robots (بايت‑ببايت)،
+  والمزوّدون **BLOCKED**، والفيديو/الأخبار **غير قابلين للتنفيذ** (لا حقول بيانات).
+- **`docs/M11-ACCEPTANCE.md`** — أدوات الأمن والتغليف: ما تنجزه هذه الجلسة مقابل ما يملكه ما ليس هنا،
+  **والتوقيع PENDING** بلا أي ملف توقيع.
+- **`docs/EXTERNAL-CREDENTIALS.md`** — قائمة واحدة: المتغيّرات والصلاحيات والخصائص المطلوبة لـGitHub App
+  وGSC وPSI/CrUX وIndexNow، وخطوات الحصول عليها. أسماء وإجراءات فقط، بلا أي قيمة سر.
+- **`docs/CAPABILITIES.md`** — جرد Free/Premium-equivalent/Agency/Enterprise **للمنفَّذ فقط**، مع تصريح صريح
+  أنه لا يوجد أي كود ترخيص/استحقاق/دفع (بحث في `packages/ server/ lib/ app/` لا يُرجع شيئاً).
+- **`docs/M6-ACCEPTANCE.md` §9** — إعادة تشغيل حزم الأمن الأربع بأرقامها، وتصحيح عدد مسارات API: **53** لا 48.
+
+### صُحِّح
+
+- **`docs/PARITY.md`**: `IndexNow` كان موسوماً **M8** والصحيح **M10**؛ و`GitHub App` كان موسوماً **M9**
+  والصحيح **M8**. وأدلة صفوف 3 و60 صُحِّحت (7/7 و8/8 بدل 6/6 و9/9 كما تُطبع الحزم فعلاً). والإحصاء أُعيد
+  توليده بـ`--write` وبقي **33/18/0/4** و`--check` يمرّ.
+- **`docs/ROADMAP.md`**: خريطة المراحل M3→M11 مصحَّحة (كانت M3 = GitHub App وM5 = التكاملات)، وبوّابة إصدار
+  أمنية حقيقية (تدقيق · أسرار · SBOM · مجاميع · التوقيع PENDING).
+- **`docs/REMAINING_TASKS.md`**: لقطة حالة حقيقية لأعلى الملف (كانت تقول `m3-installer` @ `c8c296b`)، والأرشيف مُعلَّم.
+
+### الاختبارات (شُغِّلت في `E:/tmp/wt-s19cd`، Node 24.14.0، Windows)
+
+```
+npm ci --no-audit --no-fund                  added 103 packages in 44s
+node tests/m11-security-artifacts.test.mjs   ALL 19 M11 SECURITY ARTIFACT CHECKS PASSED
+node tests/m2-security.test.mjs              ALL 26 CHECKS PASSED
+node tests/m2-auth.test.mjs                  ALL 18 CHECKS PASSED
+node tests/m2-api-contract.test.mjs          ALL 3 CHECKS PASSED · routes 53 · documented 53
+node tests/m6-row18.test.mjs                 ALL 10 DENY-BY-DEFAULT CHECKS PASSED
+node scripts/parity-stats.mjs --check        parity statistics consistent (33/18/0/4 of 55)
+```
+
+### القيود (معلنة، لا مخفية)
+
+- **لا توقيع إصدار**: لا مفتاح، لا خطوة توقيع، ولا وثيقة تدّعي توقيعاً.
+- **لا قبول خارجي حي**: GitHub App · Search Console · PSI/CrUX · IndexNow — كلها `needs_credentials`/BLOCKED
+  حتى تُوفَّر متغيّرات `docs/EXTERNAL-CREDENTIALS.md`.
+- **الحزم/الإصدار ليس هنا**: لا يوجد `release/` ولا `tools/release/` على `75dac9d`؛ تلك الجلسة تملكها.
+- **CI على هذا الفرع لم يُشغَّل بعد**؛ الدليل المرجعي هو تشغيل الأساس `49562102560` (7/7 jobs).
+
+
 ## [M7-u3] — 2026-12-15 (فرع `hermes/u3-remove-yoast`)
 
 ### تغيّر (إزالة محرّك المورّد نهائياً)
