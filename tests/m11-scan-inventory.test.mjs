@@ -469,6 +469,138 @@ try {
     for (const r of revs.json.rows) assert.match(r.at || '', ISO, 'revision at ' + r.at);
   });
 
+
+  /* ------------------------------------------- §G heading outline (the false h1:"bad") */
+
+  section('[G] the page\'s own heading outline reaches the analyzer');
+
+  // A page with real structure: one H1, two H2, an H3, an EMPTY H3, and chrome headings that must
+  // not be counted (the site navigation and the footer). The text carries enough words to be
+  // assessed, the canonical points at the website registered below.
+  const SITE_H = path.join(dir, 'site-h');
+  const H_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Certified PET bottles for export</title>
+<meta name="description" content="Food-grade PET bottles with a full traceability record, shipped from Alexandria to bottlers across Europe.">
+<meta name="keywords" content="PET bottles">
+<link rel="canonical" href="https://headings.test/h/">
+</head>
+<body>
+<header><nav><h2>Site navigation</h2><a href="/">Home</a></nav></header>
+<main>
+<h1>Certified PET bottles for export</h1>
+<p>Every batch of PET bottles leaves the production line only after an independent laboratory signs the release report, and that report travels with the goods to the customer. Bottlers in Europe receive the certified PET bottles on pallets that are weighed and photographed before loading.</p>
+<h2>Production lines</h2>
+<p>The plant runs two injection lines and one blow moulding line for PET bottles, with an output of eighteen tonnes a day. Buyers of PET bottles can book a line for a full week, which keeps the wall thickness of every unit inside the agreed tolerance for the whole run.</p>
+<h2>Quality control</h2>
+<p>A batch of PET bottles is sampled every two hours and the samples are kept for eighteen months, so a supermarket inspector can trace one unit back to the mould that produced it. The quality team answers a claim within four working hours.</p>
+<h3>Laboratory reports</h3>
+<p>The laboratory measures wall thickness, weight and pressure resistance for every batch of PET bottles, and the signed report is archived with the shipping file.</p>
+<h3></h3>
+<p>Warehouses keep the certified PET bottles in dry bays between fifteen and twenty five degrees, because a warm bay softens the neck finish and the filling line then rejects the unit on the spot.</p>
+</main>
+<footer><h2>Contact the sales office</h2><p>The office answers quotation requests from nine to five.</p></footer>
+</body>
+</html>`;
+fs.mkdirSync(path.join(SITE_H, 'h'), { recursive: true });
+fs.writeFileSync(path.join(SITE_H, 'h', 'index.html'), H_PAGE);
+const H_PAGE_URL = '/h/';
+let widH = '';
+
+  await ok('a third website owns the heading fixture, registered with its own folder', async () => {
+    const b = await call('websites', { method: 'POST', body: { name: 'Headings fixture', baseUrl: 'https://headings.test', root: SITE_H.split(path.sep).join('/') } });
+    assert.equal(b.status, 201, JSON.stringify(b.json));
+    widH = b.json.website.id;
+    assert.notEqual(widH, widA);
+    const rep = await scan({ site: SITE_H, store: srv.store, storePath: STORE_PATH });
+    assert.equal(rep.website.id, widH);
+    assert.equal(rep.website.matchedBy, 'root');
+    assert.equal(rep.created, 1);
+  });
+
+  await ok('the scan stores the outline in document order — levels, chrome excluded, empty kept', async () => {
+    const rec = srv.store.byUrl(H_PAGE_URL, widH);
+    assert.ok(rec, 'the page is stored under the third website');
+    assert.deepEqual(rec.headings.map((h) => [h.level, h.text]), [
+      [1, 'Certified PET bottles for export'],
+      [2, 'Production lines'],
+      [2, 'Quality control'],
+      [3, 'Laboratory reports'],
+      [3, ''],                                   // <h3></h3> is a real, empty heading
+    ], JSON.stringify(rec.headings));
+    assert.ok(!rec.headings.some((h) => /Site navigation|Contact the sales office/.test(h.text)),
+      'chrome headings (header/footer) are not page structure: ' + JSON.stringify(rec.headings));
+    // The analysed content is text: the outline is stored beside it, never injected into it.
+    assert.doesNotMatch(rec.content || '', /<h[1-6]\b/i, 'no raw HTML may be stored as content');
+    assert.match(rec.content || '', /Certified PET bottles for export/, 'the heading text is still part of the text');
+  });
+
+  await ok('the analyzer now sees one H1 instead of none — and reports the empty heading', async () => {
+    const { runBulkAnalysis } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const bulk = await runBulkAnalysis(srv.store, { websiteId: widH, maxPages: 25 });
+    assert.equal(bulk.analysed.length, 1, JSON.stringify(bulk.skipped.concat(bulk.errors)));
+    const rec = srv.store.byUrl(H_PAGE_URL, widH);
+    assert.ok(rec.analysis, 'the analysis was stored on the record');
+    const rows = rec.analysis.contentAssessments || [];
+    const h1Row = rows.find((r) => r.id === 'h1');
+    assert.ok(h1Row, 'an h1 assessment exists');
+    assert.equal(h1Row.state, 'good', 'h1 row: ' + JSON.stringify(h1Row));
+    assert.equal(h1Row.detail, '1 h1 · 5 headings', 'the count comes from the page: ' + h1Row.detail);
+    // The same fixture proves the opposite direction: the empty heading is NOT hidden.
+    const emptyRow = rows.find((r) => r.id === 'emptyHeadings');
+    assert.equal(emptyRow && emptyRow.state, 'bad', 'an empty heading is reported: ' + JSON.stringify(emptyRow));
+    console.log('       h1 row: ' + JSON.stringify({ state: h1Row.state, detail: h1Row.detail, score: h1Row.score }));
+  });
+
+  await ok('the analysis endpoint uses the stored outline when the editor sends none', async () => {
+    const rec = srv.store.byUrl(H_PAGE_URL, widH);
+    const viaStored = await call('websites/' + widH + '/pages/' + rec.id + '/analysis', { method: 'POST', body: {} });
+    assert.equal(viaStored.status, 200, JSON.stringify(viaStored.json).slice(0, 200));
+    const storedRow = (viaStored.json.contentAssessments || []).find((r) => r.id === 'h1');
+    assert.equal(storedRow && storedRow.state, 'good', 'stored outline: ' + JSON.stringify(storedRow));
+    assert.equal(storedRow.detail, '1 h1 · 5 headings');
+
+    // A request that sends its own headings wins: the editor analyses what is being typed now.
+    const viaRequest = await call('websites/' + widH + '/pages/' + rec.id + '/analysis', {
+      method: 'POST', body: { headings: ['# Only one heading', '## A subheading'] },
+    });
+    const requestRow = (viaRequest.json.contentAssessments || []).find((r) => r.id === 'h1');
+    assert.equal(requestRow && requestRow.state, 'good');
+    assert.equal(requestRow.detail, '1 h1 · 2 headings', 'the request outlined two headings: ' + requestRow.detail);
+  });
+
+  await ok('a record without headings analyses honestly, and a re-scan refreshes it', async () => {
+    const { runBulkAnalysis } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const rec = srv.store.byUrl(H_PAGE_URL, widH);
+    // Simulate a record written by the old importer: text, no outline.
+    await srv.store.put(Object.assign({}, rec, { headings: [] }), { actor: 'legacy', source: 'legacy-import' });
+    assert.deepEqual(srv.store.byUrl(H_PAGE_URL, widH).headings, [], 'the legacy record carries no outline');
+
+    await runBulkAnalysis(srv.store, { websiteId: widH, maxPages: 25, includeAnalysed: true });
+    const legacyRows = (srv.store.byUrl(H_PAGE_URL, widH).analysis.contentAssessments || []);
+    const legacyH1 = legacyRows.find((r) => r.id === 'h1');
+    assert.equal(legacyH1.state, 'missing', 'no outline is reported as missing, never invented: ' + JSON.stringify(legacyH1));
+    assert.equal(legacyH1.detail, '0 h1 · 0 headings');
+
+    // The re-scan is the documented refresh: same page, same id, outline restored, row good again.
+    const idBefore = srv.store.byUrl(H_PAGE_URL, widH).id;
+    const rep = await scan({ site: SITE_H, store: srv.store, storePath: STORE_PATH });
+    assert.ok(rep.updated >= 1, 'the re-scan wrote the record: ' + JSON.stringify({ created: rep.created, updated: rep.updated }));
+    const refreshed = srv.store.byUrl(H_PAGE_URL, widH);
+    assert.equal(refreshed.id, idBefore, 'the page id is stable across a re-scan');
+    assert.equal(refreshed.headings.length, 5, JSON.stringify(refreshed.headings));
+    // The re-scan refreshed the outline, which invalidates the analysis that was computed without
+    // it — so the ordinary bulk run (which skips fresh analyses) picks the page up again.
+    assert.equal(srv.store.get(idBefore).analysisStale, true, 'a refreshed outline makes the stored rows stale');
+    const rerun = await runBulkAnalysis(srv.store, { websiteId: widH, maxPages: 25 });
+    assert.equal(rerun.analysed.length, 1, 'the bulk run re-analysed the refreshed page');
+    const freshH1 = (srv.store.get(idBefore).analysis.contentAssessments || []).find((r) => r.id === 'h1');
+    assert.equal(freshH1.state, 'good', 'after the re-scan: ' + JSON.stringify(freshH1));
+    assert.equal(freshH1.detail, '1 h1 · 5 headings');
+  });
+
   /* ------------------------------------------------------------------ §E SQLite parity */
 
   section('[E] SQLite adapter: the same inventory and adoption behaviour');
@@ -484,6 +616,10 @@ try {
     const listed = await sqlite.selectPages(widA, { limit: 10 });
     assert.equal(listed.total, 5, JSON.stringify(listed.rows.map((r) => r.url)));
     assert.equal(await sqlite.getWebsite(widA).then((w) => w.id), widA, 'the registry survives the adapter');
+    // The heading outline travels through the adapter like any other field (same rows, same shape).
+    const aboutRow = listed.rows.find((r) => r.url === '/about/');
+    assert.ok(Array.isArray(aboutRow.headings) && aboutRow.headings.length >= 1, 'SQLite keeps the outline: ' + JSON.stringify(aboutRow.headings));
+    assert.deepEqual(aboutRow.headings[0], { level: 1, text: 'من نحن | مصنع النيل للبلاستيك' }, JSON.stringify(aboutRow.headings[0]));
 
     const legacy = await sqlite.put({ websiteId: 'site', url: '/about/', title: 'قديم', sourceId: '/about/' }, { actor: 'legacy' });
     assert.equal(legacy.record.websiteId, 'site');

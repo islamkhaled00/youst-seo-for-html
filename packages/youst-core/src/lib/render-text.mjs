@@ -15,6 +15,14 @@ import { normalize } from '../engine/ar.js';
 
 const KILL = /<(script|style|noscript|template|svg|iframe|object|canvas)\b[\s\S]*?<\/\1>/gi;
 const CHROME = 'header, nav, footer, aside, [data-ignore-seo], [role="banner"], [role="navigation"], [role="contentinfo"]';
+// The element names from CHROME, as one regex. A heading inside <header>/<nav>/<footer> is chrome,
+// not page structure: `headingOutline` drops exactly these blocks so it never reports the site's
+// navigation titles as the page's outline (the same set `htmlToText` removes from the text).
+const CHROME_TAGS = CHROME.split(',')
+  .map((x) => x.trim().replace(/^\[|\]$/g, ''))
+  .filter((x) => /^[a-z]+$/.test(x))
+  .join('|');
+const CHROME_BLOCK = new RegExp('<(' + CHROME_TAGS + ')\\b[^>]*>[\\s\\S]*?<\\/\\1>', 'gi');
 
 export function decodeEntities(s) {
   return String(s)
@@ -58,12 +66,15 @@ export function stripHidden(html) {
   return out;
 }
 
+/** Drop structural chrome (header/nav/footer/aside) — the blocks a reader skips. */
+export function dropChrome(html) {
+  return String(html).replace(CHROME_BLOCK, ' ');
+}
+
 export function htmlToText(html, opts = {}) {
   let s = opts.keepHidden ? String(html).replace(KILL, ' ') : stripHidden(html);
-  if (opts.dropChrome !== false) {
-    // structural chrome, when the region itself still contains it
-    s = s.replace(new RegExp('<(' + CHROME.split(',').map((x) => x.trim().replace(/^\[|\]$/g, '')).filter((x) => /^[a-z]+$/.test(x)).join('|') + ')\\b[^>]*>[\\s\\S]*?<\\/\\1>', 'gi'), ' ');
-  }
+  // structural chrome, when the region itself still contains it
+  if (opts.dropChrome !== false) s = dropChrome(s);
   s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li|h[1-6]|tr|section|article)>/gi, '\n');
   s = s.replace(/<[^>]+>/g, ' ');
   s = decodeEntities(s);
@@ -93,4 +104,4 @@ export function measurePage(html) {
   return { pageWords: countWords(visible), pageCharacters: visible.length };
 }
 
-export default { measure, htmlToText, stripHidden, countWords, decodeEntities };
+export default { measure, htmlToText, stripHidden, dropChrome, countWords, decodeEntities };

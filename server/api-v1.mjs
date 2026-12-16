@@ -11,6 +11,8 @@
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
+// Heading outline conversion: the stored `[{level, text}]` → the analyzer's `'## Title'` strings.
+import { headingLines, headingText } from '../packages/youst-core/src/lib/headings.mjs';
 // Pure localisation hint (no assessment code): the editor's own wording for a check id.
 import i18n from '../packages/youst-core/src/engine/i18n.js';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
@@ -747,7 +749,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const b = await body(ctx.req);
     const ifMatch = ctx.req.headers['if-match'];
     const expected = ifMatch ? Number(String(ifMatch).replace(/\D/g, '')) : null;
-    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'slug']);
+    const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'slug', 'headings']);
     if (fields.keyphrases !== undefined) {
       const { normaliseKeyphrases } = await import('../packages/youst-store/src/schema.mjs');
       fields.keyphrases = normaliseKeyphrases(fields.keyphrases, fields.keyphrase != null ? String(fields.keyphrase) : String(rec.keyphrase || ''));
@@ -807,8 +809,11 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const out = await (await import('../packages/youst-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
       content, title: base.title || '', description: base.description || '', slug: base.slug || '',
       keyphrase, keyphrases: Array.isArray(b.keyphrases) ? b.keyphrases : (Array.isArray(rec.keyphrases) ? rec.keyphrases : []),
-      headings: Array.isArray(b.headings) ? b.headings : [],
-      headingsText: b.headings != null ? String(b.headings) : '',
+      // Headings: the request wins (the editor derives them from what the author is typing), and
+      // otherwise the outline the scan stored with the page. Only when neither exists is the list
+      // empty — an empty list says "no headings known", it never invents one from the title.
+      headings: Array.isArray(b.headings) ? b.headings : headingLines(rec.headings),
+      headingsText: b.headings != null ? String(b.headings) : headingText(rec.headings),
       alts: Array.isArray(b.alts) ? b.alts : undefined,
       altText: b.alt != null ? String(b.alt) : '',
       anchors: Array.isArray(b.anchors) ? b.anchors : undefined,

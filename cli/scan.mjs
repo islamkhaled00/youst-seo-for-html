@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent, pickMeta, htmlToText } from '@youst/core';
+import { analyzeIndependent, pickMeta, htmlToText, headingOutline, headingLines, headingText } from '@youst/core';
 
 const SELF = fileURLToPath(import.meta.url);
 const args = process.argv.slice(2);
@@ -102,8 +102,14 @@ async function scanOne(absPath) {
     // drops a 2.0-weight assessment from the score (the audit's D1: 77 on the scan, 43 via the
     // analysis path, for a page that never mentions the keyphrase).
     const lang = langFor(html);
+    // The page's own outline. `htmlToText` flattens `<h1>Title</h1>` into a line, so without this
+    // the structure assessment reports a missing H1 on a page that has one — and this scanner then
+    // disagrees with `youst analyze` about the same file (they must agree: it is the same engine).
+    const outline = headingOutline(html);
     const res = await analyzeIndependent({
       content: htmlToText(html),
+      headings: headingLines(outline),
+      headingsText: headingText(outline),
       keyphrase: keywordFor(html),
       title: meta.title,
       description: meta.description,

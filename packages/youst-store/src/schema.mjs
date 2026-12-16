@@ -7,8 +7,12 @@ import crypto from 'node:crypto';
 export const SCHEMA_VERSION = 1;
 export const ENGINE_VERSION = 'youst-core@1.0.0';
 
-/** Fields whose change makes stored analysis results stale. */
-export const ANALYSIS_INPUTS = ['title', 'description', 'keyphrase', 'slug', 'contentHash'];
+/**
+ * Fields the stored analysis was computed from. A change to any of them — without a new analysis in
+ * the same write — makes the stored numbers stale. `headings` is here because the structure
+ * assessments read the outline: a re-scan that refreshes it must invalidate the rows it produced.
+ */
+export const ANALYSIS_INPUTS = ['title', 'description', 'keyphrase', 'slug', 'contentHash', 'headings'];
 
 export function hashContent(html) {
   return crypto.createHash('sha256').update(String(html)).digest('hex').slice(0, 32);
@@ -60,7 +64,11 @@ export function normaliseRoot(value) {
 /** Fields a caller may set directly; everything else is bookkeeping. */
 export const WRITABLE = ['title', 'description', 'canonical', 'robots', 'keyphrase',
   'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang',
-  'cornerstone', 'locale', 'contentType', 'slug', 'status', 'states', 'url'];
+  'cornerstone', 'locale', 'contentType', 'slug', 'status', 'states', 'url',
+  // The heading outline is page structure the text cannot carry. It is writable so a revision
+  // records it and `changedFields` notices a refresh; it is NOT in ANALYSIS_INPUTS because the
+  // content hash already covers "the markup changed".
+  'headings'];
 
 /**
  * Extra keyphrases are stored beside the primary one, so a record written before this field
@@ -108,6 +116,9 @@ export function emptyRecord(over = {}) {
     locale: null,
     keyphrase: '',
     keyphrases: [],
+    // `[]` means "no headings stored yet", not "a page without headings": a record written before
+    // this field existed has no outline, and callers must extract or re-scan rather than assume.
+    headings: [],
     relatedKeyphrases: [],
     synonyms: [],
     title: null,

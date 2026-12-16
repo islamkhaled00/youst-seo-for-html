@@ -26,7 +26,7 @@ async function siteSettings(store, websiteId, cache) {
   cache.set(websiteId, merged);
   return merged;
 }
-import { measure, htmlToText } from '@youst/core';
+import { measure, htmlToText, headingOutline, headingLines, headingText } from '@youst/core';
 import { analyzeIndependent } from '@youst/core/lib/independent-analysis.mjs';
 import { setHead, valuesFromResolved, h1Of, firstSentence } from './head.mjs';
 
@@ -293,6 +293,10 @@ export async function scan({ site, store, actor = 'cli', website = null, identit
     // Scoped lookup: `/about/` exists on every site, so a global lookup could inherit another
     // website's canonical/sourceId. The page id is derived from websiteId + sourceId anyway.
     const existing = store.byUrl(url, websiteId);
+    // What the crawler sees, stored once: the visible text AND the heading outline. The text alone
+    // cannot say "this is an H1" — `htmlToText` flattens `<h1>Title</h1>` into a line — so a page
+    // with exactly one H1 used to analyse as a page with none (`h1: missing`), a false finding
+    // produced by our own import path. Both fields come from the same HTML on disk.
     const payload = {
       websiteId,
       url,
@@ -301,6 +305,8 @@ export async function scan({ site, store, actor = 'cli', website = null, identit
       contentHash: hash,
       canonical: existing ? existing.canonical : (baseUrl ? baseUrl + url : null),
       sourceId: existing ? existing.sourceId : url,
+      content: htmlToText(html),
+      headings: headingOutline(html),
     };
     const r = await store.put(payload, { actor, source: 'scan' });
     if (r.created) report.created++;
@@ -395,8 +401,15 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
       // The engine implements ar and en only; every other tag is scored with the English rules, so
       // the label says what was actually applied (`languageDeclared` keeps what the page claimed).
       const lang = SUPPORTED_LANGUAGES.has(picked.language) ? picked.language : 'en';
+      // The page's own structure, extracted from the same HTML the text came from. Without it the
+      // structure assessments see an empty heading list and report a missing H1 on a page that has
+      // one. `headings` carries the levels ('## Sub') for the content rows; `headingsText` is the
+      // plain text the keyphrase-in-headings verdict searches.
+      const outline = headingOutline(html);
       const res = await analyzeIndependent({
         content: htmlToText(html),
+        headings: headingLines(outline),
+        headingsText: headingText(outline),
         title: rec.title || head.title,
         description: rec.description || head.description,
         slug: rec.slug || slugOf(url),
@@ -406,6 +419,10 @@ export async function analyze({ site, store, limit = 0, onlyStale = false, actor
         permalink: base ? base + url : url,
       });
       await store.put(Object.assign({}, rec, {
+        // A re-scan or a re-analyze refreshes the outline: the record and the analysis it carries
+        // describe the same markup, and a record written before headings existed gains them here.
+        headings: outline,
+        content: typeof rec.content === 'string' && rec.content ? rec.content : htmlToText(html),
         analysis: {
           engine: res.engine,
           engineVersion: ENGINE_VERSION,
@@ -711,7 +728,23 @@ export async function main(argv = process.argv.slice(2)) {
         await store.close();
         return 2;
       }
-      const rep = await store.importAll(JSON.parse(fs.readFileSync(file, 'utf8')), { mode: String(arg('mode', 'merge')), actor });
+      const payload = JSON.parse(fs.readFileSync(file, 'utf8'));
+      // A dump produced by an exporter that kept the markup in `content` still carries the page's
+      // structure: derive the outline once, so the imported record analyses like a scanned one.
+      // A dump with flattened text has no outline to recover — re-scanning the site is the way to
+      // refresh it (`youst scan`), and the record then analyses with an empty list rather than a
+      // guessed one.
+      let derived = 0;
+      for (const rec of Object.values(payload.pages || {})) {
+        if (!rec || typeof rec !== 'object') continue;
+        if (Array.isArray(rec.headings) && rec.headings.length) continue;
+        const markup = typeof rec.content === 'string' ? rec.content : (typeof rec.html === 'string' ? rec.html : '');
+        if (!/<h[1-6]\b/i.test(markup)) continue;
+        rec.headings = headingOutline(markup);
+        derived++;
+      }
+      if (derived) console.log('headings  : derived for %d imported page(s) from the HTML in the dump', derived);
+      const rep = await store.importAll(payload, { mode: String(arg('mode', 'merge')), actor });
       console.log('imported %d records · %s · website %s (%s)%s',
         rep.imported, rep.mode, resolved.websiteId, resolved.matchedBy, resolved.identityFile ? ' · identity ' + resolved.identityFile : '');
       if (flag('adopt-legacy')) {
