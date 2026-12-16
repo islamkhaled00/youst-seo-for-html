@@ -1,23 +1,28 @@
 {
   "schemaVersion": 1,
+  "commitRoles": {
+    "sourceSha": "690a363c72632d78678f96621ed59fdd7e9fd7b5",
+    "sourceShaNote": "the commit whose tracked tree was packed into these artifacts; it carries the F8 packing fix and its regression gate",
+    "deliveryNote": "release/ is excluded from the source bundle, so the metadata commit that stores these numbers does not change any artifact digest — a file cannot contain the hash of the commit that contains it",
+    "artifactDigests": "see artifacts[].sha256 and CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`"
+  },
   "product": "youst-seo-for-html",
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-16T11:06:02.321Z",
+    "at": "2026-12-16T11:30:34.252Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "m7-parity",
-      "sha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
-      "short": "33c24a5",
-      "dirty": true,
-      "shaRole": "tree packed (see commitRoles.sourceSha)"
+      "sha": "690a363c72632d78678f96621ed59fdd7e9fd7b5",
+      "short": "690a363",
+      "dirty": true
     },
     "rootBundle": {
-      "source": "git archive 33c24a5b07f185f71dfa32c65acbac40c5de3eb0 (tracked files only, materialised outside the working tree)",
-      "commit": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
+      "source": "git archive 690a363c72632d78678f96621ed59fdd7e9fd7b5 (tracked files only, materialised outside the working tree)",
+      "commit": "690a363c72632d78678f96621ed59fdd7e9fd7b5",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -343,10 +348,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive 33c24a5b07f185f71dfa32c65acbac40c5de3eb0 (tracked files only, materialised outside the working tree)",
-      "bytes": 9060192,
-      "sha256": "a82422357b87c5151d253662170d6119da17a91e3af0fedb4eb87507d8a90c1e",
-      "npmIntegrity": "sha512-uBTcZKoGqByGDHImShlf0vgggdd2p9PGbDtIQ0hlV0giZcTLxZplVtgybGWd+cHhf+dZuA8ZGDLIi4QaQL20Pg==",
+      "source": "git archive 690a363c72632d78678f96621ed59fdd7e9fd7b5 (tracked files only, materialised outside the working tree)",
+      "bytes": 9060179,
+      "sha256": "4f315a101333906598610d1f987dba5a40f2a19619e145c1597dc0c12de80b25",
+      "npmIntegrity": "sha512-Qpd/tBrIGsicYEx/dONK964+ewlHBVYGfjIgPF/RugEVjVF5Ym7iwikCy6Iui5ktkdzTav5rEArlms2iNfuGqw==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -505,7 +510,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9381459,
+    "bytes": 9381446,
     "workspace": 11,
     "root": 1
   },
@@ -540,12 +545,5 @@
       "status": "NOT_RUN",
       "note": "run node tools/release/verify-install.mjs --manifest release/MANIFEST.json"
     }
-  },
-  "commitRoles": {
-    "sourceSha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
-    "sourceShaNote": "the commit whose tracked tree was packed into the artifacts below; it carries the F8 fix and its regression gate",
-    "deliveryShaNote": "the manifest names the tree it packed, not the commit that stores this file, because a file cannot contain its own commit hash. release/ is excluded from the source bundle, so the metadata-only commit that ships these numbers does not change any digest — that is why the twelve digests below verify from a fresh checkout.",
-    "artifactDigests": "artifacts[].sha256, mirrored in CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`",
-    "distinction": "source SHA = code packed · delivery commit = the metadata commit · artifact sha256 = what a consumer verifies"
   }
 }

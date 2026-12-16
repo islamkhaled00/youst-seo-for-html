@@ -4,7 +4,7 @@
     "product": "youst-seo-for-html",
     "version": "0.1.0",
     "candidate": true,
-    "sourceSha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
+    "sourceSha": "690a363c72632d78678f96621ed59fdd7e9fd7b5",
     "deliverySha": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
     "ci": {
       "run": 49777994303,
@@ -223,13 +223,13 @@
     },
     {
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "bytes": 9060192,
-      "sha256": "a82422357b87c5151d253662170d6119da17a91e3af0fedb4eb87507d8a90c1e"
+      "bytes": 9060179,
+      "sha256": "4f315a101333906598610d1f987dba5a40f2a19619e145c1597dc0c12de80b25"
     }
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9381459
+    "bytes": 9381446
   },
   "requiredOwnerApprovals": [
     "merge m7-parity into main",
@@ -238,5 +238,22 @@
     "external deployment",
     "any licensing or commercial-edition change",
     "produce the release signature"
-  ]
+  ],
+  "independentConfirmation": {
+    "session": "S22 re-audit",
+    "branch": "hermes/s22-reaudit",
+    "commit": "302b42f",
+    "baseSha": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
+    "verdictAtThatSha": "clean",
+    "evidence": [
+      "12/12 artifact digests reproduced; root bundle f43ccf61 equal to committed",
+      "test:all exit 0, 63 blocks, 915 check lines",
+      "CI 49777994303 = 7/7 jobs",
+      "sbom --check 0, parity --check 0",
+      "F8 fix and gate present inside the source bundle",
+      "0 signature-shaped files",
+      "installed copy: 32/72/35 exports, wasm 223e0f87, 0 yoastseo, no Rust needed"
+    ],
+    "note": "Two documentation/metadata commits after that SHA rebuilt the root artifact once from the final tree; the 11 packable packages are unchanged. Linux rebuild of the new packing was not re-measured (Docker unavailable) and is listed as unverified."
+  }
 }
