@@ -884,6 +884,275 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     };
   });
 
+  /* ---- content intelligence + internal links: read-only UI adapters ---- */
+  //
+  // `packages/youst-core/src/lib/content-intel.mjs` is the product's content analyser and
+  // `content-intel-report.mjs` is its own report layer (rows in the product's state vocabulary).
+  // Neither had an HTTP surface, so the dashboard had nothing real to render for either section.
+  // These two routes expose exactly what those modules return over the stored page records, and
+  // add nothing: no crawl, no fetch, no model, no number this server did not receive.
+  //
+  // What is deliberately absent is stated in each response (`graph`, `limits`, the `needs_*`
+  // rows) instead of being returned as a zero: a metric the product cannot compute is named,
+  // never approximated. The seam and its reasons: docs/UI-CONTENT-LINKS.md.
+
+  /** Pages one content-intel pass reads. Reported in the response, never applied silently. */
+  const CONTENT_INTEL_MAX_PAGES = 200;
+
+  /** The stored pages of one website, tenant-scoped, with the read cap reported. */
+  async function readSitePages(ctx, wid) {
+    const { loadSitePages } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const rows = await loadSitePages(store, orgIdsOf(ctx), wid, { max: CONTENT_INTEL_MAX_PAGES + 1 });
+    return { rows: rows.slice(0, CONTENT_INTEL_MAX_PAGES), truncated: rows.length > CONTENT_INTEL_MAX_PAGES };
+  }
+
+  /** Rows per state, in the five states the content module defines. */
+  function stateCounts(rows) {
+    const out = { rows: rows.length, confirmed: 0, heuristic: 0, needs_site: 0, not_applicable: 0, unsupported: 0 };
+    for (const r of rows) if (r && out[r.state] !== undefined) out[r.state]++;
+    return out;
+  }
+
+  /**
+   * The path a stored URL names, folded the way `content-intel.mjs` folds it (keyOfUrl):
+   * pathname only, decoded, `/index.html` -> `/`, no trailing slash. Two stored URLs that differ
+   * by a trailing slash or an index page are the same page — one rule, in both places.
+   */
+  function linkKey(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    let pathname;
+    try { pathname = new URL(raw, 'https://youst.invalid/').pathname; } catch { pathname = raw.split('#')[0].split('?')[0]; }
+    let out = pathname;
+    try { out = decodeURIComponent(out); } catch { /* keep the encoded form */ }
+    return out.replace(/\/index\.html?$/i, '/').replace(/\/+$/, '') || '/';
+  }
+
+  add('GET', 'websites/:wid/content-intel', 'metadata.read', async (ctx, p) => {
+    await api.websiteScope(ctx, p.wid, 'metadata.read');
+    const { rows, truncated } = await readSitePages(ctx, p.wid);
+    const ci = await import('../packages/youst-core/src/lib/content-intel.mjs');
+    const report = await import('../packages/youst-core/src/lib/content-intel-report.mjs');
+
+    // What the stored records actually carry. A page with no stored `content` is not dropped:
+    // the module then says which check could not run, and that sentence is what the UI shows.
+    const stored = rows.map((r) => ({
+      id: r.id,
+      url: String(r.url || r.sourceId || ''),
+      title: String(r.title || ''),
+      description: String(r.description || ''),
+      keyphrase: String(r.keyphrase || ''),
+      contentType: r.contentType || 'page',
+      content: typeof r.content === 'string' ? r.content : '',
+    }));
+    const withContent = stored.filter((s) => s.content.trim()).length;
+
+    // Site-wide rows over the same pages. The link inventory is not stored (see the links route),
+    // so `site/orphan-pages` and `site/cornerstone-hints` come back needs_site — never a zero.
+    const site = report.reportSite(
+      stored.map(({ url, title, description, content }) => ({ url, title, description, content })),
+    );
+
+    const pages = stored.map((s) => {
+      const rep = report.reportPage(
+        { url: s.url, title: s.title, description: s.description, content: s.content },
+        { keyphrase: s.keyphrase },
+      );
+      const cov = rep.coverage || {};
+      return {
+        id: s.id,
+        url: s.url,
+        title: s.title,
+        contentType: s.contentType,
+        keyphrase: s.keyphrase,
+        // false when the module fell back to a phrase it derived from the text itself
+        keyphraseSupplied: Boolean(s.keyphrase),
+        hasContent: Boolean(s.content.trim()),
+        state: rep.state,
+        lang: rep.lang,
+        inventory: rep.inventory,
+        coverage: {
+          primaryPhrase: cov.primaryPhrase == null ? null : cov.primaryPhrase,
+          covered: cov.covered || 0,
+          paragraphs: cov.paragraphs || 0,
+          pct: typeof cov.pct === 'number' ? cov.pct : null,
+          sections: Array.isArray(cov.sections) ? cov.sections : [],
+        },
+        terms: rep.terms.slice(0, 8),
+        phrases: rep.phrases.slice(0, 5),
+        topics: rep.topics.slice(0, 5),
+        repeats: { count: rep.repeats.length, pairs: rep.repeats.slice(0, 10) },
+        // The measured payload stays in the arrays above, so a row carries no duplicated data.
+        rows: rep.rows.map(({ items, ...row }) => row),
+        counts: stateCounts(rep.rows),
+      };
+    });
+
+    return {
+      websiteId: p.wid,
+      engine: report.ENGINE,
+      source: {
+        storage: 'stored page records',
+        fields: report.READ_FIELDS,
+        pages: stored.length,
+        withContent,
+        truncated,
+        keyphrase: 'the page record\'s own keyphrase when it has one, otherwise the strongest phrase the module derived',
+      },
+      state: site.state,
+      counts: stateCounts(pages.reduce((acc, x) => acc.concat(x.rows), site.rows)),
+      site: {
+        state: site.state,
+        pages: site.pages,
+        usablePages: site.usablePages,
+        duplicateTitles: site.duplicateTitles,
+        duplicateDescriptions: site.duplicateDescriptions,
+        duplicateContent: site.duplicateContent,
+        nearDuplicateContent: site.nearDuplicateContent,
+        similarContent: site.similarContent,
+        cannibalization: site.cannibalization,
+        orphans: site.orphans,
+        cornerstone: site.cornerstone,
+        termDocumentFrequency: site.termDocumentFrequency,
+        rows: site.rows,
+      },
+      pages,
+      states: ci.STATES,
+      limits: { content: ci.LIMITS, technical: ci.TECH_LIMITS },
+    };
+  });
+
+  add('GET', 'websites/:wid/links', 'metadata.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    const { rows, truncated } = await readSitePages(ctx, p.wid);
+    const { validateHreflang, TECH_LIMITS } = await import('../packages/youst-core/src/lib/content-intel.mjs');
+
+    const siteHost = (() => {
+      const base = String(settings.baseUrl || siteRec.baseUrl || '');
+      try { return base ? new URL(base).hostname.toLowerCase() : ''; } catch { return ''; }
+    })();
+
+    const inventory = new Map();
+    for (const r of rows) {
+      const k = linkKey(r.url || r.sourceId);
+      if (k) inventory.set(k, r.id);
+    }
+
+    /**
+     * Where a stored canonical points, from stored records only:
+     *   missing            — the record keeps no canonical
+     *   self               — it names the page it sits on
+     *   in_inventory       — another stored page of this site
+     *   outside_inventory  — this site's path, but no stored page answers it
+     *   external           — another host (a cross-domain canonical)
+     *   invalid            — it cannot be read as a URL
+     */
+    function canonicalStatus(canonical, selfUrl) {
+      if (!canonical) return 'missing';
+      let resolved;
+      try {
+        resolved = new URL(canonical, 'https://youst.invalid' + (selfUrl.startsWith('/') ? selfUrl : '/' + selfUrl));
+      } catch {
+        return 'invalid';
+      }
+      const host = resolved.hostname.toLowerCase();
+      const siteRelative = host === 'youst.invalid';
+      if (!siteRelative && siteHost && host !== siteHost) return 'external';
+      if (!siteRelative && !siteHost) return 'external';
+      const key = linkKey(canonical);
+      if (!key) return 'invalid';
+      if (key === linkKey(selfUrl)) return 'self';
+      return inventory.has(key) ? 'in_inventory' : 'outside_inventory';
+    }
+
+    const pages = rows.map((r) => {
+      const url = String(r.url || r.sourceId || '');
+      const canonical = String(r.canonical || '');
+      const alternates = Array.isArray(r.hreflang) ? r.hreflang : [];
+      const hreflang = validateHreflang(alternates, { selfUrl: url, pageLang: String(r.locale || '') });
+      const storedRow = (r.analysis && Array.isArray(r.analysis.seo) ? r.analysis.seo : []).find((x) => x && x.id === 'links') || null;
+      return {
+        id: r.id,
+        url,
+        title: String(r.title || ''),
+        canonical: canonical || null,
+        canonicalStatus: canonicalStatus(canonical, url),
+        previousUrls: Array.isArray(r.historicalUrls) ? r.historicalUrls.length : 0,
+        hreflang: {
+          state: hreflang.state,
+          entries: hreflang.entries.length,
+          problems: hreflang.problems,
+          rows: alternates.length
+            ? hreflang.findings.map((f) => ({ id: f.id, state: f.state, detail: f.detail, recommendation: f.recommendation, limitation: f.limitation }))
+            : [],
+        },
+        // The product's own verdict about this page's link inventory, exactly as stored: an
+        // analysis that saw the HTML counts the links; an editor-only analysis says needs_site.
+        // The text is the engine's, not a number this server parsed out of a sentence.
+        stored: storedRow
+          ? {
+            state: storedRow.state || null,
+            rating: storedRow.rating || null,
+            text: String(storedRow.text || storedRow.detail || ''),
+            source: storedRow.source || null,
+          }
+          : null,
+      };
+    });
+
+    const tally = (key) => pages.filter((x) => x.canonicalStatus === key).length;
+    const withAlternates = pages.filter((x) => x.hreflang.entries > 0);
+    const seen = pages.filter((x) => x.stored && x.stored.state);
+    return {
+      websiteId: p.wid,
+      source: {
+        storage: 'stored page records',
+        fields: ['url', 'canonical', 'hreflang', 'historicalUrls', 'locale', 'analysis.seo[links]'],
+        pages: rows.length,
+        truncated,
+        siteHost: siteHost || null,
+      },
+      summary: {
+        pages: rows.length,
+        canonical: {
+          missing: tally('missing'),
+          self: tally('self'),
+          inInventory: tally('in_inventory'),
+          outsideInventory: tally('outside_inventory'),
+          external: tally('external'),
+          invalid: tally('invalid'),
+        },
+        hreflang: {
+          pagesWithAlternates: withAlternates.length,
+          entries: withAlternates.reduce((n, x) => n + x.hreflang.entries, 0),
+          problems: pages.reduce((n, x) => n + x.hreflang.problems.length, 0),
+        },
+        storedLinkVerdicts: {
+          analysed: seen.length,
+          needsSite: seen.filter((x) => x.stored.state === 'needs_site').length,
+          unanalysed: pages.length - seen.length,
+        },
+      },
+      // The internal link graph is not available from stored records. This block is the honest
+      // statement of why and of what would make it computable — no count here stands in for an
+      // unknown number, and no chart is drawn from nothing.
+      graph: {
+        state: 'needs_site',
+        available: false,
+        metrics: ['outbound-internal', 'inbound-internal', 'orphan-pages', 'broken-internal-targets'],
+        reason: 'no stored page record carries its internal links: the record keeps url, canonical, hreflang and the analysed text, and that text is stored without its anchors',
+        needs: [
+          'per-page anchors with their hosts — the shape content.rs `link_assess` and content-intel `countLinks` consume',
+          'the editor sends anchors and hosts to POST /websites/:wid/pages/:pid/analysis, but the stored record does not keep them',
+          'a scan of the built HTML has the same anchors; importing that inventory into the store would make this section computable',
+        ],
+        limits: TECH_LIMITS,
+      },
+      pages,
+    };
+  });
+
   add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'revision.read');
     const rec = tenantCapable()

@@ -16,8 +16,10 @@ import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAboutRouteImport } from './routes/_authenticated/about'
+import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated/content'
 import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated/editor'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
+import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedPagesIndexRouteImport } from './routes/_authenticated/pages/index'
@@ -59,6 +61,11 @@ const AuthenticatedAboutRoute = AuthenticatedAboutRouteImport.update({
   path: '/about',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
+  id: '/content',
+  path: '/content',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedEditorRoute = AuthenticatedEditorRouteImport.update({
   id: '/editor',
   path: '/editor',
@@ -70,6 +77,11 @@ const AuthenticatedIntegrationsRoute =
     path: '/integrations',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLinksRoute = AuthenticatedLinksRouteImport.update({
+  id: '/links',
+  path: '/links',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRevisionsRoute = AuthenticatedRevisionsRouteImport.update({
   id: '/revisions',
   path: '/revisions',
@@ -111,8 +123,10 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/about': typeof AuthenticatedAboutRoute
+  '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
+  '/links': typeof AuthenticatedLinksRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/pages/$pageId': typeof AuthenticatedPagesPageIdRoute
@@ -126,8 +140,10 @@ export interface FileRoutesByTo {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/about': typeof AuthenticatedAboutRoute
+  '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
+  '/links': typeof AuthenticatedLinksRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/': typeof AuthenticatedIndexRoute
@@ -144,8 +160,10 @@ export interface FileRoutesById {
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
   '/_authenticated/about': typeof AuthenticatedAboutRoute
+  '/_authenticated/content': typeof AuthenticatedContentRoute
   '/_authenticated/editor': typeof AuthenticatedEditorRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
+  '/_authenticated/links': typeof AuthenticatedLinksRoute
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
@@ -163,8 +181,10 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/about'
+    | '/content'
     | '/editor'
     | '/integrations'
+    | '/links'
     | '/revisions'
     | '/settings'
     | '/pages/$pageId'
@@ -178,8 +198,10 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/about'
+    | '/content'
     | '/editor'
     | '/integrations'
+    | '/links'
     | '/revisions'
     | '/settings'
     | '/'
@@ -195,8 +217,10 @@ export interface FileRouteTypes {
     | '/(errors)/404'
     | '/(errors)/500'
     | '/_authenticated/about'
+    | '/_authenticated/content'
     | '/_authenticated/editor'
     | '/_authenticated/integrations'
+    | '/_authenticated/links'
     | '/_authenticated/revisions'
     | '/_authenticated/settings'
     | '/_authenticated/'
@@ -265,6 +289,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAboutRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/content': {
+      id: '/_authenticated/content'
+      path: '/content'
+      fullPath: '/content'
+      preLoaderRoute: typeof AuthenticatedContentRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/editor': {
       id: '/_authenticated/editor'
       path: '/editor'
@@ -277,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations'
       fullPath: '/integrations'
       preLoaderRoute: typeof AuthenticatedIntegrationsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/links': {
+      id: '/_authenticated/links'
+      path: '/links'
+      fullPath: '/links'
+      preLoaderRoute: typeof AuthenticatedLinksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/revisions': {
@@ -326,8 +364,10 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAboutRoute: typeof AuthenticatedAboutRoute
+  AuthenticatedContentRoute: typeof AuthenticatedContentRoute
   AuthenticatedEditorRoute: typeof AuthenticatedEditorRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
+  AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
@@ -339,8 +379,10 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAboutRoute: AuthenticatedAboutRoute,
+  AuthenticatedContentRoute: AuthenticatedContentRoute,
   AuthenticatedEditorRoute: AuthenticatedEditorRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
+  AuthenticatedLinksRoute: AuthenticatedLinksRoute,
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
