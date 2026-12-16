@@ -1,521 +1,242 @@
 {
-  "report": {
-    "schema": "youst-audit-report/1",
-    "session": "S20",
-    "kind": "final independent audit",
-    "auditor": "independent (did not author the code)",
-    "generatedAt": "2026-12-15T18:08:55Z",
-    "commit": "a8c79479ece6a357b9382b41e24c418d3651614d",
-    "commitShort": "a8c7947",
-    "branch": "m7-parity",
-    "auditBranch": "hermes/s20-final-audit",
-    "worktree": "E:/tmp/wt-s20",
-    "freshCheckout": "git worktree add E:/tmp/wt-s20 -b hermes/s20-final-audit origin/m7-parity",
-    "environment": {
-      "os": "Windows 10",
-      "node": "v24.14.0",
-      "npm": "11.9.0",
-      "linuxRecheck": {
-        "image": "node:24",
-        "node": "v24.24.0",
-        "python": "3.11",
-        "rust": "1.100.1 (when installed)"
-      }
+  "schemaVersion": 2,
+  "release": {
+    "product": "youst-seo-for-html",
+    "version": "0.1.0",
+    "candidate": true,
+    "sourceSha": "46b67c75f834767f5b328a11005fbff316796359",
+    "deliverySha": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
+    "ci": {
+      "run": 49777994303,
+      "jobs": "7/7 success",
+      "commit": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad"
     }
   },
-  "verdict": "blocked",
-  "verdictReason": "Two shipped packages cannot be imported from an installed copy (F1, F2) and the release gate npm run test:all fails on Linux -- CI on a8c7947 is red in both unit jobs (F3, F4); the committed SBOM is platform-specific and the root source-bundle digest is not reproducible from the commit (F5).",
-  "ci": {
-    "runAtAuditedCommit": {
-      "id": 49592144296,
-      "url": "https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49592144296",
-      "sha": "a8c7947",
-      "conclusion": "failure",
-      "jobsTotal": 7,
-      "jobsSuccess": 5,
-      "jobsFailed": [
-        "unit + integration (node 22)",
-        "unit + integration (node 24)"
-      ],
-      "failingStep": "npm run test:all"
-    },
-    "greenerEarlierRuns": [
-      {
-        "id": 49557625593,
-        "sha": "8b01fdc",
-        "branch": "m7-parity",
-        "conclusion": "success"
-      },
-      {
-        "id": 49562102560,
-        "sha": "75dac9d",
-        "branch": "m7-parity",
-        "conclusion": "success"
-      },
-      {
-        "id": 49590057254,
-        "sha": "87cdb9d",
-        "branch": "hermes/s19-packaging",
-        "conclusion": "success"
-      },
-      {
-        "id": 49577546594,
-        "sha": "fa2d8be",
-        "branch": "hermes/s19-security-docs",
-        "conclusion": "success"
-      },
-      {
-        "id": 49579464367,
-        "sha": "d98143f",
-        "branch": "hermes/s19-security-docs",
-        "conclusion": "success"
-      }
-    ],
-    "whyEarlierRunsWereGreen": "No commit before a8c7947 wires test:m11-packaging / test:m11-security into test:all (package.json check at 8b01fdc, 87cdb9d, fa2d8be -> 0 occurrences; at a8c7947 -> 2). The two S19 suites had never executed on a Linux runner.",
-    "logAccess": "GET /repos/.../actions/jobs/<id>/logs -> HTTP 403 without a token; root cause established by reproduction, not by reading the CI log."
+  "verdict": "clean_for_release_candidate",
+  "verdictScope": "Technical release-candidate readiness on the shipped tree. It is NOT a statement of full external production acceptance: GitHub App live installation, Search Console, PSI/CrUX field data, IndexNow submission, PostgreSQL-on-customer-host and cryptographic signing were not executed here and remain BLOCKED/PENDING (see blockers).",
+  "signing": {
+    "status": "PENDING",
+    "signed": false,
+    "statement": "This release is UNSIGNED. Only SHA-256 checksums are provided (release/CHECKSUMS.txt). A detached signature must be produced by the owner with an owner-controlled key before publication."
   },
-  "checks": [
-    {
-      "id": "R1",
-      "requirement": "clean npm ci + full test:all",
-      "command": "npm ci --no-audit --no-fund && npm run test:all",
-      "result": "npm ci: added 103 packages in 26s (exit 0). Windows: test:all exit 0, 62 suites, 878 check lines. Linux node:24 container: test:all exit 1 at tests/m11-security-artifacts.test.mjs.",
-      "status": "fail"
-    },
-    {
-      "id": "R2",
-      "requirement": "mandatory inventory reachable",
-      "command": "node tests/m7-ci-inventory.test.mjs && node E:/tmp/audit/inventory-independent.mjs",
-      "result": "ALL 51 M7 CI INVENTORY CHECKS PASSED; independent checker: 12/12 reachable (m7-wasm -> ci job rust; m7-keyphrase-persistence -> ci job postgres; 10 via test:all).",
-      "status": "pass"
-    },
-    {
-      "id": "R3",
-      "requirement": "runtime independence from yoastseo",
-      "command": "grep yoastseo in manifests/lockfile/node_modules/bundle + fresh-process analysis",
-      "result": "0 in package.json, package-lock.json, node_modules, dist/youst-engine.js; fresh process: engine rust-wasm, scoring.source rust-score, distribution.engine rust-wasm.",
-      "status": "pass"
-    },
-    {
-      "id": "R4",
-      "requirement": "CLI and API agree on the same page",
-      "command": "node cli/scan.mjs + POST /api/v1/websites/:wid/pages/:pid/analysis (cli-api-consistency.mjs, 3 pages, EN+AR)",
-      "result": "seo 82/59/81 identical, readability 40 identical, distribution even/missing/even identical; 0 disagreements.",
-      "status": "pass"
-    },
-    {
-      "id": "R5",
-      "requirement": "Arabic and English",
-      "command": "node tests/m7-locale-handling.test.mjs; npm run test:m7-scan-locale; npx playwright test tests/browser/m7-distribution.spec.mjs",
-      "result": "18/18 locale; 29/29 scan-locale; 18/18 browser (real Chromium, EN + AR).",
-      "status": "pass"
-    },
-    {
-      "id": "R6",
-      "requirement": "persistence and revisions",
-      "command": "node tests/m7-keyphrase-persistence.test.mjs",
-      "result": "18/18 (9 JSON + 9 SQLite). PostgreSQL SKIPPED locally by design; CI-verified by job 'real postgres' (success at a8c7947).",
-      "status": "pass",
-      "note": "PostgreSQL is CI-only evidence; no local run, nothing faked."
-    },
-    {
-      "id": "R7",
-      "requirement": "M9 / M8 / M10 suites",
-      "command": "npm run test:m9-multisite; test:m8-github-app; test:m10-integrations; test:m10-sitemaps",
-      "result": "20/20 M9; 41/41 M8; 41 M10 integrations; 26 M10 sitemaps+robots. External provider acceptance BLOCKED (docs/EXTERNAL-CREDENTIALS.md).",
-      "status": "pass",
-      "externalBlockers": [
-        "m8_live_github_app",
-        "m10_gsc",
-        "m10_psi_crux",
-        "m10_indexnow"
-      ]
-    },
-    {
-      "id": "R8",
-      "requirement": "packaging verified from an install outside the repo",
-      "command": "node tools/release/build.mjs --out E:/tmp/audit/dist ... ; npm install <11 tarballs> in a fresh project; node E:/tmp/audit/install-verify.mjs",
-      "result": "12 tarballs built; 11/12 byte-identical to committed CHECKSUMS; install outside repo OK; wasm 167185 B sha256 223e0f87...6988b matches; no yoastseo; analyzer runs with cargo/rustc stripped (seo 66/40/even, deterministic); @youst/core imports; @youst/integrations and @youst/github throw ERR_MODULE_NOT_FOUND.",
-      "status": "fail",
-      "findings": [
-        "F1",
-        "F2",
-        "F5"
-      ]
-    },
-    {
-      "id": "R9",
-      "requirement": "data lifecycle",
-      "command": "node tests/m11-data-lifecycle.test.mjs",
-      "result": "20/20 (init, upgrade, backup, restore, rollback, uninstall --purge leaves customer files byte-identical, readiness); PostgreSQL path CI-bound.",
-      "status": "pass"
-    },
-    {
-      "id": "R10",
-      "requirement": "security artifacts",
-      "command": "npm run test:m2-security/:m2-auth/:m2-contract/:m6-row18; npm audit --omit=dev; node scripts/secret-scan.mjs; node tests/m11-security-artifacts.test.mjs; sha256sum -c",
-      "result": "26/18/3/10 pass; audit 2 vulns (1 high postcss via devDep next, 1 moderate), 0 critical; secret scan 0 findings over 427 files; SBOM parses (CycloneDX 1.5, 171 components) but --check is stale on Linux; checksums verify 12/12; no signature-shaped file, signing PENDING.",
-      "status": "fail",
-      "findings": [
-        "F3"
-      ]
-    },
-    {
-      "id": "R11",
-      "requirement": "performance and wasm size",
-      "command": "node perf.mjs (installed @youst/core, 250 iterations, 1790-word page)",
-      "result": "cold 13.04 ms; p50 1.85 ms, p95 3.25 ms, p99 4.64 ms; wasm 167185 B (163.3 KiB), gzip 71364 B (69.7 KiB), brotli 61375 B -> under the 300 KiB budget.",
-      "status": "pass"
-    }
-  ],
   "blockers": [
     {
       "id": "F1",
-      "severity": "blocking",
-      "class": "product defect",
-      "package": "@youst/integrations",
-      "file": "packages/youst-integrations/src/vault.mjs:23",
-      "reproduction": "fresh project outside the repo: npm install ../dist/youst-*.tgz ; node --input-type=module -e \"await import('@youst/integrations')\"",
-      "observed": "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<install>/node_modules/@youst/youst-auth/src/mfa.mjs' imported from <install>/node_modules/@youst/integrations/src/vault.mjs",
-      "cause": "sibling imported by a monorepo-relative path '../../youst-auth/src/mfa.mjs'; no dependency declared",
-      "fixDirection": "import via the package specifier (@youst/auth/mfa) and declare the dependency; same for every sibling import"
+      "title": "installed packages could not import their siblings",
+      "status": "closed",
+      "evidence": "@youst/core 32, @youst/integrations 72, @youst/github 35 exports resolved from a project outside the repo; 0 relative cross-package specifiers"
     },
     {
       "id": "F2",
-      "severity": "blocking",
-      "class": "product defect",
-      "package": "@youst/github",
-      "files": [
-        "packages/youst-github/src/metadata.mjs:23",
-        "packages/youst-github/src/workflow.mjs:26"
-      ],
-      "reproduction": "node --input-type=module -e \"await import('@youst/github')\" (same fresh install)",
-      "observed": "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '<install>/node_modules/@youst/youst-core/src/engine/patch.js' imported from <install>/node_modules/@youst/github/src/metadata.mjs",
-      "cause": "sibling imported by monorepo-relative path; workflow.mjs has a second one that fails at PR time",
-      "fixDirection": "import @youst/core/lib/patch and @youst/core/lib/independent-analysis; declare @youst/core as a dependency"
+      "title": "@youst/github relative import of @youst/core",
+      "status": "closed",
+      "evidence": "same install; metadata helper exports 10 and proposeMetadata works"
     },
     {
       "id": "F3",
-      "severity": "blocking",
-      "class": "release gate / CI",
-      "suite": "tests/m11-security-artifacts.test.mjs",
-      "reproduction": "docker run node:24 on `git archive a8c7947`, npm ci, npm run test:all -> exit 1; node scripts/sbom.mjs --check -> 'sbom ... is stale'",
-      "observed": "AssertionError [ERR_ASSERTION]: sbom: sbom/youst-sbom.cdx.json is stale — run: node scripts/sbom.mjs (tests/m11-security-artifacts.test.mjs:187)",
-      "cause": "scripts/sbom.mjs reads licences from the installed tree, so platform-optional packages (@esbuild/win32-x64 vs @esbuild/linux-x64, @next/swc-*, @img/sharp-*, @emnapi/runtime) contribute a licences block on one platform only; the committed SBOM can only be current on the OS that generated it (win32)",
-      "evidence": "CI run 49592144296 @ a8c7947: 'unit + integration (node 22)' and '(node 24)' both fail at npm run test:all"
+      "title": "SBOM depended on the build platform",
+      "status": "closed",
+      "evidence": "generated from package-lock.json; --check exit 0 on Windows and Linux, byte-identical output"
     },
     {
       "id": "F4",
-      "severity": "blocking",
-      "class": "release gate",
-      "suite": "tests/m11-packaging.test.mjs",
-      "reproduction": "docker run node:24 WITHOUT rust on the a8c7947 tree, npm run test:all -> exit 1",
-      "observed": "failed checks: cargo/rustc exist on the normal PATH (so the strip is meaningful) — tools/release/verify-install.mjs:300, consumed by tests/m11-packaging.test.mjs:200",
-      "cause": "the gate asserts an environment property (a Rust toolchain on the certifying machine) that the product does not require; it passes only where cargo happens to exist (GitHub runners ship 1.100.1, this Windows host has a rustup shim)",
-      "fixDirection": "record 'rust absent before the check' as a skip instead of a failure, or assert only the post-strip state"
+      "title": "release verification demanded Rust",
+      "status": "closed",
+      "evidence": "verify-install passes with cargo/rustc unresolvable; test:all green in a Rust-free node:24 container"
     },
     {
       "id": "F5",
-      "severity": "blocking",
-      "class": "artifact integrity",
-      "artifact": "dist/youst-seo-for-html-0.1.0.tgz",
-      "reproduction": "rebuild all 12 tarballs from a fresh a8c7947 checkout and compare sha256 to release/CHECKSUMS.txt",
-      "observed": "11/12 identical; root bundle dd56232e515e86737f2eca29c0f73f3fe28427b8f4bd2695d0f7d75934b03e49 != committed 68def739ee047b7ea29497d76f1292c13f014bbc67c0ee83ae64397a67b41a16; MANIFEST build.git.sha is 7d09710, not a8c7947",
-      "cause": "the root bundle is a source snapshot of the worktree, and release/dist/*.tgz is git-ignored, so the committed digest cannot be reproduced from the commit",
-      "fixDirection": "rebuild and re-commit MANIFEST/CHECKSUMS at the release commit (and state that the root bundle is a source snapshot, not a verified runtime artifact)"
-    }
-  ],
-  "observations": [
-    {
-      "id": "O1",
-      "text": "npm audit --omit=dev: 2 vulnerabilities (1 moderate next, 1 high postcss <=8.5.22 via the devDependency next@15.5.29), 0 critical; documented as accepted in docs/M11-ACCEPTANCE.md 2.1; CI gates on --audit-level=critical."
+      "title": "root source bundle not reproducible",
+      "status": "closed",
+      "evidence": "packed from git archive with core.autocrlf=false/core.eol=lf; 12/12 digests on rebuild"
     },
     {
-      "id": "O2",
-      "text": "test:overrides / test:scan / test:server / test:py depend on the Windows fixture path E:/_youst_site_out; on Linux runners they skip (overrides prints 'skip: E:/_youst_site_out missing') and exit 0 — a green tick without coverage on CI."
+      "id": "F6",
+      "title": "SBOM gate used npm's version-dependent counts",
+      "status": "closed",
+      "evidence": "assertion compares the SBOM set to the lockfile's unique name@version set; 21/21 on npm 10 and npm 11; mutation-tested both directions"
     },
     {
-      "id": "O3",
-      "text": "server/ is not packaged, so a tarball-only install has no HTTP API process (documented in release/README.md)."
+      "id": "F7",
+      "title": "release metadata was built at an older commit",
+      "status": "closed",
+      "evidence": "regenerated at the tip; sha256sum -c 12/12"
     },
     {
-      "id": "O4",
-      "text": "m6-installer prints 'NOT VERIFIED: rollback — no backup was created by this install path' and exits 0; the installer lifecycle suite covers rollback (7/7)."
+      "id": "F8",
+      "title": "shipped tarballs embedded CRLF (10/12 differed from a Linux rebuild)",
+      "status": "closed",
+      "evidence": "workspace packages packed from the canonical LF tree; 530 text entries across 12 artifacts contain 0 CRLF; byte-level regression gate added and mutation-tested (14/15, exit 1 when CRLF reintroduced)"
     },
     {
-      "id": "O5",
-      "text": "Release signing is PENDING and no signature-shaped file exists anywhere in the tree (verified by find/git ls-files for *.sig, *.asc, *.p7s, PGP blocks)."
-    }
-  ],
-  "notVerified": [
-    {
-      "item": "CI job logs of the two failing unit jobs",
-      "why": "GET /actions/jobs/<id>/logs -> 403 without a token"
-    },
-    {
-      "item": "real PostgreSQL (adapter, migration, pg_dump backup/restore, RLS, tenant isolation)",
-      "why": "no server on 127.0.0.1:5432; CI job 'real postgres' is green at this commit"
-    },
-    {
-      "item": "cargo fmt / clippy / cargo test locally",
-      "why": "rustup has no installed toolchain on this host; the CI job 'rust' is green at this commit and the wasm boundary suite was run against the shipped artifact (6/6)"
-    },
-    {
-      "item": "M8 GitHub App and M10 GSC/PSI/CrUX/IndexNow live acceptance",
-      "why": "no external credentials (docs/EXTERNAL-CREDENTIALS.md)"
-    },
-    {
-      "item": "release signature",
-      "why": "no signing key exists"
-    },
-    {
-      "item": "test:m6-next / test:m6-express",
-      "why": "CI-only steps; they never ran at a8c7947 because test:all failed earlier in the job"
+      "id": "F9",
+      "title": "metadata committed together with a code change",
+      "status": "closed",
+      "evidence": "rebuilt from a clean tree at 46b67c7; rebuilding at 8ce94d9 yields a byte-identical CHECKSUMS.txt"
     }
   ],
   "externalBlockers": [
     {
-      "id": "m8_live_github_app",
-      "needs": "GITHUB_APP_ID, private key, GITHUB_WEBHOOK_SECRET, sandbox installation",
-      "doc": "docs/EXTERNAL-CREDENTIALS.md#1"
+      "id": "X1",
+      "title": "GitHub App live acceptance",
+      "status": "BLOCKED",
+      "requires": "docs/EXTERNAL-CREDENTIALS.md §1: GITHUB_APP_ID, private key, sandbox repository"
     },
     {
-      "id": "m10_gsc",
-      "needs": "service account + GSC property + restricted user grant",
-      "doc": "docs/EXTERNAL-CREDENTIALS.md#2"
+      "id": "X2",
+      "title": "Google Search Console",
+      "status": "BLOCKED",
+      "requires": "§2: an authorised property + service-account JSON"
     },
     {
-      "id": "m10_psi_crux",
-      "needs": "API key with PSI + CrUX enabled",
-      "doc": "docs/EXTERNAL-CREDENTIALS.md#3"
+      "id": "X3",
+      "title": "PageSpeed Insights / CrUX field data",
+      "status": "BLOCKED",
+      "requires": "§3: YOUST_PSI_API_KEY"
     },
     {
-      "id": "m10_indexnow",
-      "needs": "key + verified host serving /<key>.txt",
-      "doc": "docs/EXTERNAL-CREDENTIALS.md#4"
+      "id": "X4",
+      "title": "IndexNow submission",
+      "status": "BLOCKED",
+      "requires": "§4: verified domain + key"
     },
     {
-      "id": "signing",
-      "needs": "release signing key and a signing step",
-      "doc": "release/README.md#signing-pending"
+      "id": "X5",
+      "title": "PostgreSQL on a customer host",
+      "status": "CI-BOUND",
+      "requires": "green CI job 'real postgres'; no local server was available"
+    },
+    {
+      "id": "X6",
+      "title": "WordPress runtime",
+      "status": "UNVERIFIED",
+      "requires": "an actual WordPress install; never claimed as tested"
+    },
+    {
+      "id": "X7",
+      "title": "multi-instance deployment",
+      "status": "DISABLED",
+      "requires": "not accepted; cache coherence unproven"
     }
   ],
-  "performance": {
-    "iterations": 250,
-    "pageWords": 1790,
-    "coldMs": 13.04,
-    "warm": {
-      "p50": 1.85,
-      "p95": 3.25,
-      "p99": 4.64,
-      "min": 1.56,
-      "max": 5.42,
-      "mean": 2.1
-    },
-    "wasm": {
-      "bytes": 167185,
-      "kib": 163.3,
-      "gzipBytes": 71364,
-      "gzipKib": 69.7,
-      "brotliBytes": 61375,
-      "budgetKib": 300,
-      "underBudget": true
+  "securityExceptions": [
+    {
+      "id": "S1",
+      "advisory": "postcss <=8.5.22 (high, transitive via next@15, build-time only)",
+      "status": "accepted-with-reason",
+      "reason": "fix requires next@16.5.1, a major upgrade that would invalidate the verified Next adapter; not shipped to the runtime",
+      "expiry": "revisit when the Next adapter is re-verified against 16.x"
     }
-  },
-  "testSuite": {
-    "testAllScripts": 62,
-    "npmScriptBlocks": 63,
-    "checkLines": 878,
-    "windows": "exit 0",
-    "linux": "exit 1 (F3)"
-  },
-  "parity": {
-    "ok": 33,
-    "partial": 18,
-    "missing": 0,
-    "unverified": 4,
-    "total": 55,
-    "command": "node scripts/parity-stats.mjs --check"
-  },
-  "milestones": [
+  ],
+  "checks": [
     {
-      "id": "M0",
-      "status": "regressed by F1/F2",
-      "note": "package independence was the M0 claim; two shipped packages now import siblings by monorepo-relative path"
+      "id": "artifacts-reproduced",
+      "result": "PASS",
+      "detail": "fresh worktree at 8ce94d9, npm ci, rebuild: sha256sum -c = 12/12 OK and CHECKSUMS.txt byte-identical to the committed file"
     },
     {
-      "id": "M1",
-      "status": "pass",
-      "note": "store 20/20, JSON+SQLite persistence and revisions verified"
+      "id": "no-crlf-in-artifacts",
+      "result": "PASS",
+      "detail": "530 text entries across 12 tarballs, 0 CRLF; binary payloads exempt by content"
     },
     {
-      "id": "M2",
-      "status": "pass",
-      "note": "m2-auth 18, m2-security 26, m2-contract 3 (53/53 routes), ssrf 10, row18 10"
+      "id": "f8-in-shipped-source",
+      "result": "PASS",
+      "detail": "root bundle contains build.mjs with lfCommitTree() and the m11-packaging CRLF gate, and its own bytes contain no CRLF"
     },
     {
-      "id": "M3",
-      "status": "pass",
-      "note": "installer 15, sdk 10, host 5, installer 8, lifecycle 7; m3-e2e CI-only"
+      "id": "sbom",
+      "result": "PASS",
+      "detail": "CycloneDX 1.5, 160 components, 149 with hashes, lockfile-sourced; --check exit 0"
     },
     {
-      "id": "M4",
-      "status": "pass",
-      "note": "editor 10, editor-http 11, browser 18"
+      "id": "parity",
+      "result": "PASS",
+      "detail": "33 verified / 18 partial / 0 missing / 4 unverified of 55 in-scope rows; --check exit 0"
     },
     {
-      "id": "M5",
-      "status": "pass",
-      "note": "settings 12, apply 6"
+      "id": "unsigned",
+      "result": "PASS",
+      "detail": "no signature-shaped file exists; MANIFEST and M11 acceptance both declare PENDING"
     },
     {
-      "id": "M6",
-      "status": "pass with declared limits",
-      "note": "adapters 11, cache 11, isr 8, packaged 6; next/express CI-only"
-    },
-    {
-      "id": "M7",
-      "status": "pass at declared scope",
-      "note": "parity 33 ok / 18 partial / 0 missing / 4 unverified; 12 mandatory suites reachable"
-    },
-    {
-      "id": "M8",
-      "status": "offline pass, live blocked",
-      "note": "41/41 offline; live acceptance needs credentials; package import broken by F2"
-    },
-    {
-      "id": "M9",
-      "status": "pass",
-      "note": "20/20 multisite"
-    },
-    {
-      "id": "M10",
-      "status": "offline pass, providers blocked",
-      "note": "41 integrations + 26 sitemaps/robots offline; live needs credentials"
-    },
-    {
-      "id": "M11",
-      "status": "fail",
-      "note": "security artifacts 19/19 on Windows but SBOM portability breaks the Linux gate (F3); packaging F1/F2/F4/F5; signing PENDING"
+      "id": "test-suite",
+      "result": "PASS",
+      "detail": "npm run test:all exit 0 (63 script blocks); CI run 49777994303 = 7/7 jobs success at 8ce94d9"
     }
   ],
   "artifacts": [
     {
-      "file": "dist/youst-adapters-0.1.0.tgz",
-      "name": "@youst/adapters",
-      "version": "0.1.0",
+      "path": "dist/youst-adapters-0.1.0.tgz",
       "bytes": 7661,
-      "sha256_rebuilt": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24",
-      "sha256_committed": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24",
-      "reproduced_from_commit": true
+      "sha256": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24"
     },
     {
-      "file": "dist/youst-auth-1.0.0.tgz",
-      "name": "@youst/auth",
-      "version": "1.0.0",
-      "bytes": 30474,
-      "sha256_rebuilt": "93a81346343f955401cce0f8cdfbbeff1e04d468128e2d0680e5983db07da249",
-      "sha256_committed": "93a81346343f955401cce0f8cdfbbeff1e04d468128e2d0680e5983db07da249",
-      "reproduced_from_commit": true
+      "path": "dist/youst-auth-1.0.0.tgz",
+      "bytes": 30444,
+      "sha256": "ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993"
     },
     {
-      "file": "dist/youst-cli-1.0.0.tgz",
-      "name": "@youst/cli",
-      "version": "1.0.0",
+      "path": "dist/youst-cli-1.0.0.tgz",
       "bytes": 9046,
-      "sha256_rebuilt": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788",
-      "sha256_committed": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788",
-      "reproduced_from_commit": true
+      "sha256": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788"
     },
     {
-      "file": "dist/youst-core-1.0.0.tgz",
-      "name": "@youst/core",
-      "version": "1.0.0",
+      "path": "dist/youst-core-1.0.0.tgz",
       "bytes": 158082,
-      "sha256_rebuilt": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75",
-      "sha256_committed": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75",
-      "reproduced_from_commit": true
+      "sha256": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75"
     },
     {
-      "file": "dist/youst-editor-1.0.0.tgz",
-      "name": "@youst/editor",
-      "version": "1.0.0",
-      "bytes": 26876,
-      "sha256_rebuilt": "9c3602b20e77e4b3efc0b5a9b91792a0473f73b78dbfd20582936a00848c553c",
-      "sha256_committed": "9c3602b20e77e4b3efc0b5a9b91792a0473f73b78dbfd20582936a00848c553c",
-      "reproduced_from_commit": true
+      "path": "dist/youst-editor-1.0.0.tgz",
+      "bytes": 26850,
+      "sha256": "e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76"
     },
     {
-      "file": "dist/youst-github-1.0.0.tgz",
-      "name": "@youst/github",
-      "version": "1.0.0",
-      "bytes": 28976,
-      "sha256_rebuilt": "c01784c9f8cf179c06ab45e7d1de4503abdc6e41664ace3a0ea1b4316e521dd8",
-      "sha256_committed": "c01784c9f8cf179c06ab45e7d1de4503abdc6e41664ace3a0ea1b4316e521dd8",
-      "reproduced_from_commit": true
+      "path": "dist/youst-github-1.0.0.tgz",
+      "bytes": 29076,
+      "sha256": "1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9"
     },
     {
-      "file": "dist/youst-installer-1.0.0.tgz",
-      "name": "@youst/installer",
-      "version": "1.0.0",
+      "path": "dist/youst-installer-1.0.0.tgz",
       "bytes": 10539,
-      "sha256_rebuilt": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc",
-      "sha256_committed": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc",
-      "reproduced_from_commit": true
+      "sha256": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc"
     },
     {
-      "file": "dist/youst-integrations-1.0.0.tgz",
-      "name": "@youst/integrations",
-      "version": "1.0.0",
-      "bytes": 27354,
-      "sha256_rebuilt": "b97e25647b57a2f90a361590a0ee532ead60feec6a7d913719c69a0480ff8c3b",
-      "sha256_committed": "b97e25647b57a2f90a361590a0ee532ead60feec6a7d913719c69a0480ff8c3b",
-      "reproduced_from_commit": true
+      "path": "dist/youst-integrations-1.0.0.tgz",
+      "bytes": 27502,
+      "sha256": "958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c"
     },
     {
-      "file": "dist/youst-next-1.0.0.tgz",
-      "name": "@youst/next",
-      "version": "1.0.0",
+      "path": "dist/youst-next-1.0.0.tgz",
       "bytes": 4072,
-      "sha256_rebuilt": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a",
-      "sha256_committed": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a",
-      "reproduced_from_commit": true
+      "sha256": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a"
     },
     {
-      "file": "dist/youst-plugin-sdk-1.0.0.tgz",
-      "name": "@youst/plugin-sdk",
-      "version": "1.0.0",
+      "path": "dist/youst-plugin-sdk-1.0.0.tgz",
       "bytes": 3320,
-      "sha256_rebuilt": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64",
-      "sha256_committed": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64",
-      "reproduced_from_commit": true
+      "sha256": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64"
     },
     {
-      "file": "dist/youst-store-1.0.0.tgz",
-      "name": "@youst/store",
-      "version": "1.0.0",
+      "path": "dist/youst-store-1.0.0.tgz",
       "bytes": 14675,
-      "sha256_rebuilt": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba",
-      "sha256_committed": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba",
-      "reproduced_from_commit": true
+      "sha256": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba"
     },
     {
-      "file": "dist/youst-seo-for-html-0.1.0.tgz",
-      "name": "youst-seo-for-html",
-      "version": "0.1.0",
-      "bytes": 9040089,
-      "sha256_rebuilt": "dd56232e515e86737f2eca29c0f73f3fe28427b8f4bd2695d0f7d75934b03e49",
-      "sha256_committed": "68def739ee047b7ea29497d76f1292c13f014bbc67c0ee83ae64397a67b41a16",
-      "reproduced_from_commit": false
+      "path": "dist/youst-seo-for-html-0.1.0.tgz",
+      "bytes": 9068143,
+      "sha256": "f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f"
     }
   ],
-  "signing": {
-    "status": "PENDING",
-    "signatureFilePresent": false,
-    "mechanism": "SHA-256 checksums only (CHECKSUMS.txt)"
+  "totals": {
+    "artifacts": 12,
+    "bytes": 9389410
   },
-  "documents": {
-    "final": "06_ship/FINAL.md",
-    "audit": "docs/AUDIT-FINAL.md"
-  }
+  "requiredOwnerApprovals": [
+    "merge m7-parity into main",
+    "create/push release tags",
+    "publish packages to a registry",
+    "external deployment",
+    "any licensing or commercial-edition change",
+    "produce the release signature"
+  ]
 }
