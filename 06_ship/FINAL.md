@@ -1,139 +1,156 @@
-# FINAL — release candidate `0b278d5`, re-audited independently (session S22)
+# FINAL — release candidate `46b67c7`, re-audited independently (session S22)
 
-**Verdict: `blocked` — on one narrow, one-command item (F7).**
+**Verdict: `blocked` — on one packaging-order item (F9), not on the product.**
 
-**F6 is closed.** The gate is now green on both Node versions CI runs, locally and in CI (7/7 jobs). What remains is
-release hygiene: `release/MANIFEST.json` / `release/CHECKSUMS.txt` were not regenerated at this SHA, so a rebuild at
-`0b278d5` reproduces 11 of 12 digests (the root source bundle still describes `2a31cb9`, the tree before the fix).
+**F8 is closed and gated:** no shipped tarball carries CRLF any more, the eleven workspace tarballs reproduce
+byte-for-byte from a clean rebuild, and the new gate fails when the defect is reintroduced. What remains is that
+`46b67c7` changed code (`tools/release/build.mjs`, `tests/m11-packaging.test.mjs`) **and** regenerated the release
+metadata in the same commit, so a rebuild at this tip reproduces **11 of 12** digests and the published source snapshot
+does not contain the F8 fix. One metadata-only commit closes it.
 
 | | |
 |---|---|
-| Audited commit | **`0b278d5216f412af4c5163d659bf8e91413cca1a`** (`0b278d5`) on `m7-parity` |
-| Audit branch | `hermes/s22-reaudit` — fresh worktree `E:/tmp/wt-s23` merged with `origin/m7-parity`, `npm ci` (103 packages) |
-| Change since `f726801` | **one file**: `tests/m11-security-artifacts.test.mjs` (+20/−7) |
-| Gate — Windows (Node 24.14.0 / npm 11.9.0) | `npm run test:all` → **exit 0** — 63 blocks, 914 check lines, 0 failures |
-| Gate — **Node 22** (v22.24.0 / **npm 10.9.9**, the leg that was red) | `npm run test:all` → **exit 0** — 63 blocks, 863 check lines, 0 failures |
-| CI at this commit | **[run 49660939762](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49660939762) → `success`, 7/7 jobs** (node 22 ✅, node 24 ✅, rust ✅, real postgres ✅, browser ✅, github app ✅, security ✅) |
-| Signed | **NO — PENDING.** No signing key; no `*.sig`/`*.asc`/`*.p7s` anywhere in the tree. |
+| Audited commit | **`46b67c75f834767f5b328a11005fbff316796359`** (`46b67c7`) on `m7-parity` |
+| Audit branch | `hermes/s22-reaudit` — fresh worktree `E:/tmp/wt-46b`, `npm ci` (103 packages) |
+| Change since `0ee43af` | `tools/release/build.mjs` +34, `tests/m11-packaging.test.mjs` +18, `release/*` regenerated |
+| Rebuild at the tip | **11/12 digests match** `CHECKSUMS.txt`; root bundle `f43ccf61…` (9,068,143 B) vs committed `b5d5f331…` (9,067,320 B) |
+| CRLF in shipped artifacts | **0 of 530 text entries** (56 binary entries exempt by content) |
+| Gate — Windows (Node 24.14.0 / npm 11.9.0) | `npm run test:all` → **exit 0** (63 blocks, 915 check lines, 0 failures); packaging **15/15** |
+| Gate — Node 22 (npm 10) | **CI green** — [run 49771240836](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49771240836), **7/7 jobs** (local container unavailable this pass: Docker daemon stopped) |
+| SBOM / parity | `sbom.mjs --check` exit 0 · `parity-stats.mjs --check` exit 0 (33 ok / 18 partial / 0 missing / 4 unverified) |
+| Signed | **NO — PENDING.** No signing key; no `*.sig`/`*.asc`/`*.p7s` anywhere. |
 
 ---
 
-## 1. F6 — CLOSED
+## 1. F8 — CLOSED
 
-`tests/m11-security-artifacts.test.mjs` no longer compares the SBOM to `npm audit`'s version-dependent prod/dev counts.
-It now requires the SBOM's registry component set to equal the unique `name@version` set in `package-lock.json` — exact
-equality plus set containment, computed from the same file the SBOM is generated from.
+At `0ee43af` the artifacts were packed from the working tree, so `npm pack` embedded CRLF: **10 of 12 artifacts differed
+from a clean rebuild, 47 entries, every byte explained by CRLF** (`@youst/adapters` `src/contract.mjs` 10,727 B shipped
+vs 10,510 B rebuilt; Δ217 = 217 lines). The fix packs workspace packages from the same `git archive` LF materialisation
+the root bundle used, and adds a byte-level gate (binary detected by content, not extension).
 
-| Evidence | Result |
+| Check | Result |
 |---|---|
-| Suite, Windows (npm 11) | `ALL 21 M11 SECURITY ARTIFACT CHECKS PASSED`, exit 0 |
-| Suite, **Node 22 / npm 10.9.9** | `ALL 21 … PASSED`, **exit 0** |
-| Full gate, **Node 22** | **exit 0** (63 blocks, 863 checks, 0 failures) |
-| Full gate, Windows | **exit 0** (63 blocks, 914 checks, 0 failures) |
-| CI @ `0b278d5` | **7/7 success** — the node-22 leg that failed at `f726801` is green |
-
-**The gate was not weakened.** Two corruptions of `sbom/youst-sbom.cdx.json`, suite run after each, file restored from git:
-
-| Mutation | Result |
-|---|---|
-| drop one registry component (`@emnapi/runtime@1.11.3`) | **exit 1** — `SBOM has 148 registry components, the lockfile installs 149 unique name@version packages` |
-| bump one version (`@emnapi/runtime@1.11.3` → `99.99.99`) | **exit 1** — `SBOM is missing lockfile packages: @emnapi/runtime@1.11.3` |
-| restore | sha256 `b0c945eb…0963`, `git status` clean |
-
-The two mutations trip two different assertions, so both halves bite. `npm audit` is still run and still gated.
+| Rebuild at `46b67c7` → all workspace tarballs | **11/11 byte-identical** to the committed digests |
+| CRLF scan, all 12 artifacts (rebuild **and** owner's `release/dist`) | **530 text entries, 0 with CRLF** |
+| `node tests/m11-packaging.test.mjs` | **15/15**, exit 0 |
+| `cd release && sha256sum -c CHECKSUMS.txt` (owner's artifacts) | **12/12 OK** |
+| **Mutation** — pre-F8 packing restored + one CRLF file | **14/15, exit 1**: `✗ … CRLF inside text entries: dist/youst-adapters-0.1.0.tgz!package/src/jsonld.mjs`; restored → 15/15 |
 
 ---
 
-## 2. F7 — OPEN: release metadata not regenerated at this SHA
+## 2. F9 — OPEN: one commit mixes a code change with the metadata regeneration
 
-`tests/` is tracked, so changing the test changes the root source bundle. The metadata was last generated at `2a31cb9`:
+`MANIFEST.json` at `46b67c7` says `build.git.sha = 0ee43af` / `rootBundle.commit = 0ee43af`, but the tip changed two
+tracked files **inside** the root bundle. Extracting both bundles and diffing shows exactly:
 
-| Build | Artifacts | Total |
+```
+package/tools/release/build.mjs
+package/tests/m11-packaging.test.mjs
+```
+
+i.e. the F8 fix and its gate are missing from the published source snapshot, and a rebuild at the tip gives:
+
+| | Bytes | sha256 |
 |---|---|---|
-| committed `CHECKSUMS.txt` (packed at `2a31cb9`) | 12 | 9,388,368 B |
-| rebuild at **`0b278d5`** (clean detached checkout) | **11/12 identical** | 9,388,587 B |
-| rebuild at `2a31cb9` (the commit the manifest names) | **12/12 identical** | 9,388,368 B |
+| committed root bundle (packed at `0ee43af`) | 9,067,320 | `b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9` |
+| rebuilt at `46b67c7` | 9,068,143 | `f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f` |
 
-Only the root source bundle differs:
+All eleven installable packages are unaffected and byte-identical; the owner's `release/dist` verifies 12/12. The metadata
+is consistent with the artifacts it was generated alongside — it is simply one commit behind the code it releases.
 
-```
-0b278d5 rebuild : 9,067,320 B  b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9
-committed       : 9,067,101 B  6a0997e3112aab945171550c62b4fa4a50030b7bddf0724ef9f6d9b9988c3fd5
-```
-
-All eleven installable packages are byte-identical and verify. The consequence is that a source bundle published from
-this commit would not verify against `CHECKSUMS.txt` and would still contain the npm-10-failing test.
-
-**Fix (one command, no code):**
+**Fix — no code, one command + one metadata-only commit:**
 
 ```
-node tools/release/build.mjs        # regenerate MANIFEST.json + CHECKSUMS.txt at 0b278d5
-sha256sum -c release/CHECKSUMS.txt  # expect 12/12
+node tools/release/build.mjs                 # regenerate MANIFEST + CHECKSUMS from 46b67c7's tree
+git commit -m "chore(release): regenerate MANIFEST + CHECKSUMS at the tip" -- release/
 ```
+
+The manifest, checksums and verify report are excluded from the root bundle, so the follow-up commit packs to the same
+`f43ccf61…` and a rebuild at the new tip is **12/12**. Rule to keep: never pair a code change with a metadata
+regeneration in one commit — it held at `f726801`, broke at `0ee43af` and again here.
 
 ---
 
-## 3. Blocker status — all six
+## 3. Blocker status — F1 → F9
 
 | Blocker | Status |
 |---|---|
-| **F1** `@youst/integrations` unimportable from an install | **CLOSED** — 72 exports; vault round-trip through the installed copy |
-| **F2** `@youst/github` unimportable | **CLOSED** — 35 exports; `/metadata` 10; dynamic `@youst/core` import runs |
-| **F3** SBOM platform-specific | **CLOSED** — `--check` exit 0 on Windows and Linux; byte-identical regeneration |
-| **F4** gate needed Rust on the host | **CLOSED** — `verify-install` 39/39 with no cargo/rustc resolvable |
-| **F5** root-bundle digest not reproducible | **CLOSED for the commit it names** (12/12 at `2a31cb9`); **11/12 at the tip** → F7 |
-| **F6** gate red on Node 22 / npm 10 | **CLOSED** — Node 22 suite + full gate green; CI 7/7; mutations still fail |
-
-F1–F4 were not re-executed at this SHA because the tree is byte-identical to `f726801` for every file they touch.
+| **F1** `@youst/integrations` unimportable from an install | **CLOSED** — 72 exports, vault round-trip, from a project outside the repo |
+| **F2** `@youst/github` unimportable | **CLOSED** — 35 exports; `@youst/github/metadata` 10 |
+| **F3** SBOM platform-specific | **CLOSED** — `sbom.mjs --check` exit 0 (`source: package-lock.json`) |
+| **F4** gate demanded Rust on the host | **CLOSED** — analyzer runs with `cargo`/`rustc` removed from `PATH` |
+| **F5** root bundle not reproducible | **CLOSED for the commit the manifest names**; the tip does not reproduce → **F9** |
+| **F6** gate red on Node 22 / npm 10 | **CLOSED** — CI node-22 leg **success** at this SHA (7/7) |
+| **F7** stale metadata at `0ee43af` | **CLOSED** — metadata regenerated there |
+| **F8** shipped tarballs embedded CRLF | **CLOSED** — 0/530 text entries, packages byte-identical to a clean rebuild, gate bites |
+| **F9** metadata one commit behind the shipped code | **OPEN** — rebuild at the tip 11/12; source snapshot lacks `build.mjs` + the gate |
 
 ---
 
-## 4. Milestone matrix
+## 4. Milestone matrix M0–M11
 
-| Milestone | Status at `0b278d5` |
+| Milestone | Status at `46b67c7` |
 |---|---|
-| **M0** package independence | **PASS** — 12 tarballs install outside the repo; core 32 / integrations 72 / github 35 exports; 0 relative cross-package imports |
-| **M1** persistence | **PASS** — 18/18 JSON+SQLite; PostgreSQL CI-green |
+| **M0** package independence | **PASS** — 12 tarballs install outside the repo; core 32 / integrations 72 / github 35 exports; vault round-trip; 0 relative cross-package imports |
+| **M1** persistence | **PASS** — 18/18 JSON+SQLite; PostgreSQL CI-green at this SHA |
 | **M2** API / auth / isolation | **PASS** — 26 / 18 / 3 (53 = 53 routes) / 10 |
 | **M3** installer + plugin SDK | **PASS** — 15 / 10 / 5 / 8 / 7 |
-| **M4** embedded editor | **PASS** — 10 / 11; browser 18 passed |
+| **M4** embedded editor | **PASS** — 10 / 11; browser 18 (CI green here) |
 | **M5** settings + templates | **PASS** — 12 / 6 |
-| **M6** frameworks / adapters | **PASS within declared limits** |
-| **M7** engine + parity | **PASS at declared scope** — parity 33/18/0/4; 12/12 suites; CLI = API 82/59/81; 0 `yoastseo`; wasm 6/6 |
+| **M6** frameworks / adapters | **PASS within declared limits** — real Next/Express on the green node-24 CI leg |
+| **M7** engine + parity | **PASS at declared scope** — parity 33/18/0/4; 12/12 mandatory suites; CLI = API 82/59/81; 0 `yoastseo`; wasm 6/6 |
 | **M8** GitHub App | **offline PASS · live BLOCKED** — 41/41 offline |
 | **M9** multi-site | **PASS** — 20/20 |
 | **M10** integrations + sitemaps | **offline PASS · providers BLOCKED** — 41 + 26 |
-| **M11** packaging / security / supply chain | **PARTIAL** — gate green everywhere (F6 closed); install 39/39; metadata stale (F7); signing PENDING |
+| **M11** packaging / security / supply chain | **PARTIAL** — CRLF defect closed and gated (F8); gate green on Windows and CI node 22; **metadata one commit behind (F9)**; signing PENDING |
 
 ---
 
-## 5. Artifacts (committed digests; 11/12 reproduce at this SHA)
+## 5. Artifacts — committed at `46b67c7` (12 · 9,388,587 B)
 
-| File | Bytes | sha256 |
+| File | Bytes | sha256 | Reproduces at `46b67c7`? |
+|---|---|---|---|
+| `dist/youst-adapters-0.1.0.tgz` | 7,661 | `6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24` | yes |
+| `dist/youst-auth-1.0.0.tgz` | 30,444 | `ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993` | yes |
+| `dist/youst-cli-1.0.0.tgz` | 9,046 | `26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788` | yes |
+| `dist/youst-core-1.0.0.tgz` | 158,082 | `bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75` | yes |
+| `dist/youst-editor-1.0.0.tgz` | 26,850 | `e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76` | yes |
+| `dist/youst-github-1.0.0.tgz` | 29,076 | `1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9` | yes |
+| `dist/youst-installer-1.0.0.tgz` | 10,539 | `6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc` | yes |
+| `dist/youst-integrations-1.0.0.tgz` | 27,502 | `958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c` | yes |
+| `dist/youst-next-1.0.0.tgz` | 4,072 | `35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a` | yes |
+| `dist/youst-plugin-sdk-1.0.0.tgz` | 3,320 | `86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64` | yes |
+| `dist/youst-store-1.0.0.tgz` | 14,675 | `60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba` | yes |
+| `dist/youst-seo-for-html-0.1.0.tgz` | 9,067,320 | `b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9` | **no — rebuilds at this tip to `f43ccf61…`, 9,068,143 B** |
+
+WASM inside `@youst/core` and the root bundle: **167,185 B**, sha256
+`223e0f87b9b79c2d92e4a4c00abaf81bcdf1a4f9c24e4e1b6806d4f0b9d6988b`. Performance (installed copy, 250 iterations):
+cold 12.05 ms, warm **p50 1.64 ms / p95 2.42 ms**. Analyzer runs with `cargo`/`rustc` stripped from `PATH`.
+
+---
+
+## 6. Production-acceptance blockers (external, not RC blockers)
+
+Each requires the variables in `docs/EXTERNAL-CREDENTIALS.md`; all are **PENDING** and none is a product defect:
+
+| Item | Requirement | Blocks |
 |---|---|---|
-| `dist/youst-adapters-0.1.0.tgz` | 7,661 | `6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24` |
-| `dist/youst-auth-1.0.0.tgz` | 30,444 | `ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993` |
-| `dist/youst-cli-1.0.0.tgz` | 9,046 | `26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788` |
-| `dist/youst-core-1.0.0.tgz` | 158,082 | `bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75` |
-| `dist/youst-editor-1.0.0.tgz` | 26,850 | `e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76` |
-| `dist/youst-github-1.0.0.tgz` | 29,076 | `1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9` |
-| `dist/youst-installer-1.0.0.tgz` | 10,539 | `6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc` |
-| `dist/youst-integrations-1.0.0.tgz` | 27,502 | `958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c` |
-| `dist/youst-next-1.0.0.tgz` | 4,072 | `35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a` |
-| `dist/youst-plugin-sdk-1.0.0.tgz` | 3,320 | `86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64` |
-| `dist/youst-store-1.0.0.tgz` | 14,675 | `60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba` |
-| `dist/youst-seo-for-html-0.1.0.tgz` | 9,067,101 | `6a0997e3112aab945171550c62b4fa4a50030b7bddf0724ef9f6d9b9988c3fd5` — **rebuilds to `b5d5f331…07683de9` at this SHA** |
-
-WASM: 167,185 B raw / 71,364 B gzip. Cold analysis 12.05 ms; warm **p50 1.64 ms, p95 2.42 ms**.
+| **M8 GitHub App live** | §1 — `GITHUB_APP_ID`, private key (`GITHUB_APP_PRIVATE_KEY_PATH` or `…_PRIVATE_KEY`), `GITHUB_WEBHOOK_SECRET`, sandbox repo + installation id; permissions `metadata:read` / `contents:write` / `pull_requests:write` | **production acceptance** |
+| **M10 Google Search Console** | §2 — service-account JSON (`YOUST_GSC_SERVICE_ACCOUNT` etc.), a property, the service account added as **Restricted** user | **production acceptance** |
+| **M10 PSI / CrUX** | §3 — `YOUST_PSI_API_KEY` with both PageSpeed Insights and Chrome UX Report APIs enabled | **production acceptance** |
+| **M10 IndexNow** | §4 — `YOUST_INDEXNOW_KEY` + key file at `https://<host>/<key>.txt` + an externally verified host | **production acceptance** |
+| **Per-website vault** | §5 — `YOUST_INTEGRATIONS_KEY` (base64, 32 bytes) | **production acceptance** |
+| **PostgreSQL** | server + `DATABASE_URL`; CI job `real postgres` green here | **production only** (CI-BOUND) |
+| **Release signing** | a signing key; detached signature over the artifacts | **production acceptance** (integrity only today) |
 
 ---
 
-## 6. Before shipping
+## 7. Before shipping
 
-1. **Regenerate the release metadata at `0b278d5`** (`node tools/release/build.mjs`), confirm 12/12 — closes F7, the only
-   open item.
-2. **Sign the artifacts** — `signing.status = "PENDING"`; checksums give integrity, not authenticity.
-3. **Production acceptance only** (not release-candidate readiness): live M8 GitHub App, live M10 GSC / PSI / CrUX /
-   IndexNow, and a PostgreSQL acceptance run on the target server. All externally blocked; none is a product defect.
+1. **Regenerate the metadata once more at `46b67c7`** and commit `release/` alone → rebuild at the new tip gives 12/12
+   (closes F9; no code change).
+2. **Sign the artifacts** (PENDING).
+3. Production acceptance: the provider credentials above, PostgreSQL on the target server, signing.
 
 Full evidence: `docs/AUDIT-FINAL.md`; machine-readable: `release/AUDIT-REPORT.json`.
