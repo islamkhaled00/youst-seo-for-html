@@ -1,15 +1,15 @@
-# المحرّر المدمج — Youst SEO Editor
+# المحرّر المدمج — RankMadar SEO Editor
 
-حزمة `@youst/editor` تعطي واجهة تحرير SEO حقيقية فوق API Youst المُصادق. لا تحلّل الواجهة شيئاً بنفسها:
+حزمة `@rankmadar/editor` تعطي واجهة تحرير SEO حقيقية فوق API RankMadar المُصادق. لا تحلّل الواجهة شيئاً بنفسها:
 كل درجة وكل فحص يأتي من المحرك عبر `POST /websites/:wid/pages/:pid/analysis`.
 
 ## كيف تفتحه
 
 | الحالة | الطريق |
 |---|---|
-| موقع يعمل بمضيف Youst | `https://<host>/editor` (أو `/editor?lang=en`) |
-| لوحة إدارة خاصة بك | انسخ `.youst/editor/` التي يكتبها المثبِّت، أو ضع `<iframe src="https://<host>/editor">` |
-| صفحة مستقلة بعد التثبيت | `.youst/editor.html` (تشير إلى `./editor/editor.js` و`./editor/editor.css`) |
+| موقع يعمل بمضيف RankMadar | `https://<host>/editor` (أو `/editor?lang=en`) |
+| لوحة إدارة خاصة بك | انسخ `.rankmadar/editor/` التي يكتبها المثبِّت، أو ضع `<iframe src="https://<host>/editor">` |
+| صفحة مستقلة بعد التثبيت | `.rankmadar/editor.html` (تشير إلى `./editor/editor.js` و`./editor/editor.css`) |
 
 لا CDN ولا خدمة مدفوعة: الملفات تُقدَّم من نفس الحزمة/المضيف، والتحليل من نفس الـAPI.
 
@@ -43,7 +43,7 @@
 
 ## الأمان
 
-- الجلسة عبر كوكي `yse_sid` (HttpOnly) + رمز CSRF لكل طلب كاتب.
+- الجلسة عبر كوكي `rm_sid` (HttpOnly) + رمز CSRF لكل طلب كاتب.
 - الصلاحيات: `metadata.read` للقراءة، `metadata.edit` للحفظ، `analysis.run` للتحليل، `revision.read/rollback` للمراجعات.
 - نطاق الموقع يُفحص في كل نداء (`websiteScope`) — 404 لا 403 كي لا يُكشف وجود معرّفات موقع آخر.
 - لا يُخزَّن أي شيء من التحليل؛ الحفظ وحده يكتب.
@@ -51,8 +51,8 @@
 ## التثبيت
 
 ```bash
-npx youst-install --root . --base https://client.example --apply
-# يكتب: .youst/editor.html · .youst/editor/editor.js · .youst/editor/editor.css
+npx rankmadar-install --root . --base https://client.example --apply
+# يكتب: .rankmadar/editor.html · .rankmadar/editor/editor.js · .rankmadar/editor/editor.css
 ```
 
 `--upgrade` يحدّث ملفات المحرّر غير المعدَّلة فقط ويأخذ نسخة احتياطية، و`--uninstall` يحذف ما كتبه المثبِّت فقط.

@@ -1,8 +1,8 @@
 # BACKUP & RESTORE (tested runbook)
 
-> **ملخص عربي:** النسخ الاحتياطي المنطقي عبر `youst export` يعمل مع JSON وSQLite (مُختبر فعلياً)،
+> **ملخص عربي:** النسخ الاحتياطي المنطقي عبر `rankmadar export` يعمل مع JSON وSQLite (مُختبر فعلياً)،
 > والنسخ الفيزيائي (نسخ الملف) مُختبر أيضاً بمقارنة `sha256`. الاستعادة تُجرَّب دائماً في مجلد **جديد**
-> أولاً، ثم `youst verify`. الرجوع إلى مراجعة سابقة يتم بـ `youst rollback --rev` ويُضاف كمراجعة
+> أولاً، ثم `rankmadar verify`. الرجوع إلى مراجعة سابقة يتم بـ `rankmadar rollback --rev` ويُضاف كمراجعة
 > جديدة — لا يُعاد كتابة التاريخ. PostgreSQL يعتمد على `pg_dump`/`pg_restore` وهو مُقيَّد بـ CI هنا.
 
 Everything in this page was executed by `tests/m11-data-lifecycle.test.mjs` against real files and
@@ -13,11 +13,11 @@ server reachable); it is covered by the `real postgres` CI job.
 
 | Item | Where | Why | Backed up by |
 |---|---|---|---|
-| SEO store (JSON) | `<data>/youst-seo.json` | the approved metadata, analyses, every revision | `youst export` **and** file copy |
-| SEO store (SQLite) | `<data>/seo.db` | same, in one file | `youst export` **and** file copy |
+| SEO store (JSON) | `<data>/rankmadar-seo.json` | the approved metadata, analyses, every revision | `rankmadar export` **and** file copy |
+| SEO store (SQLite) | `<data>/seo.db` | same, in one file | `rankmadar export` **and** file copy |
 | SEO store (PostgreSQL) | `$DATABASE_URL` | same, in the database | `pg_dump` |
-| Identity | `<data>/identity/youst-identity.json` | users, sessions, API key hashes | file copy |
-| Installer inventory | `<app>/.youst/manifest.json`, `config.json` | what the installer wrote, and the site config | file copy |
+| Identity | `<data>/identity/rankmadar-identity.json` | users, sessions, API key hashes | file copy |
+| Installer inventory | `<app>/.rankmadar/manifest.json`, `config.json` | what the installer wrote, and the site config | file copy |
 | Build output | `<app>/out/` | regenerable — do not back up as source of truth | — |
 | Secrets | env file / vault | never backed up with data; re-create from the vault | — |
 
@@ -28,8 +28,8 @@ still sensitive: encrypt it in transit.
 
 ```bash
 mkdir -p backups
-youst export --store .youst/data            --file backups/seo-$(date +%F).json
-youst export --store .youst/data/seo.db     --file backups/seo-sqlite-$(date +%F).json
+rankmadar export --store .rankmadar/data            --file backups/seo-$(date +%F).json
+rankmadar export --store .rankmadar/data/seo.db     --file backups/seo-sqlite-$(date +%F).json
 ```
 
 The dump is a single JSON document:
@@ -48,16 +48,16 @@ Safe only when nothing is writing (stop the server or pause the build), because 
 atomically per file but a copy taken mid-write is still a copy of a mid-write file.
 
 ```bash
-systemctl stop youst            # or: stop the CLI/build that writes
-cp .youst/data/youst-seo.json   backups/youst-seo.$(date +%F).json
-cp .youst/data/seo.db           backups/seo.$(date +%F).db
-cp .youst/identity/youst-identity.json backups/identity.$(date +%F).json
-systemctl start youst
+systemctl stop rankmadar            # or: stop the CLI/build that writes
+cp .rankmadar/data/rankmadar-seo.json   backups/rankmadar.$(date +%F).json
+cp .rankmadar/data/seo.db           backups/seo.$(date +%F).db
+cp .rankmadar/identity/rankmadar-identity.json backups/identity.$(date +%F).json
+systemctl start rankmadar
 sha256sum backups/*.$(date +%F).* > backups/$(date +%F).sha256
 ```
 
 The test proves the copy is byte-identical (`sha256` equal) **and** that it opens as a store
-(`youst history --store <copy>` exits 0), not merely that the bytes exist.
+(`rankmadar history --store <copy>` exits 0), not merely that the bytes exist.
 
 ## 4. Restore into a fresh directory — always rehearse
 
@@ -65,27 +65,27 @@ Never restore over a live store as the first attempt.
 
 ```bash
 # 1. an empty target, outside the app
-mkdir -p /var/lib/youst-restore && ls -A /var/lib/youst-restore     # must print nothing
-youst import --file backups/seo-2026-12-15.json --store /var/lib/youst-restore
+mkdir -p /var/lib/rankmadar-restore && ls -A /var/lib/rankmadar-restore     # must print nothing
+rankmadar import --file backups/seo-2026-12-15.json --store /var/lib/rankmadar-restore
 # → imported 2 records · merge
 
 # 2. prove the content came back, not just the file
-youst export --store /var/lib/youst-restore --file /tmp/after.json
+rankmadar export --store /var/lib/rankmadar-restore --file /tmp/after.json
 node -e "const a=require('/tmp/after.json');console.log(Object.values(a.pages).map(p=>p.url+' '+p.analysis.engine).join('\n'))"
 
 # 3. prove it agrees with the site you are serving
-youst verify --site out --store /var/lib/youst-restore    # exit 0 = VERIFIED
+rankmadar verify --site out --store /var/lib/rankmadar-restore    # exit 0 = VERIFIED
 
 # 4. only then swap the directory the server reads
-systemctl stop youst
-mv /var/lib/youst /var/lib/youst.old && mv /var/lib/youst-restore /var/lib/youst
-systemctl start youst && node tools/release/ready.mjs --store /var/lib/youst
+systemctl stop rankmadar
+mv /var/lib/rankmadar /var/lib/rankmadar.old && mv /var/lib/rankmadar-restore /var/lib/rankmadar
+systemctl start rankmadar && node tools/release/ready.mjs --store /var/lib/rankmadar
 ```
 
-`--mode replace` makes `youst import` drop the current records first; the default is `merge`, which
+`--mode replace` makes `rankmadar import` drop the current records first; the default is `merge`, which
 never deletes anything. Both modes keep revisions.
 
-**SQLite restores the same way** (`--store /var/lib/youst-restore/seo.db`) and must answer
+**SQLite restores the same way** (`--store /var/lib/rankmadar-restore/seo.db`) and must answer
 identically to the JSON restore — the test compares url/title/keyphrase/seo-score across the two
 adapters and fails on any difference.
 
@@ -94,10 +94,10 @@ adapters and fails on any difference.
 Restoring a page is **not** a backup restore: it appends a revision and never rewrites history.
 
 ```bash
-youst history --page / --store .youst/data
+rankmadar history --page / --store .rankmadar/data
 # r1a2b3 2026-12-15T… update cli  <pageId>  title,description
 
-youst rollback --page / --rev r1a2b3 --store .youst/data
+rankmadar rollback --page / --rev r1a2b3 --store .rankmadar/data
 # rolled back / to r1a2b3 — as a new revision
 ```
 
@@ -109,15 +109,15 @@ youst rollback --page / --rev r1a2b3 --store .youst/data
 ## 6. PostgreSQL
 
 ```bash
-pg_dump "$DATABASE_URL" --format=custom --file backups/youst-$(date +%F).dump
+pg_dump "$DATABASE_URL" --format=custom --file backups/rankmadar-$(date +%F).dump
 
 # rehearse into a scratch database
 createdb youst_restore_test
-pg_restore --dbname youst_restore_test --no-owner --no-privileges backups/youst-$(date +%F).dump
+pg_restore --dbname youst_restore_test --no-owner --no-privileges backups/rankmadar-$(date +%F).dump
 psql youst_restore_test -c 'select count(*) from youst_pages'
 
 # cut over
-pg_restore --clean --if-exists --dbname "$DATABASE_URL" backups/youst-$(date +%F).dump
+pg_restore --clean --if-exists --dbname "$DATABASE_URL" backups/rankmadar-$(date +%F).dump
 ```
 
 Status: **CI-bound in this session** — no PostgreSQL server was reachable on `127.0.0.1:5432`, so
@@ -135,7 +135,7 @@ these commands were not executed locally. `tools/release/ready.mjs --store postg
 
 ## 8. What `uninstall` does to data
 
-`youst-install --uninstall` removes only the files recorded in `.youst/manifest.json` and keeps
-`.youst/data` (the store). `--uninstall --purge` removes the whole `.youst` directory, data included.
+`rankmadar-install --uninstall` removes only the files recorded in `.rankmadar/manifest.json` and keeps
+`.rankmadar/data` (the store). `--uninstall --purge` removes the whole `.rankmadar` directory, data included.
 Take a backup first; the lifecycle test asserts that a purge really does empty the store, and that
 neither form touches the customer's `src/`, `package.json`, `README.md`, build output or `backups/`.

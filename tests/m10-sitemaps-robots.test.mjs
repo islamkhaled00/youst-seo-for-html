@@ -21,8 +21,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 
-const sitemaps = await load('packages/youst-integrations/src/sitemaps.mjs');
-const robots = await load('packages/youst-integrations/src/robots.mjs');
+const sitemaps = await load('packages/rankmadar-integrations/src/sitemaps.mjs');
+const robots = await load('packages/rankmadar-integrations/src/robots.mjs');
 const { startServer } = await load('server/m2.mjs');
 
 const fx = (name) => fs.readFileSync(path.join(here, 'fixtures/m10', name), 'utf8');
@@ -229,14 +229,14 @@ await ok('a Host directive is emitted when configured, and the file always ends 
 
 /* ========================================================================= http ==== */
 
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m10-http-'));
-const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m10-empty-'));
-const env = { ...process.env, YOUST_DATA: path.join(dataDir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' };
-delete env.YOUST_PUBLIC_URL;
-delete env.YOUST_INDEXNOW_KEY;
-delete env.YOUST_INTEGRATIONS_KEY;
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m10-http-'));
+const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m10-empty-'));
+const env = { ...process.env, RANKMADAR_DATA: path.join(dataDir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' };
+delete env.RANKMADAR_PUBLIC_URL;
+delete env.RANKMADAR_INDEXNOW_KEY;
+delete env.RANKMADAR_INTEGRATIONS_KEY;
 const srv = await startServer({ env });
-const empty = await startServer({ env: { ...env, YOUST_DATA: path.join(emptyDir, 'data') } });
+const empty = await startServer({ env: { ...env, RANKMADAR_DATA: path.join(emptyDir, 'data') } });
 
 try {
   await ok('GET /sitemap.xml serves the stored pages as application/xml, with noindex excluded', async () => {

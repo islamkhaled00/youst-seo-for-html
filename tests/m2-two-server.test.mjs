@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * WP-D: two INDEPENDENT server processes, one PostgreSQL database, restricted role.
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
  *   node tests/m2-two-server.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -15,17 +15,17 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|two|dist)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|two|dist)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-two-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-two-'));
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
 const kv = await openStore(url); if (kv.close) await kv.close();
 execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
@@ -36,7 +36,7 @@ for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 
 await admin.query('DELETE FROM security_settings');
 
 const runtime = process.env.DATABASE_URL_RUNTIME || url;
-const boot = { YOUST_DATA: work, YOUST_STORAGE: runtime, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0', YOUST_MFA_KEY: process.env.YOUST_MFA_KEY || '' };
+const boot = { RANKMADAR_DATA: work, RANKMADAR_STORAGE: runtime, RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0', RANKMADAR_MFA_KEY: process.env.RANKMADAR_MFA_KEY || '' };
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -73,7 +73,7 @@ const auditCount = async () => (await admin.query('SELECT count(*)::int AS n FRO
 
 /** Field-by-field audit-chain report (used to explain a broken chain, not to hide it). */
 async function chainReport(limit = 4) {
-  const { hashToken } = await import(path.join(root, 'packages/youst-auth/src/tokens.mjs'));
+  const { hashToken } = await import(path.join(root, 'packages/rankmadar-auth/src/tokens.mjs'));
   const canon = (v) => Array.isArray(v) ? v.map(canon)
     : (v && typeof v === 'object') ? Object.keys(v).sort().reduce((o, k) => { o[k] = canon(v[k]); return o; }, {}) : v;
   const rows = (await admin.query(`SELECT seq, actor_id, actor_type, org_id, website_id, resource, resource_id, op, result,
@@ -143,7 +143,7 @@ try {
   });
 
   await ok('MFA: two servers issue independent challenges (202/202, neither authenticates)', async () => {
-    const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+    const { totpAt } = await import(path.join(root, 'packages/rankmadar-auth/src/mfa.mjs'));
     const l = await post(A, 'auth/login', CREDS);
     const j = await l.json();
     const cookie = (l.headers.get('set-cookie') || '').split(';')[0];
@@ -171,7 +171,7 @@ try {
   });
 
   await ok('concurrent verification across both servers: exactly one 200 and one 400 on the TOTP step guard', async () => {
-    const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+    const { totpAt } = await import(path.join(root, 'packages/rankmadar-auth/src/mfa.mjs'));
     const at = Date.now() + 30000;
     const code = totpAt(gate.secret, at);
     gate.code = code;
@@ -194,7 +194,7 @@ try {
     assert.equal(loser.cookie, false, 'the loser must not receive a session');
     const winner = out.find((o) => o.status === 200);
     const wc = (winner.server === 'A' ? r1 : r2).headers.get('set-cookie') || '';
-    assert.ok(wc.startsWith('yse_sid='), 'the winner must receive a session cookie');
+    assert.ok(wc.startsWith('rm_sid='), 'the winner must receive a session cookie');
     gate.winnerCookie = wc.split(';')[0];
 
     const s1 = await sessionsCount();
@@ -221,7 +221,7 @@ try {
     }
     const t = await admin.query('SELECT totp_step FROM users WHERE id = $1', [gate.userId]);
     assert.equal(Number(t.rows[0].totp_step), gate.step, 'a rejected replay must not move totp_step');
-    const { SqlIdentityRepository } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
+    const { SqlIdentityRepository } = await import(path.join(root, 'packages/rankmadar-auth/src/sql-identity-repository.mjs'));
     const repo = new SqlIdentityRepository({ connectionString: url });
     const chain = await repo.verifyAuditChain();
     await repo.close();

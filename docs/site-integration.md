@@ -11,11 +11,11 @@
 MIG_OUT=/path/to/site/ python site.py
 
 # 2) معاينة ما سيتغيّر (لا يكتب شيئاً)
-node "E:/youst seo plugin/youst plugin for html/cli/overrides.mjs" apply \
+node "E:/rankmadar seo plugin/rankmadar plugin for html/cli/overrides.mjs" apply \
      --site /path/to/site --overrides seo-overrides.json --dry-run
 
 # 3) التطبيق الفعلي (نسخة .bak مرة واحدة لكل صفحة)
-node "E:/youst seo plugin/youst plugin for html/cli/overrides.mjs" apply \
+node "E:/rankmadar seo plugin/rankmadar plugin for html/cli/overrides.mjs" apply \
      --site /path/to/site --overrides seo-overrides.json
 ```
 
@@ -25,8 +25,8 @@ node "E:/youst seo plugin/youst plugin for html/cli/overrides.mjs" apply \
 في CI (GitHub Actions) ضع الخطوة بعد البناء:
 
 ```yaml
-- name: Apply Youst SEO overrides
-  run: node "E:/youst seo plugin/youst plugin for html/cli/overrides.mjs" apply --site public --overrides seo-overrides.json
+- name: Apply RankMadar SEO overrides
+  run: node "E:/rankmadar seo plugin/rankmadar plugin for html/cli/overrides.mjs" apply --site public --overrides seo-overrides.json
 ```
 
 ## الشكل
@@ -67,7 +67,7 @@ node cli/overrides.mjs list
 # after the page loop, before/after seo_files(OUT, ...)
 import json as _json, os as _os, re as _re, html as _html
 
-def _apply_youst_overrides(out_dir, overrides_path='seo-overrides.json'):
+def _apply_rankmadar_overrides(out_dir, overrides_path='seo-overrides.json'):
     if not _os.path.exists(overrides_path):
         return 0
     pages = _json.load(open(overrides_path, encoding='utf-8')).get('pages', {})
@@ -108,7 +108,7 @@ def _apply_youst_overrides(out_dir, overrides_path='seo-overrides.json'):
                 changed += 1
     return changed
 
-# print('youst overrides applied:', _apply_youst_overrides(OUT))
+# print('rankmadar overrides applied:', _apply_rankmadar_overrides(OUT))
 ```
 
 ملاحظات على هذا البديل:

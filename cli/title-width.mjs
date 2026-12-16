@@ -7,7 +7,7 @@
  * page, measures its <title> with canvas metrics, and writes a map the editor
  * and the server can read.
  *
- *   node cli/title-width.mjs --site E:/_youst_site_out            # all pages
+ *   node cli/title-width.mjs --site E:/_rankmadar_site_out            # all pages
  *   node cli/title-width.mjs --site ... --limit 200 --font "20px Arial"
  */
 import fs from 'node:fs';
@@ -20,10 +20,10 @@ const SITE = path.resolve(String(opt('site', '')));
 const LIMIT = Number(opt('limit', 0));
 const FONT = String(opt('font', '20px Arial, sans-serif'));
 const MAX = Number(opt('max', 600));
-const OUT = String(opt('out', 'youst-data/title-width.json'));
+const OUT = String(opt('out', 'rankmadar-data/title-width.json'));
 if (!SITE || !fs.existsSync(SITE)) { console.error('usage: node cli/title-width.mjs --site <site> [--limit N] [--font "..."]'); process.exit(2); }
 
-const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__youst', 'youst-data', 'downloads']);
+const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__rankmadar', 'rankmadar-data', 'downloads']);
 const files = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

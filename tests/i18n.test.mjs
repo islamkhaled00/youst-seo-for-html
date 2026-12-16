@@ -14,7 +14,7 @@
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { translateText, hintFor } = require('../engine/i18n.js');
-import { analyzeIndependent } from '@youst/core';
+import { analyzeIndependent } from '@rankmadar/core';
 
 let pass = 0;
 const fails = [];

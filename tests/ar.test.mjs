@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ar = require('../engine/ar.js');
-import { analyzeIndependent, stripToText } from '@youst/core';
+import { analyzeIndependent, stripToText } from '@rankmadar/core';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 

@@ -1,11 +1,11 @@
-/* Youst SEO admin — a WordPress-style admin served by server/serve.mjs at /__youst/admin.
+/* RankMadar admin — a WordPress-style admin served by server/serve.mjs at /__rankmadar/admin.
  * Screens: all pages (per-page SEO/readability), page editor (visual/HTML editor + SEO box underneath), authors, bulk, settings.
  * Analysis: server-side (the independent Rust/WASM engine). The bundle (dist/youst-engine.js)
  * carries the head-tag helpers and localisation only. No third-party logos or assets. */
 (function () {
   'use strict';
-  var TOKEN = '__YOUST_TOKEN__';
-  var API = '/__youst/api/';
+  var TOKEN = '__RANKMADAR_TOKEN__';
+  var API = '/__rankmadar/api/';
   var PATH = '/';
   var root = document;
 
@@ -24,7 +24,7 @@
   function view() { return $(S.screen === 'edit' ? 'mbbody' : 'body'); }
   function get(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }); }
   function post(u, b) {
-    return fetch(API + u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Youst-Token': TOKEN }, body: JSON.stringify(b) })
+    return fetch(API + u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RankMadar-Token': TOKEN }, body: JSON.stringify(b) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); });
   }
   function toast(t) { var el = $('toast'); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 3200); } }
@@ -41,11 +41,11 @@
     var m = doc.querySelectorAll('main'); if (m.length === 1) return m[0];
     return doc.body;
   }
-  function edRegion() { var d = fdoc(); return d ? d.querySelector('[data-youst-editing]') : null; }
+  function edRegion() { var d = fdoc(); return d ? d.querySelector('[data-rankmadar-editing]') : null; }
   function cleanNode(el) {
     var c = el.cloneNode(true);
     [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function (n) {
-      n.removeAttribute('contenteditable'); n.removeAttribute('data-youst-editing'); n.removeAttribute('spellcheck');
+      n.removeAttribute('contenteditable'); n.removeAttribute('data-rankmadar-editing'); n.removeAttribute('spellcheck');
       if (n.getAttribute && n.getAttribute('style') === '') n.removeAttribute('style');
     });
     return c.innerHTML;
@@ -118,17 +118,17 @@
     var d = fdoc(); if (!d || !d.body) return;
     var reg = regionIn(d);
     reg.innerHTML = S.page.region ? S.page.region.html : '';
-    reg.setAttribute('data-youst-editing', '1'); reg.setAttribute('contenteditable', 'true'); reg.setAttribute('spellcheck', 'false');
+    reg.setAttribute('data-rankmadar-editing', '1'); reg.setAttribute('contenteditable', 'true'); reg.setAttribute('spellcheck', 'false');
     var st = d.createElement('style');
-    st.textContent = '[data-youst-editing]{outline:2px dashed #a4286a;outline-offset:6px;min-height:240px}[data-youst-editing]:focus{outline-style:solid}'
-      + '[data-youst-editing]>*{transition:outline-color .12s}[data-youst-editing]>*:hover{outline:1px dashed rgba(164,40,106,.45);outline-offset:4px;border-radius:3px}'
-      + '[data-youst-editing] img{cursor:pointer}[data-youst-editing] a{cursor:default}'
+    st.textContent = '[data-rankmadar-editing]{outline:2px dashed #a4286a;outline-offset:6px;min-height:240px}[data-rankmadar-editing]:focus{outline-style:solid}'
+      + '[data-rankmadar-editing]>*{transition:outline-color .12s}[data-rankmadar-editing]>*:hover{outline:1px dashed rgba(164,40,106,.45);outline-offset:4px;border-radius:3px}'
+      + '[data-rankmadar-editing] img{cursor:pointer}[data-rankmadar-editing] a{cursor:default}'
       + '[data-ignore-seo]{opacity:.75;outline:1px dotted #c3c4c7 !important;outline-offset:0}'
       + 'header,footer,nav,.fp-hero,.ftr-partners,.sx-crumbs,.crumbs-row,.acts,.filter{display:none !important}'
-      + 'aside[data-youst-author]{user-select:none}img{max-width:100%}';
+      + 'aside[data-rankmadar-author]{user-select:none}img{max-width:100%}';
     d.head.appendChild(st);
     // template chrome stays outside editing and outside SEO/word counts
-    d.querySelectorAll('[data-youst-editing] header, [data-youst-editing] nav, [data-youst-editing] footer, [data-youst-editing] aside, [data-youst-editing] .sx-crumbs, [data-youst-editing] .crumbs-row, [data-youst-editing] .acts, [data-youst-editing] .filter')
+    d.querySelectorAll('[data-rankmadar-editing] header, [data-rankmadar-editing] nav, [data-rankmadar-editing] footer, [data-rankmadar-editing] aside, [data-rankmadar-editing] .sx-crumbs, [data-rankmadar-editing] .crumbs-row, [data-rankmadar-editing] .acts, [data-rankmadar-editing] .filter')
       .forEach(function (n) { n.setAttribute('data-ignore-seo', '1'); n.setAttribute('contenteditable', 'false'); });
     reg.addEventListener('input', onEdit);
     reg.addEventListener('paste', function (e) {
@@ -144,7 +144,7 @@
     d.addEventListener('click', function (e) {
       var t = e.target;
       var a = t.closest && t.closest('a'); if (a) e.preventDefault();
-      if (t && t.tagName === 'IMG' && !(t.closest && t.closest('[data-youst-author]'))) { e.preventDefault(); imgDialog(t); }
+      if (t && t.tagName === 'IMG' && !(t.closest && t.closest('[data-rankmadar-author]'))) { e.preventDefault(); imgDialog(t); }
     });
     setTimeout(function () { try { reg.scrollIntoView({ block: 'start' }); } catch (e) { /* ignore */ } }, 50);
     S.h1 = h1Text(reg.innerHTML); var t = $('edTitle'); if (t) { t.value = S.h1; }
@@ -162,7 +162,7 @@
   function authorBox(a) {
     var links = (a.links || []).map(function (l) { return '<a href="' + esc(l.url) + '" rel="noopener" style="margin-inline-end:10px">' + esc(l.label || l.url) + '</a>'; }).join('');
     var img = a.image ? '<img src="' + esc(a.image) + '" alt="' + esc(a.name) + '" width="72" height="72" loading="lazy" style="width:72px;height:72px;border-radius:50%;object-fit:cover;flex:0 0 72px">' : '';
-    return '<aside class="youst-author" data-youst-author="' + esc(a.id) + '" itemscope itemtype="https://schema.org/Person" contenteditable="false" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
+    return '<aside class="rankmadar-author" data-rankmadar-author="' + esc(a.id) + '" itemscope itemtype="https://schema.org/Person" contenteditable="false" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
       img + '<div><strong itemprop="name" style="font-size:1.05em">' + esc(a.name) + '</strong>' +
       (a.role ? '<div itemprop="jobTitle" style="color:#666;font-size:.9em">' + esc(a.role) + '</div>' : '') +
       (a.bio ? '<p itemprop="description" style="margin:.5em 0">' + esc(a.bio) + '</p>' : '') +
@@ -171,7 +171,7 @@
   function placeAuthor(id) {
     var a = S.authors.filter(function (x) { return x.id === id; })[0]; var r = edRegion();
     if (!a || !r || S.mode !== 'visual') return toast('اختر مؤلفاً وتأكد أنك في وضع «مرئي»');
-    r.querySelectorAll('[data-youst-author="' + id + '"]').forEach(function (n) { n.remove(); });
+    r.querySelectorAll('[data-rankmadar-author="' + id + '"]').forEach(function (n) { n.remove(); });
     r.insertAdjacentHTML('beforeend', authorBox(a)); onEdit(); toast('أُضيف صندوق المؤلف في آخر المقال');
   }
 
@@ -235,7 +235,7 @@
   /* The sidebar list of images in this article, with an alt warning per image. */
   function renderImgs() {
     var r = edRegion(); if (!r) return;
-    var imgs = [].slice.call(r.querySelectorAll('img')).filter(function (im) { return !(im.closest && im.closest('[data-youst-author]')); });
+    var imgs = [].slice.call(r.querySelectorAll('img')).filter(function (im) { return !(im.closest && im.closest('[data-rankmadar-author]')); });
     var missing = imgs.filter(function (im) { return !(im.getAttribute('alt') || '').trim(); }).length;
     var c = $('imgCount'); if (c) c.textContent = imgs.length ? imgs.length + ' · ' + (missing ? missing + ' بلا alt' : 'كلها بوصف') : 'لا صور';
     var box = $('imgStrip'); if (!box) return;
@@ -568,7 +568,7 @@
           '<td>' + (r.sectorLabel ? esc(r.sectorLabel) : '<span class="small">—</span>') + '</td>' +
           '<td>' + (r.keyphrase ? esc(r.keyphrase) : '<span class="warn">لم تُحدَّد</span>') + '</td>' +
           '<td>' + (r.hasDescription ? '✓' : '<span class="warn">—</span>') + '</td>' +
-          '<td><a href="' + edit + '">تحرير</a> · <a href="' + esc(r.url) + '?noyoust" target="_blank" rel="noopener">عرض</a></td></tr>';
+          '<td><a href="' + edit + '">تحرير</a> · <a href="' + esc(r.url) + '?norankmadar" target="_blank" rel="noopener">عرض</a></td></tr>';
       }).join('') + '</table>' + (rows.length > shown.length ? '<div class="row" style="margin-top:10px"><button class="btn" id="fMore">عرض المزيد (' + shown.length + ' من ' + rows.length + ')</button></div>' : '') + '</div></div>';
     view().querySelectorAll('[data-fs]').forEach(function (b) { b.onclick = function () { S.facSec = b.dataset.fs; S.facLimit = 150; renderFactories(); }; });
     var fq = $('fq');
@@ -599,7 +599,7 @@
           (kind === 'projects' ? '<td>' + (r.sectorLabel ? esc(r.sectorLabel) : '<span class="small">—</span>') + '</td>' : '') +
           '<td>' + (r.keyphrase ? esc(r.keyphrase) : '<span class="warn">لم تُحدَّد</span>') + '</td>' +
           '<td>' + (r.hasDescription ? '✓' : '<span class="warn">—</span>') + '</td>' +
-          '<td>' + (isDraft ? '<a href="' + edit + '">افتح الشركة</a>' : '<a href="' + edit + '">تحرير</a> · <a href="' + esc(r.url) + '?noyoust" target="_blank" rel="noopener">عرض</a>') + '</td></tr>';
+          '<td>' + (isDraft ? '<a href="' + edit + '">افتح الشركة</a>' : '<a href="' + edit + '">تحرير</a> · <a href="' + esc(r.url) + '?norankmadar" target="_blank" rel="noopener">عرض</a>') + '</td></tr>';
       }).join('') + '</table>' + (rows.length > shown.length ? '<div class="row" style="margin-top:10px"><button class="btn" id="tlMore">عرض المزيد (' + shown.length + ' من ' + rows.length + ')</button></div>' : '') + '</div></div>';
     var i = $('tlq'); if (i) i.oninput = function () { st.q = this.value; st.limit = 150; var pos = this.selectionStart; renderTypedList(kind); var n = $('tlq'); n.focus(); n.setSelectionRange(pos, pos); };
     if ($('tlMore')) $('tlMore').onclick = function () { st.limit = (st.limit || 150) + 300; renderTypedList(kind); };
@@ -867,7 +867,7 @@
     var list = S.media.filter(function (m) { return !q || (m.name + ' ' + m.alt + ' ' + m.title + ' ' + m.caption).toLowerCase().indexOf(q) >= 0; });
     var sel = S.media.filter(function (m) { return m.url === S.mediaSel; })[0];
     view().innerHTML =
-      '<div class="medhead"><h2 style="margin:0 0 6px">الوسائط</h2><div class="small">الصور والملفات المرفوعة إلى <code>assets/youst/</code>. النص البديل (alt) يُحفظ لكل ملف ويُستخدم تلقائياً عند إدراجه في مقال — وهذا أهم ما يقرأه جوجل في الصور.</div>' +
+      '<div class="medhead"><h2 style="margin:0 0 6px">الوسائط</h2><div class="small">الصور والملفات المرفوعة إلى <code>assets/rankmadar/</code>. النص البديل (alt) يُحفظ لكل ملف ويُستخدم تلقائياً عند إدراجه في مقال — وهذا أهم ما يقرأه جوجل في الصور.</div>' +
       '<div class="row" style="margin:12px 0"><button class="btn pri" id="mUp">⬆ رفع ملفات</button><input id="mQ" placeholder="ابحث…" value="' + esc(S.mediaQ || '') + '" style="flex:1;max-width:320px"><span class="small">' + S.media.length + ' ملف · ' + S.media.filter(function (m) { return isImg(m.mime) && !m.alt; }).length + ' صورة بلا alt</span></div></div>' +
       '<div class="medwrap"><div class="medgrid">' + (list.length ? list.map(mediaCard).join('') : '<div class="small">لا ملفات بعد — ارفع صورة أو ملفاً (PDF/Word/Excel).</div>') + '</div>' +
       (sel ? '<aside class="medside"><div class="small" dir="ltr">' + esc(sel.url) + '</div>' +
@@ -905,7 +905,7 @@
 
 
   function renderAuthors() {
-    view().innerHTML = '<p class="small">البروفايلات تُحفظ في <code>youst-data/authors.json</code> والصور في <code>assets/youst/</code>.</p>' +
+    view().innerHTML = '<p class="small">البروفايلات تُحفظ في <code>rankmadar-data/authors.json</code> والصور في <code>assets/rankmadar/</code>.</p>' +
       (S.authors.length ? '' : '<div class="card"><b>لا يوجد مؤلف بعد.</b><div class="small">هذا ليس مستخدماً للدخول — هو <b>بروفايل مؤلف</b> يُدرج داخل المقال (صندوق في آخر المقال + بيانات <code>Person</code> للمخطط) لتقوية E-E-A-T. أنشئ بروفايلاً هنا ثم أدرجه من محرر الصفحة عبر «صندوق المؤلف».</div></div>') +
       S.authors.map(function (a, i) {
         return '<div class="al">' + (a.image ? '<img class="av" src="' + esc(a.image) + '">' : '<div class="av"></div>') + '<div><b>' + esc(a.name) + '</b><div class="small">' + esc(a.role) + '</div></div><button class="btn" data-e="' + i + '">تعديل</button></div>';
@@ -987,7 +987,7 @@
           '<td><span class="dotc" style="background:' + (dr ? COLOR[dr] : '#bbb') + '"></span><span class="dotn">' + (r ? r.read : '') + '</span></td>' +
           '<td class="ttl"><a href="' + edit + '">' + esc(p.title) + '</a><div class="small" dir="ltr" style="text-align:right">' + esc(p.url) + (p.hasDescription ? '' : ' <span class="warn">· بلا وصف</span>') + '</div></td>' +
           '<td>' + (p.keyphrase ? esc(p.keyphrase) : '<span class="warn">لم تُحدَّد</span>') + '</td><td>' + prob + '</td>' +
-          '<td><a href="' + edit + '">تحرير</a> · <a href="' + esc(p.url) + '?noyoust" target="_blank" rel="noopener">عرض</a></td></tr>';
+          '<td><a href="' + edit + '">تحرير</a> · <a href="' + esc(p.url) + '?norankmadar" target="_blank" rel="noopener">عرض</a></td></tr>';
         if (S.exp[p.url] && r) {
           var items = (r.items || []).filter(function (x) { return x.rating === 'bad' || x.rating === 'ok'; });
           line += '<tr class="detail"><td colspan="6"><ul class="r">' + (items.length ? items.map(row).join('') : '<li>لا مشاكل ✓</li>') + '</ul><a class="btn sm" href="' + edit + '">افتح المحرر لإصلاحها</a></td></tr>';
@@ -1104,14 +1104,14 @@
       '<div id="mbbody"></div></div></div>' +
       '<aside class="edside"><div class="pub"><h3>نشر</h3><div class="in"><button class="btn pri big" id="save">حفظ في الملف</button>' +
       '<div class="small" id="saveInfo"></div><div class="small">' + (p.hasBackup ? 'توجد نسخة أصلية (.bak)' : 'لا نسخة أصلية بعد — تُنشأ عند أول حفظ') + '</div>' +
-      '<div><a class="btn sm" href="' + esc(PATH) + '?noyoust" target="_blank" rel="noopener">عرض الصفحة</a> <button class="btn sm" id="restore">استرجاع الأصل</button></div></div></div>' +
+      '<div><a class="btn sm" href="' + esc(PATH) + '?norankmadar" target="_blank" rel="noopener">عرض الصفحة</a> <button class="btn sm" id="restore">استرجاع الأصل</button></div></div></div>' +
       '</aside></div>';
 
     frame = $('edFrame');
     // Fill the frame with the real page (styles + layout) but no plugin scripts.
     // Navigating a sandboxed frame is blocked in Chrome ("about:blank#blocked"), so we write the HTML in,
     // retrying until the frame has a same-origin document.
-    var pageUrl = location.origin + PATH + (PATH.indexOf('?') < 0 ? '?noyoust' : '&noyoust');
+    var pageUrl = location.origin + PATH + (PATH.indexOf('?') < 0 ? '?norankmadar' : '&norankmadar');
     fetch(pageUrl, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (html) {
       var tries = 0;
       (function paint() {

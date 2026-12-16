@@ -6,8 +6,8 @@
  * same string. This pass makes them unique deterministically: it appends a short
  * disambiguator taken from the page's own slug, never invents facts.
  *
- *   node cli/dedupe-titles.mjs --site E:/_youst_site_out           # dry run
- *   node cli/dedupe-titles.mjs --site E:/_youst_site_out --apply
+ *   node cli/dedupe-titles.mjs --site E:/_rankmadar_site_out           # dry run
+ *   node cli/dedupe-titles.mjs --site E:/_rankmadar_site_out --apply
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,7 @@ const MAXT = Number(opt('max-title', 60));
 const MAXD = Number(opt('max-desc', 160));
 if (!SITE || !fs.existsSync(SITE)) { console.error('usage: node cli/dedupe-titles.mjs --site <built-site> [--apply]'); process.exit(2); }
 
-const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__youst', 'youst-data', 'downloads']);
+const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__rankmadar', 'rankmadar-data', 'downloads']);
 const pages = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -92,7 +92,7 @@ for (const list of dGroups.values()) {
       if (APPLY) {
         const bak = r.file + '.bak';
         if (!fs.existsSync(bak)) fs.copyFileSync(r.file, bak);
-        const tmp = r.file + '.youst-tmp';
+        const tmp = r.file + '.rankmadar-tmp';
         fs.writeFileSync(tmp, html);
         fs.renameSync(tmp, r.file);
       }
@@ -124,7 +124,7 @@ for (const list of groups.values()) {
       if (APPLY) {
         const bak = r.file + '.bak';
         if (!fs.existsSync(bak)) fs.copyFileSync(r.file, bak);
-        const tmp = r.file + '.youst-tmp';
+        const tmp = r.file + '.rankmadar-tmp';
         fs.writeFileSync(tmp, html);
         fs.renameSync(tmp, r.file);
       }

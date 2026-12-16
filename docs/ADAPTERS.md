@@ -1,10 +1,10 @@
 # Framework adapters (M6)
 
-`@youst/adapters` carries one contract and three delivery shapes over the **same** resolver
-(`resolveMetadata` from `@youst/store`). No adapter parses, scores or re-resolves metadata.
+`@rankmadar/adapters` carries one contract and three delivery shapes over the **same** resolver
+(`resolveMetadata` from `@rankmadar/store`). No adapter parses, scores or re-resolves metadata.
 
 ```js
-import { createMetadataSource } from '@youst/adapters';
+import { createMetadataSource } from '@rankmadar/adapters';
 const source = createMetadataSource({ store, websiteId, baseUrl, ttlMs: 60_000 });
 ```
 

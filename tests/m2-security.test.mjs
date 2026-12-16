@@ -13,12 +13,12 @@ const rejects = async (p, code, label) => {
   throw new Error(label + ' should have failed');
 };
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m2-'));
-process.env.YOUST_DATA = path.join(dir, 'data');
-process.env.YOUST_PORT = '0';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m2-'));
+process.env.RANKMADAR_DATA = path.join(dir, 'data');
+process.env.RANKMADAR_PORT = '0';
 process.env.NODE_ENV = 'test';
 
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: process.env.YOUST_DATA, YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: process.env.RANKMADAR_DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 const base = srv.url;
 const PASS = 'Secur3-Gateway-Fox-2026';   // must not contain the email local part
 
@@ -26,7 +26,7 @@ const PASS = 'Secur3-Gateway-Fox-2026';   // must not contain the email local pa
 let cookie = '';
 function remember(res) {
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
 }
 async function call(method, p, { body, token, key, csrf, origin, rid } = {}) {
   const headers = {};
@@ -50,7 +50,7 @@ async function loginRaw(email, password) {
       let body2 = '';
       res.on('data', (c) => (body2 += c));
       res.on('end', () => {
-        const sc = [].concat(res.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('yse_sid=')) || '';
+        const sc = [].concat(res.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('rm_sid=')) || '';
         let j = null; try { j = JSON.parse(body2); } catch {}
         resolve({ status: res.statusCode, cookie: sc, csrf: j && j.csrf, json: j });
       });
@@ -85,7 +85,7 @@ await ok('3. login works; wrong password is rejected (401)', async () => {
   assert.equal(bad.status, 401);
   const r = await call('POST', 'auth/login', { body: { email: 'owner@a.test', password: PASS } });
   assert.equal(r.status, 200);
-  assert.ok(cookie.startsWith('yse_sid='));
+  assert.ok(cookie.startsWith('rm_sid='));
   ownerCsrf = r.json.csrf;
   const me = await call('GET', 'auth/me');
   assert.equal(me.json.user.email, 'owner@a.test');
@@ -110,7 +110,7 @@ await ok('4. session cookie is HttpOnly and the response has security headers', 
   assert.match(sc, /SameSite=Lax/i);
   ownerCsrf = JSON.parse(raw.body).csrf;
   // keep the cookie of THIS session so the CSRF token matches it
-  const jar = [].concat(raw.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('yse_sid='));
+  const jar = [].concat(raw.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('rm_sid='));
   if (jar) cookie = jar;
   const r = await call('GET', 'websites');
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
@@ -324,13 +324,13 @@ await ok('22. unsupported capabilities return an explicit 501 and never a fake s
 
 /* ---------------- config gate ---------------- */
 await ok('23. production refuses insecure configuration', async () => {
-  const cfg = loadConfig({ NODE_ENV: 'production', YOUST_DATA: '/tmp/x' });
+  const cfg = loadConfig({ NODE_ENV: 'production', RANKMADAR_DATA: '/tmp/x' });
   assert.ok(cfg.problems.length >= 2);
-  assert.ok(cfg.problems.some((p) => p.includes('YOUST_PUBLIC_URL')));
-  assert.ok(cfg.problems.some((p) => p.includes('YOUST_ALLOWED_ORIGINS')));
-  const multi = loadConfig({ NODE_ENV: 'production', YOUST_PUBLIC_URL: 'https://x.test', YOUST_ALLOWED_ORIGINS: 'https://x.test', YOUST_MULTI_INSTANCE: '1' });
+  assert.ok(cfg.problems.some((p) => p.includes('RANKMADAR_PUBLIC_URL')));
+  assert.ok(cfg.problems.some((p) => p.includes('RANKMADAR_ALLOWED_ORIGINS')));
+  const multi = loadConfig({ NODE_ENV: 'production', RANKMADAR_PUBLIC_URL: 'https://x.test', RANKMADAR_ALLOWED_ORIGINS: 'https://x.test', RANKMADAR_MULTI_INSTANCE: '1' });
   assert.ok(multi.problems.some((p) => p.includes('JSON')));
-  const good = loadConfig({ NODE_ENV: 'production', YOUST_PUBLIC_URL: 'https://x.test', YOUST_ALLOWED_ORIGINS: 'https://x.test', YOUST_STORAGE: 'postgres://u@h/db', YOUST_MULTI_INSTANCE: '1' });
+  const good = loadConfig({ NODE_ENV: 'production', RANKMADAR_PUBLIC_URL: 'https://x.test', RANKMADAR_ALLOWED_ORIGINS: 'https://x.test', RANKMADAR_STORAGE: 'postgres://u@h/db', RANKMADAR_MULTI_INSTANCE: '1' });
   assert.deepEqual(good.problems, []);
 });
 
@@ -349,10 +349,10 @@ await ok('25. /readyz reports real dependency checks (200 only when wired)', asy
 
 await ok('26. multi-instance without PostgreSQL identity is refused by config', async () => {
   const cfg = loadConfig({
-    NODE_ENV: 'production', YOUST_PUBLIC_URL: 'https://x.test', YOUST_ALLOWED_ORIGINS: 'https://x.test',
-    YOUST_STORAGE: 'postgres://u@h/db', YOUST_MULTI_INSTANCE: '1', YOUST_IDENTITY: 'json',
+    NODE_ENV: 'production', RANKMADAR_PUBLIC_URL: 'https://x.test', RANKMADAR_ALLOWED_ORIGINS: 'https://x.test',
+    RANKMADAR_STORAGE: 'postgres://u@h/db', RANKMADAR_MULTI_INSTANCE: '1', RANKMADAR_IDENTITY: 'json',
   });
-  assert.ok(cfg.problems.some((p) => p.includes('YOUST_IDENTITY=postgres')), cfg.problems.join(' | '));
+  assert.ok(cfg.problems.some((p) => p.includes('RANKMADAR_IDENTITY=postgres')), cfg.problems.join(' | '));
 });
 
 await new Promise((resolve) => srv.server.close(resolve));

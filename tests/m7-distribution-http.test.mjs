@@ -14,8 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-dist-http-'));
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(W, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-dist-http-'));
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(W, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 const PASS = 'Quartz-Orbit-9n!v';
 
 let cookie = '', csrf = '', wid = '', pid = '';
@@ -26,7 +26,7 @@ const call = async (p, { method = 'GET', body } = {}) => {
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
@@ -37,10 +37,10 @@ const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
 try {
   await ok('setup: one website and one page with a body', async () => {
-    const s = await call('auth/setup', { method: 'POST', body: { email: 'dist@youst.test', password: PASS, orgName: 'D', website: { name: 'D', baseUrl: 'https://d.test' } } });
+    const s = await call('auth/setup', { method: 'POST', body: { email: 'dist@rankmadar.test', password: PASS, orgName: 'D', website: { name: 'D', baseUrl: 'https://d.test' } } });
     assert.equal(s.status, 201, JSON.stringify(s.json));
     wid = s.json.website.id;
-    const l = await call('auth/login', { method: 'POST', body: { email: 'dist@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'dist@rankmadar.test', password: PASS } });
     csrf = l.json.csrf;
     await srv.store.put({ id: 'dp1', websiteId: wid, url: '/page/', contentType: 'page', slug: 'page', content: prose('PET bottles') }, { actor: 'seed' });
     pid = 'dp1';
@@ -88,14 +88,14 @@ try {
   });
 
   await ok('a missing artifact is reported, never invented (fresh process)', async () => {
-    const wasm = path.join(root, 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm');
+    const wasm = path.join(root, 'rust/rankmadar-keyphrase-distribution/dist/rankmadar_keyphrase_distribution.wasm');
     const hidden = wasm + '.hidden';
     fs.renameSync(wasm, hidden);
     try {
       // A fresh process: the loader caches the instance per process, so only a new one can
       // observe the artifact disappearing.
       const script = `
-        import { loadDistributionWasm } from ${JSON.stringify(pathToFileURL(path.join(root, 'packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs')).href)};
+        import { loadDistributionWasm } from ${JSON.stringify(pathToFileURL(path.join(root, 'packages/rankmadar-core/src/lib/keyphrase-distribution-wasm.mjs')).href)};
         try { await loadDistributionWasm(${JSON.stringify(hidden + '.missing')}); console.log('LOADED'); }
         catch (e) { console.log(e.code || 'ERROR'); }
       `;

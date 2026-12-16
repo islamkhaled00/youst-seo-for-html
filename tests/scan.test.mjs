@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
-const target = process.argv[2] || 'E:/_youst_site_out/factories';
+const target = process.argv[2] || 'E:/_rankmadar_site_out/factories';
 const count = process.argv[3] || '16';
 
 let pass = 0;

@@ -7,9 +7,9 @@
 
 | ما نُفِّذ | إثبات |
 |---|---|
-| نقل التنفيذ إلى `packages/youst-core/src/{engine,lib}` والجذر صار shims | 19 حزمة اختبار خضراء |
+| نقل التنفيذ إلى `packages/rankmadar-core/src/{engine,lib}` والجذر صار shims | 19 حزمة اختبار خضراء |
 | إزالة كل `../../../` من الحزم | `npm pack` → تثبيت في مجلد فارغ → 18 فحصاً على صفحة حقيقية |
-| `@youst/next` يعتمد على `@youst/core` عبر npm | tarball + `npx youst-next` → 8 وسوم + sitemap |
+| `@rankmadar/next` يعتمد على `@rankmadar/core` عبر npm | tarball + `npx rankmadar-next` → 8 وسوم + sitemap |
 | إصلاح خطأ بناء حقيقي | `"type":"module"` كان يجعل `engine/*.js` (CJS) يفشل عند التثبيت — أُزيل |
 
 **قبول:** `npm run test:all` = 0 · تثبيت خارج المستودع succeeds · CLI يعمل من tarball.
@@ -18,27 +18,27 @@
 
 | ما نُفِّذ | إثبات |
 |---|---|
-| `@youst/store`: JSON + SQLite + واجهة Postgres | 20 فحصاً (نفس السلوك على المحوّلين) |
-| مراجعات append-only + rollback + كشف تعارض | اختبارات التخزين + `youst history/rollback` |
+| `@rankmadar/store`: JSON + SQLite + واجهة Postgres | 20 فحصاً (نفس السلوك على المحوّلين) |
+| مراجعات append-only + rollback + كشف تعارض | اختبارات التخزين + `rankmadar history/rollback` |
 | محرك أولوية صريح (6 حالات) | `resolve.test` داخل حزمة التخزين |
-| `youst apply` idempotent بلا تكرار وسوم | 16/16 فحص قبول من tarballs |
+| `rankmadar apply` idempotent بلا تكرار وسوم | 16/16 فحص قبول من tarballs |
 | بقاء البيانات بعد حذف البناء وإعادة بنائه | `restored output is byte-identical` |
 | هوية ثابتة عبر تغيير الرابط + كشف يتيم + تحويلات | `stable id survived` · `obsolete detected` |
 | إصلاح SSRF | `tests/ssrf.test.mjs` — 10 فحوص |
 | قياس 100/1,000/10,000 صفحة | `reports/bench-m1.json` |
 
 **المشكلة الأصلية:** إعادة البناء تمحو كل تعديل لأن الحفظ كان في HTML.
-**الآن:** التعديلات في `youst-data/`؛ `apply` يعيدها بعد كل بناء — مُثبت على موقع مستقل.
+**الآن:** التعديلات في `rankmadar-data/`؛ `apply` يعيدها بعد كل بناء — مُثبت على موقع مستقل.
 
-**الحل:** مصدر حقيقة واحد `youst-data/store.json` (+ SQLite لاحقاً) يُقرأ منه **قبل** البناء:
+**الحل:** مصدر حقيقة واحد `rankmadar-data/store.json` (+ SQLite لاحقاً) يُقرأ منه **قبل** البناء:
 - `meta[path] = { title, description, canonical, robots, og… }`
 - `overrides[path] = { h1, blocks }` (تعديلات محتوى)
 - `settings` عامة · `templates` للقوالب · `types` لأنواع المحتوى
 
 ثم:
-1. `youst apply --store ... --site dist` يطبّق المخزَّن بعد البناء (بدل الكتابة في المصدر).
+1. `rankmadar apply --store ... --site dist` يطبّق المخزَّن بعد البناء (بدل الكتابة في المصدر).
 2. `/api/save` يكتب في المخزن، ويكتب HTML للعرض فقط.
-3. `youst export/import` للنسخ الاحتياطي.
+3. `rankmadar export/import` للنسخ الاحتياطي.
 
 **قبول:** بناء → تعديل → إعادة بناء → التعديل **موجود** (`npm run test:persist`).
 
@@ -46,7 +46,7 @@
 
 | ما نُفِّذ | إثبات |
 |---|---|
-| `@youst/auth`: scrypt · جلسات · قفل · دعوات · استعادة · 2FA ❌ | 18 اختباراً |
+| `@rankmadar/auth`: scrypt · جلسات · قفل · دعوات · استعادة · 2FA ❌ | 18 اختباراً |
 | RBAC 6 أدوار/26 صلاحية بعزل موقعي | 24 فحص HTTP |
 | REST API v1 (38 مساراً) + ETag + Request ID + أخطاء موحّدة | 3 فحوص عقد |
 | CSRF · CORS · رؤوس أمان · حدود معدل | فحوص 5/6/16/19 |
@@ -93,14 +93,14 @@ unsupported) في `docs/M7-ACCEPTANCE.md` … `docs/M11-ACCEPTANCE.md`. المت
 | توازي `--jobs 4` | 39.4s → 17.7s |
 | تطبيق إصلاحات | 4,224 ملفاً |
 | إضافة عبر tarball | 46 حزمة · 10s · 18 فحصاً |
-| `youst-next` على 60 صفحة مجرَّدة | 60 تغييراً · 4.0s · تشغيل ثانٍ 0 |
+| `rankmadar-next` على 60 صفحة مجرَّدة | 60 تغييراً · 4.0s · تشغيل ثانٍ 0 |
 
 ## المخاطر
 
 | خطر | احتمال | تخفيف |
 |---|---|---|
 | انفصال نسخة `lib/` عن `packages/` | متوسط | الشيم يمنع اليوم · قاعدة في `AGENTS.md`: عدّل في الحزمة فقط |
-| `withYoust` يتوقيت خاطئ | مؤكد (بالوثائق) | CLI هو الطريق الموثّق |
+| `withRankMadar` يتوقيت خاطئ | مؤكد (بالوثائق) | CLI هو الطريق الموثّق |
 | SSRF عند الفتح للعامة | مرتفع | لا نشر قبل M2 |
 | فقدان تعديلات بعد rebuild | مرتفع اليوم | M1 أولاً |
 | تضخم `admin.js` | متوسط | تقسيم لاحق عند M2 |
@@ -118,7 +118,7 @@ unsupported) في `docs/M7-ACCEPTANCE.md` … `docs/M11-ACCEPTANCE.md`. المت
    صفر critical، وكل high/critical موثَّق بسبب مكتوب)، فحص الأسرار على الشجرة المتعقَّبة، تطابق SBOM،
    وصحّة مجاميع SHA-256 وكشف العبث.
 2. `node scripts/secret-scan.mjs` — صفر نتائج على الملفات المتعقَّبة (CI يشغّل gitleaks على التاريخ كاملاً كذلك).
-3. `node scripts/sbom.mjs` — يولّد `sbom/youst-sbom.cdx.json` (CycloneDX 1.5، حتمي، بلا طابع زمني)،
+3. `node scripts/sbom.mjs` — يولّد `sbom/rankmadar-sbom.cdx.json` (CycloneDX 1.5، حتمي، بلا طابع زمني)،
    و`--check` يفشل إن كان الملف قديماً بعد أي تغيير في التبعيات.
 4. `node scripts/checksums.mjs <release-dir> --out SHA256SUMS` — ثم `--verify` قبل النشر.
 5. **التوقيع: PENDING.** لا مفتاح ولا خطوة توقيع. حتى تُنجَز، لا يجوز لأي وثيقة أو صفحة إصدار أن تصف

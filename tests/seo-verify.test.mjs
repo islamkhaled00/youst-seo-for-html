@@ -4,14 +4,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent, readFields, contentRoot, stripToText } from '@youst/core';
+import { analyzeIndependent, readFields, contentRoot, stripToText } from '@rankmadar/core';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
 /* Fixture: one Arabic factory page whose values we know exactly. */
-const site = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-verify-'));
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-verify-'));
 fs.mkdirSync(path.join(site, 'factories/demo'), { recursive: true });
 const TITLE = 'أبكو المتحدة للعبوات البلاستيكية في برج العرب';
 const DESC = 'أبكو المتحدة للعبوات: مصنع عبوات PET وHDPE في المنطقة الصناعية الرابعة ببرج العرب، توريد للمصانع والتصدير.';
@@ -81,7 +81,7 @@ await ok('a page that really lacks the keyphrase is reported as bad (no false pa
 /* ---------- API write path ---------- */
 const PORT = 4793;
 const proc = spawn(process.execPath, [path.join(root, 'server/serve.mjs'), '--site', site, '--port', String(PORT)], { stdio: ['ignore', 'pipe', 'pipe'] });
-const base = 'http://127.0.0.1:' + PORT + '/__youst/';
+const base = 'http://127.0.0.1:' + PORT + '/__rankmadar/';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 for (let i = 0; i < 50; i++) { try { const r = await fetch(base + 'api/site'); if (r.ok) break; } catch { /* wait */ } await wait(120); }
 
@@ -99,7 +99,7 @@ await ok('saving a new title writes the file, keeps a .bak, and the API reads it
   const NEW = 'أبكو المتحدة — عبوات بلاستيكية في برج العرب';
   const res = await fetch(base + 'api/save', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-youst-token': TOKEN },
+    headers: { 'content-type': 'application/json', 'x-rankmadar-token': TOKEN },
     body: JSON.stringify({ path: url, fields: { title: NEW } }),
   });
   assert.ok([200, 201].includes(res.status), 'apply status ' + res.status);

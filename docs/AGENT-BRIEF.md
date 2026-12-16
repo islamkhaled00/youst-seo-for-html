@@ -1,6 +1,6 @@
 # AGENT BRIEF — من أداة إلى إضافة تُركَّب على أي موقع
 
-> **One-line in English:** Youst is a Yoast-equivalent SEO analyzer + editor for *pre-built* HTML sites.
+> **One-line in English:** RankMadar is a Yoast-equivalent SEO analyzer + editor for *pre-built* HTML sites.
 > The task is to turn it into (1) an npm-installable build plugin and (2) a repo-level GitHub App,
 > so it can be "installed like Yoast" on any custom-code site.
 
@@ -11,8 +11,8 @@
 مستودع عامل بإصدار v28 يعمل على 8,378 صفحة حقيقية:
 
 - `engine/` — واجهات مساعدة بلا محرّك: وسوم الرأس (`patch.js`)، التعريب (`i18n.js`)، النص العربي (`ar.js`)،
-  قراءة الحقول (`html.js`)، ومدخل حزمة المتصفح (`browser.js`). التحليل نفسه في `@youst/core` — مكوّن Rust/WASM
-  (`packages/youst-core/src/lib/independent-analysis.mjs`).
+  قراءة الحقول (`html.js`)، ومدخل حزمة المتصفح (`browser.js`). التحليل نفسه في `@rankmadar/core` — مكوّن Rust/WASM
+  (`packages/rankmadar-core/src/lib/independent-analysis.mjs`).
 - `lib/` — قياس النص **المرئي**، منطقة المحتوى من خريطة الموقع، فحص شامل، مدقق Schema، CDP للقياس بالبكسل، GSC/PSI.
 - `cli/` — `init` · `cross-audit` · `fix-issues` · `dedupe-titles` · `title-width` · `crawl` · `gsc` · `psi`.
 - `server/` + `admin/` — لوحة إدارة عربية RTL بنمط ووردبريس، تحرير وحفظ آمن (`.bak`).
@@ -23,15 +23,15 @@
 مواقع «البرمجة الخاصة» (Next.js / Astro / Hugo / HTML مبني) **لا تمنح hooks كووردبريس**.
 لذلك «الإضافة» تُنفَّذ بثلاثة أشكال، بهذا الترتيب:
 
-### (أ) حزمة بناء — `packages/youst-next`
-`npm i -D @youst/next` في مشروع العميل، تعمل وقت البناء:
+### (أ) حزمة بناء — `packages/rankmadar-next`
+`npm i -D @rankmadar/next` في مشروع العميل، تعمل وقت البناء:
 - توليد `<title>` / description / canonical / OG / hreflang لكل صفحة من بياناتها.
 - توليد JSON-LD (Product · Organization · BreadcrumbList · Article) مع الحقول المطلوبة.
 - توليد/تحديث `sitemap.xml` مع `lastmod`.
 - تعطيل توليد وسم إذا وُجد يدوياً (`onlyMissing` افتراضياً).
 
-### (ب) خطوة CI عامة — `packages/youst-cli`
-`npx youst build --site dist` — نفس العمل لأي مولّد (Hugo/11ty/Jekyll/HTML يدوي)،
+### (ب) خطوة CI عامة — `packages/rankmadar-cli`
+`npx rankmadar build --site dist` — نفس العمل لأي مولّد (Hugo/11ty/Jekyll/HTML يدوي)،
 تعمل داخل GitHub Actions، وتُنشر تقاريرها كـartifact.
 
 ### (ج) تطبيق GitHub — `apps/github-app` ⭐
@@ -44,9 +44,9 @@
 
 ```
 packages/
-  youst-core/     المحرك + القياس + الفحص (مصدر واحد؛ بلا كتابة ملفات)
-  youst-next/     إضافة بناء Next.js (App/Pages Router)
-  youst-cli/      youst build | audit | fix --site <dir>
+  rankmadar-core/     المحرك + القياس + الفحص (مصدر واحد؛ بلا كتابة ملفات)
+  rankmadar-next/     إضافة بناء Next.js (App/Pages Router)
+  rankmadar-cli/      rankmadar build | audit | fix --site <dir>
 apps/
   api/            Fastify: مصادقة · أدوار · مواقع · فحوص · سجل
   worker/         Docker + Chrome headless (قياس مخبري · لا serverless)
@@ -54,7 +54,7 @@ apps/
 db/               Postgres (مواقع · مستخدمون · فحوص · تغييرات)
 ```
 
-**قاعدة ذهبية:** لا تنسخ منطق التحليل في أي حزمة — كلها تنادي `youst-core`.
+**قاعدة ذهبية:** لا تنسخ منطق التحليل في أي حزمة — كلها تنادي `rankmadar-core`.
 
 ## 4. حدود إلزامية (أمان + صدق)
 
@@ -68,10 +68,10 @@ db/               Postgres (مواقع · مستخدمون · فحوص · تغي
 
 ## 5. نطاق MVP (ما يُسلَّم في المرحلة الأولى)
 
-- [x] `packages/youst-core` مع واجهة: `analyzePage(html, opts)` · `measure(page)` · `auditSite(dir)` — 5 اختبارات.
-- [x] `packages/youst-next`: `withYoust(nextConfig, options)` + `processOutput(dir)` + CLI `youst-next` — 8 اختبارات.
+- [x] `packages/rankmadar-core` مع واجهة: `analyzePage(html, opts)` · `measure(page)` · `auditSite(dir)` — 5 اختبارات.
+- [x] `packages/rankmadar-next`: `withRankMadar(nextConfig, options)` + `processOutput(dir)` + CLI `rankmadar-next` — 8 اختبارات.
       مقيس: 60 صفحة مجرَّدة → 60 تغييراً في 4.0s · تشغيل ثانٍ 0 · 300 صفحة محسَّنة → 0.
-- [ ] `packages/youst-cli`: `youst build --site dist --only-missing` + خروج بكود ≠0 عند وجود أخطاء حرجة.
+- [ ] `packages/rankmadar-cli`: `rankmadar build --site dist --only-missing` + خروج بكود ≠0 عند وجود أخطاء حرجة.
 - [ ] `apps/github-app`: تثبيت + قراءة مستودع + فتح PR بتعديل وسوم صفحة واحدة كإثبات.
 - [ ] اختبارات: كل حزمة `tests/*.test.mjs` بأسلوب `ALL n CHECKS PASSED`، و`test:all` أخضر.
 - [ ] `docs/PLUGIN.md`: كيف يثبّت العميل كل شكل من الثلاثة، بأوامر تعمل فعلاً.
@@ -88,7 +88,7 @@ db/               Postgres (مواقع · مستخدمون · فحوص · تغي
 ```bash
 npm install && npm run test:all          # يبقى أخضر
 node server/serve.mjs --site <built> --port 4757   # السلوك الحالي لم ينكسر
-npx youst build --site <dist> --only-missing       # يولّد وسوماً ناقصة فقط
+npx rankmadar build --site <dist> --only-missing       # يولّد وسوماً ناقصة فقط
 ```
 + PR حقيقي من تطبيق GitHub يحتوي فرقاً واضحاً على صفحة واحدة، مع `.bak` غير متضمن في الـPR.
 
@@ -96,4 +96,4 @@ npx youst build --site <dist> --only-missing       # يولّد وسوماً ن�
 
 1. اقرأ `PROJECT.md` (الحالة والأرقام) ثم `AGENTS.md` (قواعد التنفيذ).
 2. `npm install && npm run test:all` — لا تعدّل قبل أن ترى الأخضر.
-3. ابدأ بـ`packages/youst-core` (نقل بلا تغيير سلوك) ثم `youst-next` ثم GitHub App.
+3. ابدأ بـ`packages/rankmadar-core` (نقل بلا تغيير سلوك) ثم `rankmadar-next` ثم GitHub App.

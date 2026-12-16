@@ -2,10 +2,10 @@
 /**
  * HTTP integration with the normalized PostgreSQL identity (WP-A task 1).
  *
- * Starts the REAL server with YOUST_STORAGE=postgres and drives the public API
+ * Starts the REAL server with RANKMADAR_STORAGE=postgres and drives the public API
  * over HTTP: setup, login, session cookie, organizations, users, audit, tenant 404.
  *
- *   DATABASE_URL=postgres://… YOUST_TEST_DB=1 node tests/m2-postgres-http.test.mjs
+ *   DATABASE_URL=postgres://… RANKMADAR_TEST_DB=1 node tests/m2-postgres-http.test.mjs
  *
  * Exit 0 pass · 1 fail · 3 not configured / refused.
  */
@@ -22,16 +22,16 @@ if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
   const u = new URL(url);
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
   const local = ['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname);
-  if (!(local && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|http)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(local && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|http)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-http-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-http-'));
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'inherit' });
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'inherit' });
 
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -42,7 +42,7 @@ await pool.end();
 
 // create the SEO tables as the owner, then apply their RLS before connecting
 // with the restricted runtime role
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
 const kv = await openStore(url);
 if (kv.close) await kv.close();
 execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'inherit' });
@@ -50,8 +50,8 @@ execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Obje
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
 const srv = await startServer({ env: {
-  YOUST_DATA: work, YOUST_STORAGE: runtimeUrl, YOUST_ENSURECHEMA: '0', YOUST_PORT: '0', YOUST_IDENTITY: 'postgres',
-  YOUST_ALLOWED_ORIGINS: '', YOUST_PUBLIC_URL: 'http://127.0.0.1',
+  RANKMADAR_DATA: work, RANKMADAR_STORAGE: runtimeUrl, RANKMADAR_ENSURECHEMA: '0', RANKMADAR_PORT: '0', RANKMADAR_IDENTITY: 'postgres',
+  RANKMADAR_ALLOWED_ORIGINS: '', RANKMADAR_PUBLIC_URL: 'http://127.0.0.1',
 } });
 
 let n = 0;
@@ -85,7 +85,7 @@ try {
     const j = await r.json();
     assert.equal(r.status, 200, JSON.stringify(j));
     cookie = (r.headers.get('set-cookie') || '').split(';')[0];
-    assert.ok(cookie.startsWith('yse_sid='), 'session cookie missing, got: ' + cookie);
+    assert.ok(cookie.startsWith('rm_sid='), 'session cookie missing, got: ' + cookie);
     const csrf = j.csrf || j.session?.csrf;
     const st = await api('auth/state', { headers: { cookie } });
     const sj = await st.json();

@@ -15,16 +15,16 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const PASS = 'Quartz-Orbit-9n!v';
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-kp-persist-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-kp-persist-'));
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
 async function session(storage, dataDir, { create = false } = {}) {
   const srv = await startServer({ env: {
-    ...process.env, YOUST_DATA: dataDir, YOUST_STORAGE: storage,
-    ...(storage === 'sqlite' ? { YOUST_DB: path.join(dataDir, 'youst.db') } : {}),
-    ...(storage === 'postgres' ? { YOUST_STORAGE: process.env.YOUST_PG_URL } : {}),
-    YOUST_PORT: '0', NODE_ENV: 'test',
+    ...process.env, RANKMADAR_DATA: dataDir, RANKMADAR_STORAGE: storage,
+    ...(storage === 'sqlite' ? { RANKMADAR_DB: path.join(dataDir, 'rankmadar.db') } : {}),
+    ...(storage === 'postgres' ? { RANKMADAR_STORAGE: process.env.RANKMADAR_PG_URL } : {}),
+    RANKMADAR_PORT: '0', NODE_ENV: 'test',
   } });
   let cookie = '', csrf = '';
   const call = async (p, { method = 'GET', body } = {}) => {
@@ -33,16 +33,16 @@ async function session(storage, dataDir, { create = false } = {}) {
     if (csrf && method !== 'GET') h['x-csrf-token'] = csrf;
     if (body !== undefined) h['content-type'] = 'application/json';
     const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
-    for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+    for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
     let json = null; try { json = await res.json(); } catch {}
     return { status: res.status, json };
   };
   if (create) {
-    const s = await call('auth/setup', { method: 'POST', body: { email: 'kpp@youst.test', password: PASS, orgName: 'K', website: { name: 'K', baseUrl: 'https://k.test' } } });
+    const s = await call('auth/setup', { method: 'POST', body: { email: 'kpp@rankmadar.test', password: PASS, orgName: 'K', website: { name: 'K', baseUrl: 'https://k.test' } } });
     // 409 means this database already holds the account from an earlier run; both are usable.
     assert.ok([201, 409].includes(s.status), JSON.stringify(s.json));
   }
-  const l = await call('auth/login', { method: 'POST', body: { email: 'kpp@youst.test', password: PASS } });
+  const l = await call('auth/login', { method: 'POST', body: { email: 'kpp@rankmadar.test', password: PASS } });
   assert.equal(l.status, 200, 'login failed: ' + JSON.stringify(l.json));
   csrf = l.json.csrf;
   const wid = (await call('websites')).json.rows[0].id;
@@ -56,8 +56,8 @@ const para = () => Array.from({ length: 12 }, (_, i) => `${i} ${i % 2 ? AR : EN}
 // PostgreSQL only runs where a live database is provided (the CI job that has one). A missing URL
 // is reported, never silently treated as a pass.
 const STORAGES = ['json', 'sqlite'];
-if (process.env.YOUST_PG_URL) STORAGES.push('postgres');
-else console.log('SKIPPED: postgres lifecycle — set YOUST_PG_URL to run it (CI has one)');
+if (process.env.RANKMADAR_PG_URL) STORAGES.push('postgres');
+else console.log('SKIPPED: postgres lifecycle — set RANKMADAR_PG_URL to run it (CI has one)');
 
 for (const storage of STORAGES) {
   const dir = path.join(W, storage);

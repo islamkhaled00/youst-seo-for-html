@@ -31,7 +31,7 @@ import { npmSync, npmVersion } from './npm.mjs';
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PKG_DIR = path.join(REPO, 'packages');
-const WASM_REPO_PATH = 'packages/youst-core/wasm/youst_keyphrase_distribution.wasm';
+const WASM_REPO_PATH = 'packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm';
 
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 const native = (p) => p.split(path.sep).join('/');
@@ -114,7 +114,7 @@ function lfCommitTree() {
   if (!commit) {
     throw Object.assign(new Error('packing workspace packages needs a commit (they are packed from the canonical tree, not the working tree) — run this inside the repository'), { code: 'ENOGIT' });
   }
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-lf-tree-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-lf-tree-'));
   materialiseCommit(commit, dir, { exclude: [] });
   lfTree = dir;
   return dir;
@@ -174,7 +174,7 @@ export function verifyTarball(tarball, { expectWasm = null } = {}) {
   // 4. the WASM artifact. The loader module and the artifact must travel together: a tarball with
   //    the loader but without the artifact throws ENOWASM on a customer machine.
   const loader = paths.find((p) => p.endsWith('keyphrase-distribution-wasm.mjs'));
-  const wasmEntries = paths.filter((p) => /youst_keyphrase_distribution\.wasm$/.test(p));
+  const wasmEntries = paths.filter((p) => /rankmadar_keyphrase_distribution\.wasm$/.test(p));
   let wasm = null;
   if (wasmEntries.length) {
     const target = wasmEntries[0];
@@ -182,7 +182,7 @@ export function verifyTarball(tarball, { expectWasm = null } = {}) {
     wasm = { path: target, bytes: bytes ? bytes.length : 0, sha256: bytes ? sha256(bytes) : null };
     if (!bytes || !bytes.length) problems.push('the wasm entry is empty: ' + target);
   }
-  if (loader && !wasm) problems.push('the wasm loader ships without youst_keyphrase_distribution.wasm');
+  if (loader && !wasm) problems.push('the wasm loader ships without rankmadar_keyphrase_distribution.wasm');
   if (expectWasm && !wasm) problems.push(expectWasm + ' must ship the wasm artifact and does not');
   if (wasm && expectWasm && wasm.path !== expectWasm) {
     problems.push('wasm artifact is not at the packaged path the loader resolves: ' + wasm.path);
@@ -251,7 +251,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
           { code: 'ENOGIT' },
         );
       }
-      staging = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-root-bundle-'));
+      staging = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-root-bundle-'));
       const materialised = materialiseCommit(commit, staging);
       if (materialised.unsupported.length) problems.push('root bundle: git archive entries that are not regular files were dropped: ' + materialised.unsupported.join(', '));
       packDir = staging;
@@ -274,7 +274,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
     const file = path.join(out, info.filename);
     if (!fs.existsSync(file)) throw new Error('npm pack reported ' + info.filename + ' but it is not on disk');
     // Never trust the report: open the artifact.
-    const check = verifyTarball(file, { expectWasm: target.manifest.name === '@youst/core' ? 'package/wasm/youst_keyphrase_distribution.wasm' : null });
+    const check = verifyTarball(file, { expectWasm: target.manifest.name === '@rankmadar/core' ? 'package/wasm/rankmadar_keyphrase_distribution.wasm' : null });
     const bytes = fs.readFileSync(file);
     if (check.name !== target.manifest.name) problems.push(info.filename + ': name inside the tarball is ' + check.name + ', expected ' + target.manifest.name);
     if (check.version !== target.manifest.version) problems.push(info.filename + ': version inside the tarball is ' + check.version + ', expected ' + target.manifest.version);
@@ -308,7 +308,7 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
   const repoWasm = path.join(REPO, WASM_REPO_PATH);
   const repoWasmBytes = fs.readFileSync(repoWasm);
   const repoWasmSha = sha256(repoWasmBytes);
-  const core = artifacts.find((a) => a.name === '@youst/core');
+  const core = artifacts.find((a) => a.name === '@rankmadar/core');
   const root = artifacts.find((a) => a.scope === 'root');
   for (const a of [core, root]) {
     if (!a) continue;

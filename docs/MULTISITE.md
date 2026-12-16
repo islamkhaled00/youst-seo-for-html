@@ -7,25 +7,25 @@ resumable bulk analysis that runs the **existing** independent engine over a sit
 Nothing on this surface invents a number. Every score, average, issue count and timestamp comes from
 a stored page record or from an analysis that `analyzeIndependent` (the Rust/WASM component)
 produced. The dashboard is read-mostly: the only write is a bulk analysis, and it writes exactly what
-the CLI's `youst analyze` writes.
+the CLI's `rankmadar analyze` writes.
 
 ## Surfaces
 
 | Path | Purpose |
 | --- | --- |
 | `GET /admin?lang=ar\|en` | dashboard shell (public page, no tenant data) |
-| `GET /__youst/admin/admin.css`, `/__youst/admin/admin.js` | the bundle (no build step, no CDN) |
+| `GET /__rankmadar/admin/admin.css`, `/__rankmadar/admin/admin.js` | the bundle (no build step, no CDN) |
 | `GET /api/admin/me` | caller, org ids, effective permissions, documented limits, CSRF token |
 | `GET /api/admin/sites` | inventory: search, status filter, pagination |
 | `GET /api/admin/sites/:wid` | per-site detail: settings, health by assessment, revisions, page sample |
 | `POST /api/admin/sites/:wid/bulk-analysis` | bounded, resumable bulk analysis run |
 
 The routes are mounted by one line in `server/m2.mjs`; the layer behind them is
-`packages/youst-core/src/lib/multisite.mjs` and the HTTP adapter is `server/admin.mjs`.
+`packages/rankmadar-core/src/lib/multisite.mjs` and the HTTP adapter is `server/admin.mjs`.
 
 ## Authentication and tenancy
 
-* A **session cookie** (`yse_sid`, the same one the REST API and the editor use) or an **API key**
+* A **session cookie** (`rm_sid`, the same one the REST API and the editor use) or an **API key**
   (`Authorization: Bearer …`) identifies the caller. Identity never comes from a request body.
 * Cookie-authenticated `POST` requests must send `x-csrf-token` equal to the session's CSRF token
   (`GET /api/admin/me` returns it). A bearer key has no ambient credentials and needs none.
@@ -174,7 +174,7 @@ Honest limits:
 
 ## Admin UI
 
-`/admin` serves a single vanilla bundle (`packages/youst-editor/assets/admin.js` +
+`/admin` serves a single vanilla bundle (`packages/rankmadar-editor/assets/admin.js` +
 `admin.css`): no framework, no build step, no third-party asset, and a strict CSP
 (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'`) with no inline
 styles.

@@ -13,8 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-content-'));
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(W, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-content-'));
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(W, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 const PASS = 'Quartz-Orbit-9n!v';
 let cookie = '', csrf = '', wid = '';
 const call = async (p, { method = 'GET', body } = {}) => {
@@ -23,7 +23,7 @@ const call = async (p, { method = 'GET', body } = {}) => {
   if (csrf && method !== 'GET') h['x-csrf-token'] = csrf;
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
-  for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
@@ -47,9 +47,9 @@ const byId = (rows, id) => rows.find((r) => r.id === id);
 
 try {
   await ok('setup', async () => {
-    const s = await call('auth/setup', { method: 'POST', body: { email: 'c@youst.test', password: PASS, orgName: 'C', website: { name: 'C', baseUrl: 'https://c.test' } } });
+    const s = await call('auth/setup', { method: 'POST', body: { email: 'c@rankmadar.test', password: PASS, orgName: 'C', website: { name: 'C', baseUrl: 'https://c.test' } } });
     wid = s.json.website.id;
-    const l = await call('auth/login', { method: 'POST', body: { email: 'c@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'c@rankmadar.test', password: PASS } });
     csrf = l.json.csrf;
     await srv.store.put({ id: 'c1', websiteId: wid, url: '/c/', contentType: 'page', slug: 'c', content: para() }, { actor: 'seed' });
   });

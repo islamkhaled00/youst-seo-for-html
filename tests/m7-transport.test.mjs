@@ -10,10 +10,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent } from '../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs';
+import { loadDistributionWasm, assessDistribution, assessKeyphrases, assessContent } from '../packages/rankmadar-core/src/lib/keyphrase-distribution-wasm.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const wasmPath = path.join(root, 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm');
+const wasmPath = path.join(root, 'rust/rankmadar-keyphrase-distribution/dist/rankmadar_keyphrase_distribution.wasm');
 const instance = await loadDistributionWasm(wasmPath);
 const api = instance.exports;
 

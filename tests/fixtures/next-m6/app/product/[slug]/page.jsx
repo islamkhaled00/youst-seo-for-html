@@ -1,5 +1,5 @@
-import { appMetadata, jsonLdText } from '@youst/adapters';
-import { metadataSource } from '../../../youst.mjs';
+import { appMetadata, jsonLdText } from '@rankmadar/adapters';
+import { metadataSource } from '../../../rankmadar.mjs';
 
 export async function generateMetadata(props) {
   const source = await metadataSource();

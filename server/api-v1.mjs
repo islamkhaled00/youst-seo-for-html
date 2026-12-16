@@ -1,5 +1,5 @@
 /**
- * Youst REST API v1.
+ * RankMadar REST API v1.
  *
  * Design rules that are enforced here, not documented elsewhere:
  *   • deny by default: every route names the permission it needs
@@ -9,21 +9,19 @@
  *   • errors never contain stack traces or internal paths
  */
 import crypto from 'node:crypto';
-import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
-import { resolveMetadata } from '@youst/store';
+import { sendMail, link, smtpConfigured } from '../packages/rankmadar-auth/src/mailer.mjs';
+import { resolveMetadata } from '@rankmadar/store';
 // Heading outline conversion: the stored `[{level, text}]` → the analyzer's `'## Title'` strings.
-import { headingLines, headingText } from '../packages/youst-core/src/lib/headings.mjs';
+import { headingLines, headingText } from '../packages/rankmadar-core/src/lib/headings.mjs';
 // Pure localisation hint (no assessment code): the editor's own wording for a check id.
-import { isNoindex } from '../packages/youst-integrations/src/sitemaps.mjs';
-import { validateLd } from '../packages/youst-core/src/lib/schema-validate.mjs';
-import { validateHreflang } from '../packages/youst-core/src/lib/content-intel.mjs';
-import i18n from '../packages/youst-core/src/engine/i18n.js';
-import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
-import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
+import i18n from '../packages/rankmadar-core/src/engine/i18n.js';
+import { RateLimiter } from '../packages/rankmadar-auth/src/rate-limit.mjs';
+import { isSafeUrl } from '../packages/rankmadar-auth/src/sanitize.mjs';
 // M8: the public projection of an installation record (no token, no key, no internals).
-import { describeInstallation as describeGithubInstallation } from '../packages/youst-github/src/installations.mjs';
+import { describeInstallation as describeGithubInstallation } from '../packages/rankmadar-github/src/installations.mjs';
 
-const SESSION_COOKIE = 'yse_sid';
+const SESSION_COOKIE = 'rm_sid';
+const SESSION_COOKIE_LEGACY = 'yse_sid';
 
 /** Who is acting? A session user, or the API key that authenticated the request. */
 const actorFor = (ctx) => (ctx.user ? ctx.user.id : (ctx.apiKey ? 'apikey:' + ctx.apiKey.id : null));
@@ -34,7 +32,7 @@ const HUMAN_ONLY = /^(auth\/|users(\/|$)|api-keys(\/|$)|accept-invite|invite)/;
 /* ---------------------------------------------------------------- locale handling (M7) ---- */
 
 /**
- * The languages the analysis engine implements. `rust/keyphrase-distribution-rs/src/content.rs`
+ * The languages the analysis engine implements. `rust/rankmadar-keyphrase-distribution/src/content.rs`
  * switches its thresholds and its recommendation wording on exactly these two.
  */
 const SUPPORTED_LANGUAGES = Object.freeze(['ar', 'en']);
@@ -219,7 +217,8 @@ class Api {
       if (key) { ctx.apiKey = key.key; return ctx; }
       throw Object.assign(new Error('invalid api key'), { code: 'EUNKNOWN' });
     }
-    const token = parseCookies(req.headers.cookie || '')[SESSION_COOKIE];
+    const cookies = parseCookies(req.headers.cookie || '');
+    const token = cookies[SESSION_COOKIE];
     if (token) {
       const s = await this.identity.validateSession(token);
       if (s) {
@@ -227,6 +226,17 @@ class Api {
         ctx.session = s.session;
         ctx.memberships = s.memberships;
       }
+      return ctx;
+    }
+    // A session minted before the rename arrives under the old cookie name. It is not accepted:
+    // it is revoked here and the browser is told to drop it, so the operator signs in once and
+    // gets the canonical cookie. A replayed legacy cookie therefore authenticates nothing.
+    const legacyToken = cookies[SESSION_COOKIE_LEGACY];
+    if (legacyToken) {
+      try { await this.identity.logout({ token: legacyToken, actorId: null }); } catch { /* already gone */ }
+      res.setHeader('set-cookie', [SESSION_COOKIE + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0',
+        SESSION_COOKIE_LEGACY + '=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0']);
+      ctx.sessionRotated = { from: SESSION_COOKIE_LEGACY, reason: 'cookie-renamed' };
     }
     return ctx;
   }
@@ -317,7 +327,7 @@ let _perm;
 function awaitImportPermissions() { return _perm; }   // resolved in createApi
 
 export async function createApi({ identity, store, config = {}, limiter = null, plugins = null, github = null }) {
-  const { authorize } = await import('../packages/youst-auth/src/permissions.mjs');
+  const { authorize } = await import('../packages/rankmadar-auth/src/permissions.mjs');
   _perm = { authorize };
   // per-instance routing: two servers in one process never share handlers
   const routes = [];
@@ -328,7 +338,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   // M8: the GitHub App is built from the environment it runs in. Passing `github` explicitly
   // (tests, embedded hosts) skips the environment entirely. An unconfigured App is a disabled
   // feature — the server still starts and the routes say so; they never pretend to work.
-  const gh = github || await (await import('../packages/youst-github/src/index.mjs')).createGithubIntegration({ store });
+  const gh = github || await (await import('../packages/rankmadar-github/src/index.mjs')).createGithubIntegration({ store });
 
   /* ---- health (no auth, no internals) ---- */
   add('GET', 'health', null, () => ({ body: { status: 'ok', uptimeSec: Math.round((Date.now() - api.startedAt) / 1000) } }));
@@ -516,7 +526,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     let delivery = 'unconfigured';
     if (smtpConfigured()) {
       const mail = await sendMail({ to: b.email, kind: 'invite', lang: String(b.lang || 'ar'),
-        vars: { app: api.config.publicUrl || 'Youst SEO', role: b.role || 'content_editor', url: link('/accept-invite', r.token) } });
+        vars: { app: api.config.publicUrl || 'RankMadar SEO', role: b.role || 'content_editor', url: link('/accept-invite', r.token) } });
       delivery = mail.ok ? 'email' : 'failed';
     }
     const payload = { invited: b.email, delivery };
@@ -754,7 +764,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const expected = ifMatch ? Number(String(ifMatch).replace(/\D/g, '')) : null;
     const fields = pick(b, ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'slug', 'headings']);
     if (fields.keyphrases !== undefined) {
-      const { normaliseKeyphrases } = await import('../packages/youst-store/src/schema.mjs');
+      const { normaliseKeyphrases } = await import('../packages/rankmadar-store/src/schema.mjs');
       fields.keyphrases = normaliseKeyphrases(fields.keyphrases, fields.keyphrase != null ? String(fields.keyphrase) : String(rec.keyphrase || ''));
     }
     for (const [k, v] of Object.entries(fields)) {
@@ -809,7 +819,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     // The independent engine is the only analysis path: no switch, no fallback, no second engine.
     // `analyzeIndependent` produces the scores, the distribution, the keyphrase group and the
     // content rows in one pass, all from the Rust/WASM component.
-    const out = await (await import('../packages/youst-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
+    const out = await (await import('../packages/rankmadar-core/src/lib/independent-analysis.mjs')).analyzeIndependent({
       content, title: base.title || '', description: base.description || '', slug: base.slug || '',
       keyphrase, keyphrases: Array.isArray(b.keyphrases) ? b.keyphrases : (Array.isArray(rec.keyphrases) ? rec.keyphrases : []),
       // Headings: the request wins (the editor derives them from what the author is typing), and
@@ -889,7 +899,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   /* ---- content intelligence + internal links: read-only UI adapters ---- */
   //
-  // `packages/youst-core/src/lib/content-intel.mjs` is the product's content analyser and
+  // `packages/rankmadar-core/src/lib/content-intel.mjs` is the product's content analyser and
   // `content-intel-report.mjs` is its own report layer (rows in the product's state vocabulary).
   // Neither had an HTTP surface, so the dashboard had nothing real to render for either section.
   // These two routes expose exactly what those modules return over the stored page records, and
@@ -904,7 +914,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
 
   /** The stored pages of one website, tenant-scoped, with the read cap reported. */
   async function readSitePages(ctx, wid) {
-    const { loadSitePages } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const { loadSitePages } = await import('../packages/rankmadar-core/src/lib/multisite.mjs');
     const rows = await loadSitePages(store, orgIdsOf(ctx), wid, { max: CONTENT_INTEL_MAX_PAGES + 1 });
     return { rows: rows.slice(0, CONTENT_INTEL_MAX_PAGES), truncated: rows.length > CONTENT_INTEL_MAX_PAGES };
   }
@@ -925,7 +935,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const raw = String(value == null ? '' : value).trim();
     if (!raw) return '';
     let pathname;
-    try { pathname = new URL(raw, 'https://youst.invalid/').pathname; } catch { pathname = raw.split('#')[0].split('?')[0]; }
+    try { pathname = new URL(raw, 'https://rankmadar.invalid/').pathname; } catch { pathname = raw.split('#')[0].split('?')[0]; }
     let out = pathname;
     try { out = decodeURIComponent(out); } catch { /* keep the encoded form */ }
     return out.replace(/\/index\.html?$/i, '/').replace(/\/+$/, '') || '/';
@@ -934,8 +944,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   add('GET', 'websites/:wid/content-intel', 'metadata.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.read');
     const { rows, truncated } = await readSitePages(ctx, p.wid);
-    const ci = await import('../packages/youst-core/src/lib/content-intel.mjs');
-    const report = await import('../packages/youst-core/src/lib/content-intel-report.mjs');
+    const ci = await import('../packages/rankmadar-core/src/lib/content-intel.mjs');
+    const report = await import('../packages/rankmadar-core/src/lib/content-intel-report.mjs');
 
     // What the stored records actually carry. A page with no stored `content` is not dropped:
     // the module then says which check could not run, and that sentence is what the UI shows.
@@ -1029,7 +1039,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
     const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
     const { rows, truncated } = await readSitePages(ctx, p.wid);
-    const { validateHreflang, TECH_LIMITS } = await import('../packages/youst-core/src/lib/content-intel.mjs');
+    const { validateHreflang, TECH_LIMITS } = await import('../packages/rankmadar-core/src/lib/content-intel.mjs');
 
     const siteHost = (() => {
       const base = String(settings.baseUrl || siteRec.baseUrl || '');
@@ -1055,12 +1065,12 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       if (!canonical) return 'missing';
       let resolved;
       try {
-        resolved = new URL(canonical, 'https://youst.invalid' + (selfUrl.startsWith('/') ? selfUrl : '/' + selfUrl));
+        resolved = new URL(canonical, 'https://rankmadar.invalid' + (selfUrl.startsWith('/') ? selfUrl : '/' + selfUrl));
       } catch {
         return 'invalid';
       }
       const host = resolved.hostname.toLowerCase();
-      const siteRelative = host === 'youst.invalid';
+      const siteRelative = host === 'rankmadar.invalid';
       if (!siteRelative && siteHost && host !== siteHost) return 'external';
       if (!siteRelative && !siteHost) return 'external';
       const key = linkKey(canonical);
@@ -1194,8 +1204,8 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       time: { standard: 'ISO-8601', zone: 'UTC' },
       sources: {
         record: 'stored page record: url, title, description, canonical, robots, hreflang, schema, analysis',
-        jsonLd: 'packages/youst-core/src/lib/schema-validate.mjs → validateLd()',
-        hreflang: 'packages/youst-core/src/lib/content-intel.mjs → validateHreflang()',
+        jsonLd: 'packages/rankmadar-core/src/lib/schema-validate.mjs → validateLd()',
+        hreflang: 'packages/rankmadar-core/src/lib/content-intel.mjs → validateHreflang()',
         scores: 'the stored analysis written by POST /websites/:wid/pages/:pid/analysis',
       },
       limitations: [
@@ -1507,67 +1517,3 @@ function body(req, limit = 1024 * 256) {
 }
 
 export default { createApi, SESSION_COOKIE };
-
-
-function technicalRow(rec, resolveSite) {
-  const resolved = resolveMetadata(rec, resolveSite, {});
-  const title = typeof rec.title === 'string' ? rec.title : '';
-  const description = typeof rec.description === 'string' ? rec.description : '';
-  const schemaBlock = rec.schema && typeof rec.schema === 'object' ? rec.schema : null;
-  // The engine's validator wants the <script> element it would have seen. Serialising the stored
-  // block into that element runs the SAME REQUIRED-property table — no second rulebook here.
-  const jsonLd = schemaBlock
-    ? validateLd('<script type="application/ld+json">' + JSON.stringify(schemaBlock) + '</script>')
-    : null;
-  const hreflangEntries = Array.isArray(rec.hreflang) ? rec.hreflang : [];
-  const hreflang = validateHreflang(hreflangEntries, { selfUrl: rec.url || '', pageLang: rec.locale || '' });
-  const analysis = rec.analysis && typeof rec.analysis === 'object' ? rec.analysis : null;
-  const packChecks = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({
-    id: r.id,
-    rating: r.rating || null,
-    score: typeof r.score === 'number' ? r.score : null,
-    hasScore: r.hasScore !== false,
-    state: r.state || null,
-    text: typeof r.text === 'string' ? r.text : null,
-    source: r.source || null,
-  }));
-  return {
-    id: rec.id,
-    url: rec.url || null,
-    status: rec.status || null,
-    version: rec.version == null ? null : rec.version,
-    contentType: rec.contentType || 'page',
-    locale: rec.locale || null,
-    modifiedAt: isoUtc(rec.modifiedAt),
-    analyzedAt: isoUtc(analysis && analysis.at),
-    stale: rec.analysisStale === true || !analysis,
-    title: { value: rec.title == null ? null : String(rec.title), length: title.length },
-    description: { value: rec.description == null ? null : String(rec.description), length: description.length },
-    canonical: { value: resolved.canonical.value, state: resolved.canonical.state, from: resolved.canonical.from, stored: rec.canonical == null ? null : String(rec.canonical) },
-    robots: { value: resolved.robots.value, state: resolved.robots.state, from: resolved.robots.from, noindex: isNoindex(rec) },
-    hreflang: {
-      count: hreflang.entries.length,
-      state: hreflang.state,
-      ok: hreflang.ok,
-      problems: hreflang.problems,
-      entries: hreflang.entries,
-      findings: hreflang.findings.map((f) => ({ id: f.id, state: f.state, detail: f.detail, count: f.count })),
-    },
-    jsonLd: jsonLd
-      ? { stored: true, blocks: jsonLd.blocks, nodes: jsonLd.nodes, types: jsonLd.types, issues: jsonLd.issues, valid: jsonLd.valid }
-      : { stored: false },
-    analysis: analysis
-      ? {
-        language: analysis.language || null,
-        engine: analysis.engine || null,
-        scores: {
-          seo: analysis.scores && typeof analysis.scores.seo === 'number' ? analysis.scores.seo : null,
-          readability: analysis.scores && typeof analysis.scores.readability === 'number' ? analysis.scores.readability : null,
-        },
-        scoring: analysis.scoring || null,
-        seo: packChecks(analysis.seo),
-        readability: packChecks(analysis.readability),
-      }
-      : null,
-  };
-}

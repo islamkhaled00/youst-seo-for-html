@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Youst SEO — write the SEO fields into a static HTML page.
+ * RankMadar SEO — write the SEO fields into a static HTML page.
  *
  *   node cli/apply.mjs <page.html> --title "..." --description "..." --canonical "https://..." \
  *        [--robots "index,follow"] [--og-title "..."] [--og-description "..."] [--og-image "..."] \

@@ -2,13 +2,13 @@
 /**
  * Independent package verification (WP-A task 3).
  *
- * Packs @youst/auth, installs the tarball in a clean directory OUTSIDE the repo,
+ * Packs @rankmadar/auth, installs the tarball in a clean directory OUTSIDE the repo,
  * and proves from there that:
  *   • the SQL repository and every migration ship in the artifact
  *   • migrations execute against a real PostgreSQL database
  *   • authentication (bootstrap + login + session) works
  *
- *   DATABASE_URL=postgres://… YOUST_TEST_DB=1 node scripts/verify-package.mjs
+ *   DATABASE_URL=postgres://… RANKMADAR_TEST_DB=1 node scripts/verify-package.mjs
  *
  * Exit 0 pass · 1 fail · 3 not configured / refused
  */
@@ -24,15 +24,15 @@ if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
   const u = new URL(url);
   const local = ['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname);
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(local && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|pkg)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database (got ' + u.hostname + '/' + db + ')');
+  if (!(local && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|pkg)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database (got ' + u.hostname + '/' + db + ')');
     process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-pkg-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-pkg-'));
 const pkgDir = path.join(work, 'app');
 fs.mkdirSync(pkgDir);
 
@@ -40,16 +40,16 @@ let n = 0;
 const ok = (name) => { n++; console.log('✓', name); };
 
 // 1) pack
-const tgzName = execFileSync('npm', ['pack', path.join(root, 'packages/youst-auth'), '--pack-destination', work, '--silent'], { encoding: 'utf8' }).trim().split('\n').pop();
+const tgzName = execFileSync('npm', ['pack', path.join(root, 'packages/rankmadar-auth'), '--pack-destination', work, '--silent'], { encoding: 'utf8' }).trim().split('\n').pop();
 const tgz = path.join(work, tgzName);
 if (!fs.existsSync(tgz)) { console.error('pack failed'); process.exit(1); }
 console.log('packed', tgzName, fs.statSync(tgz).size, 'bytes');
 
 // 2) clean install outside the repository
-fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'youst-pkg-check', private: true, type: 'module' }, null, 2));
+fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: 'rankmadar-pkg-check', private: true, type: 'module' }, null, 2));
 execFileSync('npm', ['install', tgz, 'pg@8', '--no-audit', '--no-fund', '--loglevel', 'error'], { cwd: pkgDir, stdio: 'inherit' });
 
-const pkg = path.join(pkgDir, 'node_modules/@youst/auth');
+const pkg = path.join(pkgDir, 'node_modules/@rankmadar/auth');
 ok('package installed at ' + pkg);
 
 // 3) artifact contents
@@ -65,7 +65,7 @@ ok('migrations ran from the installed package');
 // 5) authentication works from the installed package
 const probe = path.join(pkgDir, 'probe.mjs');
 fs.writeFileSync(probe, `
-import { openSqlIdentity } from '@youst/auth/sql-identity-repository';
+import { openSqlIdentity } from '@rankmadar/auth/sql-identity-repository';
 const url = process.env.DATABASE_URL;
 const repo = await openSqlIdentity(url);
 const email = 'pkg+' + Date.now() + '@test.local';

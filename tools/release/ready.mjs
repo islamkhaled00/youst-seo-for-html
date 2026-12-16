@@ -3,8 +3,8 @@
  * readiness — the operational answer to "can this installation serve?" that includes the one thing
  * `/api/v1/ready` cannot know from inside a running process: the migration state of the data on disk.
  *
- *   node tools/release/ready.mjs --store .youst/data            # JSON store
- *   node tools/release/ready.mjs --store .youst/data/seo.db     # SQLite store
+ *   node tools/release/ready.mjs --store .rankmadar/data            # JSON store
+ *   node tools/release/ready.mjs --store .rankmadar/data/seo.db     # SQLite store
  *   node tools/release/ready.mjs --store postgres://…           # PostgreSQL
  *   node tools/release/ready.mjs --store … --url http://127.0.0.1:4757
  *
@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { envGet } from '@rankmadar/brand';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '../..');
@@ -42,18 +43,18 @@ function kindOf(target) {
 function jsonPath(target) {
   const t = String(target);
   if (/\.json$/i.test(t)) return path.resolve(t);
-  return path.join(path.resolve(t), 'youst-seo.json');
+  return path.join(path.resolve(t), 'rankmadar-seo.json');
 }
 
 async function expectedVersion() {
-  const mod = await import(pathToFileURL(path.join(REPO, 'packages', 'youst-store', 'src', 'schema.mjs')).href);
+  const mod = await import(pathToFileURL(path.join(REPO, 'packages', 'rankmadar-store', 'src', 'schema.mjs')).href);
   return mod.SCHEMA_VERSION;
 }
 
 async function probeJson(target) {
   const file = jsonPath(target);
   const out = { kind: 'json', target: String(target), file, exists: fs.existsSync(file) };
-  if (!out.exists) return Object.assign(out, { state: 'empty', detail: 'the store file does not exist yet — `youst init` creates it' });
+  if (!out.exists) return Object.assign(out, { state: 'empty', detail: 'the store file does not exist yet — `rankmadar init` creates it' });
   let data;
   try { data = JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch (e) { return Object.assign(out, { state: 'corrupted', detail: 'the store file is not JSON: ' + e.message }); }
@@ -73,9 +74,9 @@ async function probeJson(target) {
 }
 
 async function probeSqlite(target) {
-  const file = path.resolve(/\.sqlite3?$|\.db$/i.test(String(target)) ? String(target) : path.join(String(target), 'youst-seo.db'));
+  const file = path.resolve(/\.sqlite3?$|\.db$/i.test(String(target)) ? String(target) : path.join(String(target), 'rankmadar-seo.db'));
   const out = { kind: 'sqlite', target: String(target), file, exists: fs.existsSync(file) };
-  if (!out.exists) return Object.assign(out, { state: 'empty', detail: 'the database file does not exist yet — `youst init` creates it' });
+  if (!out.exists) return Object.assign(out, { state: 'empty', detail: 'the database file does not exist yet — `rankmadar init` creates it' });
   let DatabaseSync;
   try { ({ DatabaseSync } = await import('node:sqlite')); }
   catch (e) { return Object.assign(out, { state: 'unavailable', detail: 'node:sqlite is not available in this Node build: ' + e.message }); }
@@ -115,10 +116,10 @@ async function probePostgres(target) {
   });
   if (!reachable) return Object.assign(out, { state: 'unreachable', detail: 'the server did not accept a TCP connection — this probe is CI-bound' });
   try {
-    const { PostgresStore } = await import(pathToFileURL(path.join(REPO, 'packages', 'youst-store', 'src', 'index.mjs')).href);
+    const { PostgresStore } = await import(pathToFileURL(path.join(REPO, 'packages', 'rankmadar-store', 'src', 'index.mjs')).href);
     const store = await new PostgresStore({ connectionString: target }).open();
     const health = await store.health();
-    const state = await import(pathToFileURL(path.join(REPO, 'packages', 'youst-store', 'src', 'schema.mjs')).href);
+    const state = await import(pathToFileURL(path.join(REPO, 'packages', 'rankmadar-store', 'src', 'schema.mjs')).href);
     await store.close();
     return Object.assign(out, { exercised: true, onDisk: state.SCHEMA_VERSION, pages: health.pages, pool: health.pool });
   } catch (e) {
@@ -154,7 +155,7 @@ async function probeServer(base) {
 /* ------------------------------------------------------------------ main */
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const target = argv('store', process.env.YOUST_STORE || process.env.YOUST_DATA || './youst-data');
+  const target = argv('store', envGet('STORE') || envGet('DATA') || './rankmadar-data');
   const url = argv('url');
   const kind = kindOf(target);
 
@@ -173,7 +174,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const migrations = state === 'current'
     ? { pending: 0, note: 'the store records the version this release writes' }
     : state === 'legacy-shape'
-      ? { pending: 1, note: 'the store predates the versioned shape — `youst init --from <legacy.json>` migrates it incrementally' }
+      ? { pending: 1, note: 'the store predates the versioned shape — `rankmadar init --from <legacy.json>` migrates it incrementally' }
       : state === 'needs-upgrade'
         ? { pending: 1, note: 'the store records version ' + onDisk + ' but this release writes ' + expected + ' — open it once with the new release to upgrade' }
         : { pending: null, note: 'the store could not be inspected' };

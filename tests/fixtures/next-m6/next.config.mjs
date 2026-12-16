@@ -1,5 +1,5 @@
 export default {
-  transpilePackages: ['@youst/adapters', '@youst/store', '@youst/cli', '@youst/core'],
+  transpilePackages: ['@rankmadar/adapters', '@rankmadar/store', '@rankmadar/cli', '@rankmadar/core'],
   trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
   eslint: { ignoreDuringBuilds: true },

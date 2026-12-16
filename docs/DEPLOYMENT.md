@@ -6,26 +6,26 @@
 |---|---|---|---|
 | **1. محلي / مستخدم واحد** | JSON | تطوير، موقع واحد | `NODE_ENV` غير production |
 | **2. خادم موقع واحد مستضاف ذاتياً** | SQLite أو JSON | فريق صغير | نسخة واحدة فقط |
-| **3. إنتاج متعدد المستخدمين/المواقع** | **PostgreSQL** | عملاء | `YOUST_MULTI_INSTANCE=1` مطلوب |
+| **3. إنتاج متعدد المستخدمين/المواقع** | **PostgreSQL** | عملاء | `RANKMADAR_MULTI_INSTANCE=1` مطلوب |
 
-الخادم **يرفض البدء** في الإنتاج إذا كان التخزين JSON/SQLite مع `YOUST_MULTI_INSTANCE=1` (فحص 23).
+الخادم **يرفض البدء** في الإنتاج إذا كان التخزين JSON/SQLite مع `RANKMADAR_MULTI_INSTANCE=1` (فحص 23).
 
 ## متغيرات البيئة
 
 | المتغير | الوضع | الوصف |
 |---|---|---|
 | `NODE_ENV` | الكل | `production` يفعّل الفحص الإلزامي |
-| `YOUST_PORT` / `YOUST_HOST` | الكل | افتراضي 4757 / 127.0.0.1 |
-| `YOUST_DATA` | الكل | مجلد البيانات (هوية + مخزن SEO) |
-| `YOUST_STORAGE` | الكل | `json` · `*.db` · `postgres://…` |
-| `YOUST_PUBLIC_URL` | إنتاج | `https://…` إلزامي |
-| `YOUST_ALLOWED_ORIGINS` | إنتاج | قائمة صريحة، لا `*` |
-| `YOUST_TRUST_PROXY` | إنتاج | `1` فقط خلف reverse proxy تتحكم فيه |
-| `YOUST_SECURE_COOKIES` | إنتاج | يُفرَض تلقائياً |
-| `YOUST_MULTI_INSTANCE` | إنتاج | `1` يمنع JSON/SQLite |
-| `YOUST_ALLOW_PRIVATE` | تطوير | يفتح SSRF للشبكة المحلية — **ممنوع في الإنتاج** |
-| `YOUST_SMTP_URL` | اختياري | بدونها البريد `unconfigured` |
-| `YOUST_PG_POOL` | اختياري | حجم تجمّع اتصالات Postgres |
+| `RANKMADAR_PORT` / `RANKMADAR_HOST` | الكل | افتراضي 4757 / 127.0.0.1 |
+| `RANKMADAR_DATA` | الكل | مجلد البيانات (هوية + مخزن SEO) |
+| `RANKMADAR_STORAGE` | الكل | `json` · `*.db` · `postgres://…` |
+| `RANKMADAR_PUBLIC_URL` | إنتاج | `https://…` إلزامي |
+| `RANKMADAR_ALLOWED_ORIGINS` | إنتاج | قائمة صريحة، لا `*` |
+| `RANKMADAR_TRUST_PROXY` | إنتاج | `1` فقط خلف reverse proxy تتحكم فيه |
+| `RANKMADAR_SECURE_COOKIES` | إنتاج | يُفرَض تلقائياً |
+| `RANKMADAR_MULTI_INSTANCE` | إنتاج | `1` يمنع JSON/SQLite |
+| `RANKMADAR_ALLOW_PRIVATE` | تطوير | يفتح SSRF للشبكة المحلية — **ممنوع في الإنتاج** |
+| `RANKMADAR_SMTP_URL` | اختياري | بدونها البريد `unconfigured` |
+| `RANKMADAR_PG_POOL` | اختياري | حجم تجمّع اتصالات Postgres |
 
 ## 1. تشغيل محلي
 
@@ -60,9 +60,9 @@ server {
 ثم:
 
 ```bash
-NODE_ENV=production YOUST_PUBLIC_URL=https://seo.example.com \
-YOUST_ALLOWED_ORIGINS=https://seo.example.com YOUST_TRUST_PROXY=1 \
-YOUST_STORAGE=postgres://… YOUST_MULTI_INSTANCE=1 YOUST_DATA=/srv/youst \
+NODE_ENV=production RANKMADAR_PUBLIC_URL=https://seo.example.com \
+RANKMADAR_ALLOWED_ORIGINS=https://seo.example.com RANKMADAR_TRUST_PROXY=1 \
+RANKMADAR_STORAGE=postgres://… RANKMADAR_MULTI_INSTANCE=1 RANKMADAR_DATA=/srv/rankmadar \
 node server/m2.mjs
 ```
 
@@ -78,11 +78,11 @@ services:
     build: .
     depends_on: [pg]
     environment:
-      YOUST_STORAGE: postgres://postgres:devpassword@pg:5432/postgres
-      YOUST_DATA: /data
+      RANKMADAR_STORAGE: postgres://postgres:devpassword@pg:5432/postgres
+      RANKMADAR_DATA: /data
     ports: ['4757:4757']
-    volumes: ['youst-data:/data']
-volumes: { youst-data: {} }
+    volumes: ['rankmadar-data:/data']
+volumes: { rankmadar-data: {} }
 ```
 
 ## الصحة
@@ -110,24 +110,24 @@ node tools/release/verify-install.mjs --manifest release/MANIFEST.json
 ### 4.2 systemd
 
 ```ini
-# /etc/systemd/system/youst.service
+# /etc/systemd/system/rankmadar.service
 [Unit]
-Description=Youst SEO server
+Description=RankMadar SEO server
 After=network.target postgresql.service
 
 [Service]
 Type=simple
-User=youst
-Group=youst
-WorkingDirectory=/srv/youst
-EnvironmentFile=/etc/youst/youst.env      # 0600 root:root — never in the repository
-ExecStart=/usr/bin/node /srv/youst/server/m2.mjs
+User=rankmadar
+Group=rankmadar
+WorkingDirectory=/srv/rankmadar
+EnvironmentFile=/etc/rankmadar/rankmadar.env      # 0600 root:root — never in the repository
+ExecStart=/usr/bin/node /srv/rankmadar/server/m2.mjs
 Restart=on-failure
 RestartSec=3
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/var/lib/youst
+ReadWritePaths=/var/lib/rankmadar
 
 [Install]
 WantedBy=multi-user.target
@@ -136,8 +136,8 @@ WantedBy=multi-user.target
 ### 4.3 reverse proxy + HTTPS (نموذج مُختبر يدوياً على المنطق نفسه)
 
 ```nginx
-# /etc/nginx/conf.d/youst.conf
-upstream youst { server 127.0.0.1:4757; keepalive 16; }
+# /etc/nginx/conf.d/rankmadar.conf
+upstream rankmadar { server 127.0.0.1:4757; keepalive 16; }
 
 server {                                    # 80 → 443 فقط
   listen 80;
@@ -159,7 +159,7 @@ server {
   client_max_body_size 4m;                  # a page + its analysis payload
 
   location / {
-    proxy_pass         http://youst;
+    proxy_pass         http://rankmadar;
     proxy_http_version 1.1;
     proxy_set_header   Host              $host;
     proxy_set_header   X-Forwarded-For   $proxy_add_x_forwarded_for;
@@ -168,7 +168,7 @@ server {
     proxy_read_timeout 30s;
   }
 
-  location = /healthz { proxy_pass http://youst; access_log off; }
+  location = /healthz { proxy_pass http://rankmadar; access_log off; }
 }
 ```
 
@@ -176,21 +176,21 @@ server {
 
 ```
 NODE_ENV=production
-YOUST_PUBLIC_URL=https://seo.example.com
-YOUST_ALLOWED_ORIGINS=https://seo.example.com
-YOUST_TRUST_PROXY=1
-YOUST_STORAGE=postgres://youst_runtime:…@127.0.0.1:5432/youst
-YOUST_IDENTITY=postgres
-YOUST_MULTI_INSTANCE=1
+RANKMADAR_PUBLIC_URL=https://seo.example.com
+RANKMADAR_ALLOWED_ORIGINS=https://seo.example.com
+RANKMADAR_TRUST_PROXY=1
+RANKMADAR_STORAGE=postgres://rankmadar_runtime:…@127.0.0.1:5432/rankmadar
+RANKMADAR_IDENTITY=postgres
+RANKMADAR_MULTI_INSTANCE=1
 ```
 
-تحذير: الخادم يرفض البدء في الإنتاج إذا كان `YOUST_PUBLIC_URL` غير https، أو `YOUST_ALLOWED_ORIGINS`
-فارغاً أو يحوي `*`، أو كان التخزين JSON/SQLite مع `YOUST_MULTI_INSTANCE=1`، أو `YOUST_ALLOW_PRIVATE=1`.
+تحذير: الخادم يرفض البدء في الإنتاج إذا كان `RANKMADAR_PUBLIC_URL` غير https، أو `RANKMADAR_ALLOWED_ORIGINS`
+فارغاً أو يحوي `*`، أو كان التخزين JSON/SQLite مع `RANKMADAR_MULTI_INSTANCE=1`، أو `RANKMADAR_ALLOW_PRIVATE=1`.
 
 ### 4.4 فحص الجاهزية مع حالة الترحيل
 
 ```bash
-node tools/release/ready.mjs --store /var/lib/youst --url http://127.0.0.1:4757
+node tools/release/ready.mjs --store /var/lib/rankmadar --url http://127.0.0.1:4757
 # exit 0 = ready · 1 = not ready
 # schema.state: current | needs-upgrade | legacy-shape | empty | corrupted | unreachable
 ```
@@ -199,7 +199,7 @@ node tools/release/ready.mjs --store /var/lib/youst --url http://127.0.0.1:4757
 
 - كل الإعدادات متغيرات بيئة؛ لا أسرار في المستودع (`.gitignore` يستثني `*.pem` و`*.p8` و`github-app.private-key`).
 - `EnvironmentFile` بصلاحيات `0600` مملوك لـ root، والمفتاح الخاص لتطبيق GitHub خارج شجرة المستودع.
-- `.youst/env.example` الذي يكتبه المُثبِّت يذكر أسماء المتغيرات فقط، بلا قيم.
+- `.rankmadar/env.example` الذي يكتبه المُثبِّت يذكر أسماء المتغيرات فقط، بلا قيم.
 
 ### 4.6 المسارات المُختبرة فعلياً مقابل المُقيَّدة بـ CI
 
@@ -212,7 +212,7 @@ node tools/release/ready.mjs --store /var/lib/youst --url http://127.0.0.1:4757
 | Linux: نفس الأوامر موثّقة كمسار مدعوم | موثّق، لم يُنفَّذ على جهاز Linux هنا |
 | PostgreSQL (adapter + `pg_dump`/`pg_restore`) | **مُقيَّد بـ CI** — لا خادم على `127.0.0.1:5432` |
 | توقيع الحزم | **PENDING** — بلا مفتاح |
-| عيوب معروفة: `@youst/integrations` و`@youst/github` لا يعملان من نسخة مُركَّبة | مسجَّل في `MANIFEST.json` |
+| عيوب معروفة: `@rankmadar/integrations` و`@rankmadar/github` لا يعملان من نسخة مُركَّبة | مسجَّل في `MANIFEST.json` |
 
 
 ## ما ينقص قبل نشر حقيقي
@@ -222,4 +222,4 @@ node tools/release/ready.mjs --store /var/lib/youst --url http://127.0.0.1:4757
 - نسخ احتياطي مجدول على مستوى التشغيل + تدريب استعادة دوري (الآلية والاستعادة مُختبرتان لـ JSON/SQLite).
 - PostgreSQL: تنفيذ دورة الحياة كاملة على خادم فعلي (مُقيَّد بـ CI).
 - RLS + قفل موزّع (TENANT-ISOLATION).
-- إصلاح الاستيرادات النسبية في `@youst/integrations` و`@youst/github` قبل نشرهما كحزم.
+- إصلاح الاستيرادات النسبية في `@rankmadar/integrations` و`@rankmadar/github` قبل نشرهما كحزم.

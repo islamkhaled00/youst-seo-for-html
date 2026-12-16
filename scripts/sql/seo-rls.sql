@@ -1,12 +1,12 @@
--- Youst SEO security — migration 004 (SEO grants + RLS for youst_runtime)
+-- RankMadar SEO security — migration 004 (SEO grants + RLS for rankmadar_runtime)
 -- Tenant ownership for SEO rows is derived from youst_pages.website_id → websites.org_id.
 
 -- ---------- privileges ----------
-GRANT SELECT, INSERT, UPDATE, DELETE ON youst_pages, youst_revisions TO youst_runtime;
-GRANT SELECT, INSERT, UPDATE ON youst_sites TO youst_runtime;
-GRANT SELECT, INSERT, UPDATE ON youst_meta TO youst_runtime;
-GRANT SELECT ON youst_schema_versions TO youst_runtime;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO youst_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON youst_pages, youst_revisions TO rankmadar_runtime;
+GRANT SELECT, INSERT, UPDATE ON youst_sites TO rankmadar_runtime;
+GRANT SELECT, INSERT, UPDATE ON youst_meta TO rankmadar_runtime;
+GRANT SELECT ON youst_schema_versions TO rankmadar_runtime;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rankmadar_runtime;
 
 -- ---------- row-level security ----------
 ALTER TABLE youst_pages     ENABLE ROW LEVEL SECURITY;

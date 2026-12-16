@@ -1,13 +1,13 @@
 import { revalidatePath } from 'next/cache';
-import { metadataSource, reloadSource } from '../../../youst.mjs';
+import { metadataSource, reloadSource } from '../../../rankmadar.mjs';
 
 /**
  * On-demand revalidation, authorized by a shared secret and restricted to paths that belong
  * to the configured website. It reloads the metadata source first, then regenerates the page.
  */
 export async function POST(request) {
-  const secret = process.env.YOUST_REVALIDATE_SECRET;
-  const given = request.headers.get('x-youst-secret') || '';
+  const secret = process.env.RANKMADAR_REVALIDATE_SECRET;
+  const given = request.headers.get('x-rankmadar-secret') || '';
   if (!secret || given !== secret) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }

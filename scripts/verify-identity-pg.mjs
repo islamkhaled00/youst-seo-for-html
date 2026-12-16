@@ -7,7 +7,7 @@
  * Exit: 0 pass · 1 fail · 3 not configured
  */
 import assert from 'node:assert/strict';
-import { openPostgresIdentity } from '../packages/youst-auth/src/postgres-identity-store.mjs';
+import { openPostgresIdentity } from '../packages/rankmadar-auth/src/postgres-identity-store.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }

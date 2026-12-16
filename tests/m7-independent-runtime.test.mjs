@@ -14,13 +14,13 @@
  * so that nothing below is vacuous.
  *
  * What is pinned:
- *   1. the package is absent from package.json (root and @youst/core), from package-lock.json, from
+ *   1. the package is absent from package.json (root and @rankmadar/core), from package-lock.json, from
  *      node_modules, and from every source file that could execute it;
  *   2. the API answers with independent VALUES (not merely HTTP 200) when the specifier is blocked;
  *   3. the same API answers identically with no hooks at all — no resolver trick is keeping it alive;
- *   4. YOUST_LEGACY_ENGINE=1 changes nothing: the switch that used to select the vendor engine is
+ *   4. RANKMADAR_LEGACY_ENGINE=1 changes nothing: the switch that used to select the vendor engine is
  *      gone, so the same input gives byte-identical output and no answer claims a legacy source;
- *   5. `@youst/core` exports no `analyzePage`/`loadLegacyEngine` and loads no vendor module;
+ *   5. `@rankmadar/core` exports no `analyzePage`/`loadLegacyEngine` and loads no vendor module;
  *   6. the CLI's own `analyze` stores a rust-wasm analysis, with the runtime that produced it named.
  */
 import assert from 'node:assert/strict';
@@ -44,7 +44,7 @@ import os from 'node:os';
 import path from 'node:path';
 const { startServer } = await import(${url('server/m2.mjs')});
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'indep-'));
-const env = { ...process.env, YOUST_DATA: path.join(W, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' };
+const env = { ...process.env, RANKMADAR_DATA: path.join(W, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' };
 const srv = await startServer({ env });
 let cookie = '', csrf = '';
 const call = async (p, o = {}) => {
@@ -52,7 +52,7 @@ const call = async (p, o = {}) => {
   if (csrf && o.method && o.method !== 'GET') h['x-csrf-token'] = csrf;
   if (o.body) h['content-type'] = 'application/json';
   const r = await fetch(srv.url + '/api/v1/' + p, { method: o.method || 'GET', headers: h, body: o.body ? JSON.stringify(o.body) : undefined });
-  for (const c of (r.headers.getSetCookie ? r.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of (r.headers.getSetCookie ? r.headers.getSetCookie() : [])) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let j = null; try { j = await r.json(); } catch {}
   return { s: r.status, j };
 };
@@ -97,7 +97,7 @@ const PUBLIC_PROBE = `
 import { createRequire } from 'node:module';
 const require = createRequire(${JSON.stringify(pathToFileURL(path.join(root, 'package.json')).href)});
 const cacheHits = () => Object.keys(require.cache).filter((k) => /[\\\\/]yoastseo[\\\\/]/.test(k)).length;
-const core = await import('@youst/core');
+const core = await import('@rankmadar/core');
 const out = {
   afterImport: cacheHits(),
   exports: Object.keys(core).length,
@@ -125,7 +125,7 @@ const CLI_PROBE = `
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-const { main } = await import(${url('packages/youst-cli/src/index.mjs')});
+const { main } = await import(${url('packages/rankmadar-cli/src/index.mjs')});
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'cli-indep-'));
 const SITE = path.join(W, 'out');
 const STORE = path.join(W, 'data');
@@ -147,7 +147,7 @@ fs.writeFileSync(path.join(SITE, 'p', 'index.html'),
 await main(['init', '--site', SITE, '--store', STORE, '--base', 'https://cli.test']);
 await main(['set', '--store', STORE, '--page', '/p/', '--keyphrase', 'PET bottles']);
 const code = await main(['analyze', '--site', SITE, '--store', STORE]);
-const dump = JSON.parse(fs.readFileSync(path.join(STORE, 'youst-seo.json'), 'utf8'));
+const dump = JSON.parse(fs.readFileSync(path.join(STORE, 'rankmadar-seo.json'), 'utf8'));
 const rec = Object.values(dump.pages).find((p) => p.url === '/p/');
 const a = (rec && rec.analysis) || {};
 console.log(JSON.stringify({
@@ -224,7 +224,7 @@ ok('the blocking hook refuses yoastseo for CommonJS require and for ESM import',
 
 /* 1 — the dependency is gone from every declaration */
 ok('no package.json declares yoastseo, and the lockfile does not contain it', () => {
-  const manifests = ['package.json', 'packages/youst-core/package.json'];
+  const manifests = ['package.json', 'packages/rankmadar-core/package.json'];
   for (const rel of manifests) {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8'));
     for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
@@ -264,9 +264,9 @@ ok('API analysis returns independent values in a plain process, with no hooks', 
 });
 
 /* 4 — the switch that used to select the vendor engine is gone: it changes nothing */
-ok('YOUST_LEGACY_ENGINE=1 no longer selects anything — the answer is byte-identical', () => {
+ok('RANKMADAR_LEGACY_ENGINE=1 no longer selects anything — the answer is byte-identical', () => {
   const plain = apiBare();
-  const flagged = apiBare({ YOUST_LEGACY_ENGINE: '1' });
+  const flagged = apiBare({ RANKMADAR_LEGACY_ENGINE: '1' });
   assertIndependent(flagged, 'legacy-switch');
   assert.deepEqual(flagged.scores, plain.scores, 'the switch must not change a score');
   assert.deepEqual(flagged.ids, plain.ids, 'the switch must not change the collection');
@@ -275,9 +275,9 @@ ok('YOUST_LEGACY_ENGINE=1 no longer selects anything — the answer is byte-iden
 });
 
 /* 5 — the public entrypoint: one analyser, and the removed path fails loudly */
-ok('@youst/core exports no legacy analyser and loads no vendor module', () => {
+ok('@rankmadar/core exports no legacy analyser and loads no vendor module', () => {
   const res = run(['--input-type=module', '-e', PUBLIC_PROBE]);
-  assert.equal(res.afterImport, 0, '@youst/core must load no yoastseo module, loaded ' + res.afterImport);
+  assert.equal(res.afterImport, 0, '@rankmadar/core must load no yoastseo module, loaded ' + res.afterImport);
   assert.deepEqual(res.legacyExports, [], 'these exports must be gone: ' + res.legacyExports.join(', '));
   assert.equal(res.legacy, 'undefined', 'analyzePage must not be exported at all, got ' + res.legacy);
   assert.match(res.legacyCall, /not a function|ERR_MODULE_NOT_FOUND/, 'calling the removed path must fail: ' + res.legacyCall);
@@ -292,7 +292,7 @@ ok('@youst/core exports no legacy analyser and loads no vendor module', () => {
 });
 
 /* 6 — the CLI stores the independent analysis */
-ok('youst analyze stores a rust-wasm analysis and needs no yoastseo to do it', () => {
+ok('rankmadar analyze stores a rust-wasm analysis and needs no yoastseo to do it', () => {
   const res = parse(execFileSync(process.execPath, ['--import', pathToFileURL(hooks).href, '--input-type=module', '-e', CLI_PROBE], {
     cwd: root, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
   }));

@@ -5,7 +5,7 @@
  * added by a CDN, or a page blocked by the WAF. This walks the sitemap and
  * records status / redirects / time-to-first-byte for every URL.
  *
- *   node cli/crawl.mjs --site E:/_youst_site_out --base http://127.0.0.1:4757 --limit 200 --jobs 8
+ *   node cli/crawl.mjs --site E:/_rankmadar_site_out --base http://127.0.0.1:4757 --limit 200 --jobs 8
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +50,7 @@ async function worker() {
     try {
       let url = target;
       for (let hop = 0; hop < 6; hop++) {
-        res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'YoustCrawl/1.0' } });
+        res = await fetch(url, { redirect: 'manual', headers: { 'user-agent': 'RankMadarCrawl/1.0' } });
         if (ttfb === 0) ttfb = Date.now() - start;
         const loc = res.headers.get('location');
         if ([301, 302, 303, 307, 308].includes(res.status) && loc) { chain.push({ from: url, to: new URL(loc, url).toString(), status: res.status }); url = new URL(loc, url).toString(); continue; }

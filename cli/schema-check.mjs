@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * youst schema — are the rich results actually eligible?
+ * rankmadar schema — are the rich results actually eligible?
  *
- *   node cli/schema-check.mjs --site E:/_youst_site_out [--out reports/schema.json]
+ *   node cli/schema-check.mjs --site E:/_rankmadar_site_out [--out reports/schema.json]
  */
 import fs from 'node:fs';
 import path from 'node:path';

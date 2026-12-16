@@ -78,7 +78,7 @@ function processPage(html, rules, ctx) {
       }
       if (b.authorId && ctx.boxFor) {
         const a = (ctx.authors || []).find((x) => x.id === b.authorId);
-        if (a && !new RegExp('data-youst-author=["\']' + a.id + '["\']').test(inner)) {
+        if (a && !new RegExp('data-rankmadar-author=["\']' + a.id + '["\']').test(inner)) {
           inner = inner.replace(/\s*$/, '') + '\n' + ctx.boxFor(a) + '\n';
           changes.push('body:author+' + a.id);
         }

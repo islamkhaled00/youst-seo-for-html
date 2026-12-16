@@ -3,7 +3,7 @@
 import { startServer } from '../../server/m2.mjs';
 
 const port = Number(process.env.CHILD_PORT || 0);
-const srv = await startServer({ env: Object.assign({}, process.env, { YOUST_PORT: String(port) }) });
+const srv = await startServer({ env: Object.assign({}, process.env, { RANKMADAR_PORT: String(port) }) });
 console.log(JSON.stringify({ url: srv.url, pid: process.pid }));
 
 const stop = async () => {

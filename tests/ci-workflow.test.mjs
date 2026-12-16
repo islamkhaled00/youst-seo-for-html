@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const file = path.join(root, '.github/workflows/ci.yml');
+const file = path.join(root, '.github/workflows/rankmadar-ci.yml');
 const text = fs.readFileSync(file, 'utf8');
 const doc = YAML.parse(text, { uniqueKeys: true });   // duplicate keys are an error here
 

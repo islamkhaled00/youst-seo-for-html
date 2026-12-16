@@ -1,8 +1,8 @@
 # INSTALL
 
-> **ملخص عربي:** هذه الصفحة تشرح تركيب حزمة Youst من ملفات `.tgz` المُنتَجة في `release/dist`.
+> **ملخص عربي:** هذه الصفحة تشرح تركيب حزمة RankMadar من ملفات `.tgz` المُنتَجة في `release/dist`.
 > لا تحتاج Rust ولا `cargo` أثناء التركيب أو التشغيل: محرّك التحليل يأتي كملف WASM جاهز
-> (`@youst/core/wasm/youst_keyphrase_distribution.wasm`). الحد الأدنى Node.js ≥ 22.5، والمُختبر فعلياً
+> (`@rankmadar/core/wasm/rankmadar_keyphrase_distribution.wasm`). الحد الأدنى Node.js ≥ 22.5، والمُختبر فعلياً
 > Node 24.14 على Windows (bash/MSYS) ومسار Linux القياسي موثّق أدناه.
 
 This page describes installing the **release candidate** produced by `tools/release/build.mjs`.
@@ -17,25 +17,25 @@ acceptance suite (`tests/m11-packaging.test.mjs`, `tests/m11-data-lifecycle.test
 
 | Tarball | Installs | Needed for |
 |---|---|---|
-| `youst-core-1.0.0.tgz` | `@youst/core` | the analyser (Rust/WASM), text measurement, head parsing |
-| `youst-store-1.0.0.tgz` | `@youst/store` | JSON / SQLite / PostgreSQL metadata store |
-| `youst-cli-1.0.0.tgz` | `@youst/cli` | `youst init \| scan \| analyze \| apply \| verify \| export \| import \| history \| rollback \| remap` |
-| `youst-editor-1.0.0.tgz` | `@youst/editor` | the embedded editor (page + assets) |
-| `youst-installer-1.0.0.tgz` | `@youst/installer` | `youst-install` — detect, plan, apply, upgrade, rollback, uninstall |
-| `youst-plugin-sdk-1.0.0.tgz` | `@youst/plugin-sdk` | the plugin contract and registry |
-| `youst-auth-1.0.0.tgz` | `@youst/auth` | identity, RBAC, API keys |
-| `youst-next-1.0.0.tgz` | `@youst/next` | post-build metadata fill for Next.js / static exports |
-| `youst-adapters-0.1.0.tgz` | `@youst/adapters` | Next/Express metadata adapters |
-| `youst-integrations-1.0.0.tgz` | `@youst/integrations` | Search Console, PageSpeed, IndexNow, sitemaps, robots — **see §8** |
-| `youst-github-1.0.0.tgz` | `@youst/github` | GitHub App — **see §8** |
-| `youst-seo-for-html-0.1.0.tgz` | source bundle | reading the source; not an install target |
+| `rankmadar-core-1.0.0.tgz` | `@rankmadar/core` | the analyser (Rust/WASM), text measurement, head parsing |
+| `rankmadar-store-1.0.0.tgz` | `@rankmadar/store` | JSON / SQLite / PostgreSQL metadata store |
+| `rankmadar-cli-1.0.0.tgz` | `@rankmadar/cli` | `rankmadar init \| scan \| analyze \| apply \| verify \| export \| import \| history \| rollback \| remap` |
+| `rankmadar-editor-1.0.0.tgz` | `@rankmadar/editor` | the embedded editor (page + assets) |
+| `rankmadar-installer-1.0.0.tgz` | `@rankmadar/installer` | `rankmadar-install` — detect, plan, apply, upgrade, rollback, uninstall |
+| `rankmadar-plugin-sdk-1.0.0.tgz` | `@rankmadar/plugin-sdk` | the plugin contract and registry |
+| `rankmadar-auth-1.0.0.tgz` | `@rankmadar/auth` | identity, RBAC, API keys |
+| `rankmadar-next-1.0.0.tgz` | `@rankmadar/next` | post-build metadata fill for Next.js / static exports |
+| `rankmadar-adapters-0.1.0.tgz` | `@rankmadar/adapters` | Next/Express metadata adapters |
+| `rankmadar-integrations-1.0.0.tgz` | `@rankmadar/integrations` | Search Console, PageSpeed, IndexNow, sitemaps, robots — **see §8** |
+| `rankmadar-github-1.0.0.tgz` | `@rankmadar/github` | GitHub App — **see §8** |
+| `rankmadar-0.1.0.tgz` | source bundle | reading the source; not an install target |
 
 ## 2. Requirements
 
 * **Node.js ≥ 22.5** (`node:sqlite` for the SQLite adapter, `WebAssembly` for the analyser).
   Tested on Node **24.14.0**, npm 11.9.0.
 * **No Rust.** `rustc`, `cargo` and `wasm-pack` are **not** needed to install, to run the analyser,
-  or to run the CLI. The prebuilt artifact ships inside `@youst/core/wasm`. The release suite
+  or to run the CLI. The prebuilt artifact ships inside `@rankmadar/core/wasm`. The release suite
   proves this by running the analyser and the CLI in a child process whose `PATH` has every
   cargo/rustup entry removed, after showing that `cargo`/`rustc` *were* resolvable before the strip.
 * **No build step** for a customer install: the packages are plain ESM with no bundling.
@@ -47,19 +47,19 @@ acceptance suite (`tests/m11-packaging.test.mjs`, `tests/m11-data-lifecycle.test
 cd release && sha256sum -c CHECKSUMS.txt && cd ..
 
 # 2. a normal npm project
-mkdir -p /srv/youst && cd /srv/youst
+mkdir -p /srv/rankmadar && cd /srv/rankmadar
 npm init -y
-npm install --no-audit --no-fund /path/to/release/dist/youst-*.tgz
+npm install --no-audit --no-fund /path/to/release/dist/rankmadar-*.tgz
 ```
 
 Install all workspace tarballs **in one `npm install`**: the packages depend on each other by
-semver (`@youst/cli` → `@youst/core@^1.0.0`), and npm resolves those edges from the tarballs you
+semver (`@rankmadar/cli` → `@rankmadar/core@^1.0.0`), and npm resolves those edges from the tarballs you
 pass. A second, separate install of one tarball would try the public registry.
 
 The root bundle is optional and independent:
 
 ```bash
-npm install /path/to/release/dist/youst-seo-for-html-0.1.0.tgz
+npm install /path/to/release/dist/rankmadar-0.1.0.tgz
 ```
 
 ## 4. Install (Windows — the path actually tested)
@@ -67,17 +67,17 @@ npm install /path/to/release/dist/youst-seo-for-html-0.1.0.tgz
 The release was built and verified on Windows 10 with **bash/MSYS (Git Bash)** and native Node:
 
 ```bash
-cd /c/youst/rc/release && sha256sum -c CHECKSUMS.txt && cd ..
-mkdir -p C:/youst/app && cd C:/youst/app
+cd /c/rankmadar/rc/release && sha256sum -c CHECKSUMS.txt && cd ..
+mkdir -p C:/rankmadar/app && cd C:/rankmadar/app
 npm init -y
-npm install --no-audit --no-fund C:/youst/rc/release/dist/youst-*.tgz
+npm install --no-audit --no-fund C:/rankmadar/rc/release/dist/rankmadar-*.tgz
 ```
 
 Notes that cost time if you skip them:
 
 * Pass **native, forward-slash absolute paths** (`C:/...`) to `npm`, not MSYS paths (`/c/...`).
   npm is a native program and does not translate them.
-* Invoke the CLI as `node node_modules/@youst/cli/bin/youst.mjs …` (or `npx youst …`); the
+* Invoke the CLI as `node node_modules/@rankmadar/cli/bin/rankmadar.mjs …` (or `npx rankmadar …`); the
   `.cmd` shims in `node_modules/.bin` work, but a direct `node` call cannot be broken by shell quoting.
 * `PowerShell` is not required anywhere in this document.
 
@@ -85,10 +85,10 @@ Notes that cost time if you skip them:
 
 ```bash
 # the analyser, from the installed copy, with no Rust on PATH
-node -e "import('@youst/core').then(async m => console.log(JSON.stringify((await m.analyzeIndependent({content:'PET bottles shipped weekly from Alexandria. '.repeat(20),title:'PET bottles',description:'x',keyphrase:'PET bottles',slug:'pet-bottles',lang:'en',permalink:'https://x.test/'})).scores)))"
+node -e "import('@rankmadar/core').then(async m => console.log(JSON.stringify((await m.analyzeIndependent({content:'PET bottles shipped weekly from Alexandria. '.repeat(20),title:'PET bottles',description:'x',keyphrase:'PET bottles',slug:'pet-bottles',lang:'en',permalink:'https://x.test/'})).scores)))"
 # → {"seo":…,"readability":…}
 
-ls node_modules/@youst/core/wasm/youst_keyphrase_distribution.wasm   # must exist
+ls node_modules/@rankmadar/core/wasm/rankmadar_keyphrase_distribution.wasm   # must exist
 ls node_modules/yoastseo 2>/dev/null                               # must NOT exist
 ```
 
@@ -103,20 +103,20 @@ node tools/release/verify-install.mjs --manifest release/MANIFEST.json
 
 ```bash
 # dry run first: nothing is written
-npx youst-install --root . --base https://example.com
+npx rankmadar-install --root . --base https://example.com
 
-# apply: writes .youst/ only, never over a file you edited
-npx youst-install --root . --base https://example.com --apply
+# apply: writes .rankmadar/ only, never over a file you edited
+npx rankmadar-install --root . --base https://example.com --apply
 
-npx youst init --site out --store .youst/data --base https://example.com --locale en
-npx youst analyze --site out --store .youst/data
-npx youst apply  --site out --store .youst/data      # writes resolved metadata into out/
-npx youst verify --site out --store .youst/data      # exits 0 only when store and HTML agree
+npx rankmadar init --site out --store .rankmadar/data --base https://example.com --locale en
+npx rankmadar analyze --site out --store .rankmadar/data
+npx rankmadar apply  --site out --store .rankmadar/data      # writes resolved metadata into out/
+npx rankmadar verify --site out --store .rankmadar/data      # exits 0 only when store and HTML agree
 ```
 
 `--site` must point at **build output**, not at your sources: `apply` rewrites the files it is given.
-The installer itself never writes outside `.youst/`, and `uninstall` removes exactly the files it
-recorded in `.youst/manifest.json` (see §11).
+The installer itself never writes outside `.rankmadar/`, and `uninstall` removes exactly the files it
+recorded in `.rankmadar/manifest.json` (see §11).
 
 ## 7. Readiness and health
 
@@ -127,10 +127,10 @@ recorded in `.youst/manifest.json` (see §11).
 | `node tools/release/ready.mjs --store <target> [--url http://127.0.0.1:4757]` | store kind, schema version on disk vs expected, pending migrations, page count, and the live server's answer |
 
 ```bash
-node tools/release/ready.mjs --store .youst/data
+node tools/release/ready.mjs --store .rankmadar/data
 # { "ready": true, "store": { "kind": "json", … }, "schema": { "onDisk": 1, "expected": 1, "state": "current", "migrations": 0 } }
 
-node tools/release/ready.mjs --store .youst/data --url http://127.0.0.1:4757
+node tools/release/ready.mjs --store .rankmadar/data --url http://127.0.0.1:4757
 ```
 
 Exit code `0` = ready, `1` = not ready (missing store, needs migration, unreachable server), so it
@@ -141,12 +141,12 @@ works as a container/systemd healthcheck. `schema.state` is one of `current`, `n
 
 Recorded in `release/MANIFEST.json` → `verification.install.defects`, not hidden:
 
-* **`@youst/integrations` and `@youst/github` are not usable from an installed copy.** They import
+* **`@rankmadar/integrations` and `@rankmadar/github` are not usable from an installed copy.** They import
   sibling packages with monorepo-relative paths
-  (`packages/youst-integrations/src/vault.mjs` → `../../youst-auth/src/mfa.mjs`,
-  `packages/youst-github/src/metadata.mjs` → `../../youst-core/src/engine/patch.js`), which resolve
-  to `node_modules/@youst/youst-auth/…` and fail with `ERR_MODULE_NOT_FOUND`. They install, and
-  their files are intact, but `import('@youst/integrations')` / `import('@youst/github')` fails.
+  (`packages/rankmadar-integrations/src/vault.mjs` → `../../rankmadar-auth/src/mfa.mjs`,
+  `packages/rankmadar-github/src/metadata.mjs` → `../../rankmadar-core/src/engine/patch.js`), which resolve
+  to `node_modules/@rankmadar/rankmadar-auth/…` and fail with `ERR_MODULE_NOT_FOUND`. They install, and
+  their files are intact, but `import('@rankmadar/integrations')` / `import('@rankmadar/github')` fails.
   Every other shipped package loads and answers (proved from the installed tree).
 * The root bundle is a **source** tarball (≈8.9 MB): it carries `rust/`, `tests/`, and the
   screenshots under `app/`. It installs cleanly and carries the same wasm artifact, but it is not
@@ -166,24 +166,24 @@ Recorded in `release/MANIFEST.json` → `verification.install.defects`, not hidd
 ```bash
 # from the new release directory
 sha256sum -c CHECKSUMS.txt
-cd /srv/youst && npm install --no-audit --no-fund /new/release/dist/youst-*.tgz
-npx youst-install --root . --base https://example.com --upgrade   # rewrites only files you did not edit, backs up first
-node tools/release/ready.mjs --store .youst/data                 # schema state must be "current"
+cd /srv/rankmadar && npm install --no-audit --no-fund /new/release/dist/rankmadar-*.tgz
+npx rankmadar-install --root . --base https://example.com --upgrade   # rewrites only files you did not edit, backs up first
+node tools/release/ready.mjs --store .rankmadar/data                 # schema state must be "current"
 ```
 
-`--upgrade` copies each replaced file into `.youst/backup/<timestamp>/` and refuses to overwrite a
-file whose digest no longer matches the manifest. `npx youst-install --root . --rollback` restores
+`--upgrade` copies each replaced file into `.rankmadar/backup/<timestamp>/` and refuses to overwrite a
+file whose digest no longer matches the manifest. `npx rankmadar-install --root . --rollback` restores
 the newest backup (and refuses over operator edits).
 
 Store upgrades are separate from file upgrades: a store that records an older schema version is
 migrated the first time the new release writes to it (`ready.mjs` reports `needs-upgrade` until
-then), and pre-versioned exports are migrated with `youst init --from <legacy.json>`.
+then), and pre-versioned exports are migrated with `rankmadar init --from <legacy.json>`.
 
 ## 11. Uninstall
 
 ```bash
-npx youst-install --root . --uninstall            # removes installer files, keeps .youst/data
-npx youst-install --root . --uninstall --purge    # also removes .youst entirely (data included)
+npx rankmadar-install --root . --uninstall            # removes installer files, keeps .rankmadar/data
+npx rankmadar-install --root . --uninstall --purge    # also removes .rankmadar entirely (data included)
 ```
 
 Customer files are never touched: the acceptance suite hashes `src/**`, `package.json`, `README.md`
@@ -193,28 +193,28 @@ plain and the `--purge` uninstall. Take a backup first if you intend to purge
 
 ## 12. Configuration and secrets
 
-Every setting is an environment variable (`YOUST_PORT`, `YOUST_DATA`, `YOUST_STORAGE`,
-`YOUST_PUBLIC_URL`, `YOUST_ALLOWED_ORIGINS`, `YOUST_TRUST_PROXY`, `YOUST_SETUP_TOKEN`,
-`YOUST_SMTP_URL`, …). The full table is in [DEPLOYMENT.md](DEPLOYMENT.md).
+Every setting is an environment variable (`RANKMADAR_PORT`, `RANKMADAR_DATA`, `RANKMADAR_STORAGE`,
+`RANKMADAR_PUBLIC_URL`, `RANKMADAR_ALLOWED_ORIGINS`, `RANKMADAR_TRUST_PROXY`, `RANKMADAR_SETUP_TOKEN`,
+`RANKMADAR_SMTP_URL`, …). The full table is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-**No secret is ever stored in the repository.** The installer writes `.youst/env.example`, which
+**No secret is ever stored in the repository.** The installer writes `.rankmadar/env.example`, which
 names variables and never carries values.
 
 ```bash
-# /etc/youst/youst.env — root-owned, mode 0600, never committed
-sudo install -m 600 -o root -g root /dev/null /etc/youst/youst.env
-sudo tee /etc/youst/youst.env >/dev/null <<'ENV'
+# /etc/rankmadar/rankmadar.env — root-owned, mode 0600, never committed
+sudo install -m 600 -o root -g root /dev/null /etc/rankmadar/rankmadar.env
+sudo tee /etc/rankmadar/rankmadar.env >/dev/null <<'ENV'
 NODE_ENV=production
-YOUST_PORT=4757
-YOUST_HOST=127.0.0.1
-YOUST_DATA=/var/lib/youst
-YOUST_STORAGE=postgres://youst_runtime:__from_your_vault__@127.0.0.1:5432/youst
-YOUST_IDENTITY=postgres
-YOUST_MULTI_INSTANCE=1
-YOUST_PUBLIC_URL=https://seo.example.com
-YOUST_ALLOWED_ORIGINS=https://seo.example.com
-YOUST_TRUST_PROXY=1
-YOUST_SETUP_TOKEN=__generated_once__
+RANKMADAR_PORT=4757
+RANKMADAR_HOST=127.0.0.1
+RANKMADAR_DATA=/var/lib/rankmadar
+RANKMADAR_STORAGE=postgres://rankmadar_runtime:__from_your_vault__@127.0.0.1:5432/rankmadar
+RANKMADAR_IDENTITY=postgres
+RANKMADAR_MULTI_INSTANCE=1
+RANKMADAR_PUBLIC_URL=https://seo.example.com
+RANKMADAR_ALLOWED_ORIGINS=https://seo.example.com
+RANKMADAR_TRUST_PROXY=1
+RANKMADAR_SETUP_TOKEN=__generated_once__
 ENV
 ```
 

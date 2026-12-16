@@ -40,7 +40,7 @@
 | Orphaned-content detection | ✅ | `node tests/features.test.mjs`; parity row 29 |
 | Works on static HTML / SSG / SSR / ISR | ✅ | `node tests/m6-next.test.mjs` 8/8 · `m6-express` 6/6 · `accept:m1` 16/16 · `m6-isr` 8/8; rows 37/38 |
 | Embedded editor (live analysis, SERP/social preview, AR/EN, RTL, save, revisions, restore, 409) | ✅ / 🟡 | `m4-editor-http` 11/11 + `npx playwright test` 18 passed; the *preview* screens themselves are 🟡 (rows 10/11 — implemented, no automated test) |
-| Persistent storage that survives a rebuild (JSON/SQLite/PostgreSQL) | ✅ | `packages/youst-store/test/store.test.mjs` 20/20; row 41 |
+| Persistent storage that survives a rebuild (JSON/SQLite/PostgreSQL) | ✅ | `packages/rankmadar-store/test/store.test.mjs` 20/20; row 41 |
 | One-command installer + plugin SDK (hooks, veto) | ✅ | `m6-installer` 8/8 · `m6-installer-lifecycle` 7/7 · `m3-plugin-sdk` 10/10; row 62 |
 | REST API v1 (documented, versioned, ETag, request id, unified errors) | ✅ | `node tests/m2-api-contract.test.mjs` — `3 CHECKS PASSED · routes 53 · documented 53`; row 46 |
 
@@ -52,7 +52,7 @@
 | Keyphrase **distribution** across the text (the feature the API reports under `feature`/`premium`) | ✅ | Rust→wasm `score.rs`; `m7-distribution-scoring` 7/7 · `m7-distribution-http` 6/6 · `m7-distribution-integration` 6/6 |
 | Content intelligence: sentence/term/n-gram/topic extraction (AR + EN) | 🟡 | `m7-content-intel` 43/43 — **library only, no UI or API consumer**; row 61 |
 | Internal-link suggestions | 🟡 | `link-suggest` + `features` suite; no automated ranking test; row 27 |
-| Social preview / SERP preview panels | 🟡 | rendered in `app/youst-seo.html`; no automated assertion; rows 10/11 |
+| Social preview / SERP preview panels | 🟡 | rendered in `app/rankmadar.html`; no automated assertion; rows 10/11 |
 | Breadcrumbs + hreflang | 🟡 | `schema.js` BreadcrumbList and adapter `alternates`; no dedicated suite; rows 14/13 |
 | Cornerstone content, AI internal linking, competitor content comparison, visual schema-block editor | ❌ | not implemented (rows M11-30/31/5/17 in `docs/PARITY.md`) |
 

@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * youst init — describe any static site for the editor, without editing code.
+ * rankmadar init — describe any static site for the editor, without editing code.
  *
  * Reads the built HTML on disk, derives: the domain (from <link rel=canonical>),
  * the sections (first URL segment, with page counts), which template markers
  * exist (fact table, product cards, intro paragraph, region), and writes
- * `youst.map.json`. The editor and the server read that file.
+ * `rankmadar.map.json`. The editor and the server read that file.
  *
- *   node cli/init.mjs --site E:/_youst_site_out [--out youst.map.json] [--dry]
+ *   node cli/init.mjs --site E:/_rankmadar_site_out [--out rankmadar.map.json] [--dry]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,9 +16,9 @@ import { DEFAULT_MAP } from '../lib/map.mjs';
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true) : d; };
 const SITE = path.resolve(String(opt('site', '')));
-const OUT = String(opt('out', 'youst.map.json'));
+const OUT = String(opt('out', 'rankmadar.map.json'));
 const DRY = !!opt('dry', false);
-if (!SITE || !fs.existsSync(SITE)) { console.error('usage: node cli/init.mjs --site <built-site> [--out youst.map.json]'); process.exit(2); }
+if (!SITE || !fs.existsSync(SITE)) { console.error('usage: node cli/init.mjs --site <built-site> [--out rankmadar.map.json]'); process.exit(2); }
 
 const SKIP = new Set(DEFAULT_MAP.pages.skip.map((s) => s.toLowerCase()));
 const pages = [];

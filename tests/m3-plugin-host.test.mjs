@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-plugin-host-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-plugin-host-'));
 const pluginDir = path.join(work, 'plugins', 'title-guard');
 fs.mkdirSync(pluginDir, { recursive: true });
-fs.writeFileSync(path.join(pluginDir, 'youst-plugin.json'), JSON.stringify({
+fs.writeFileSync(path.join(pluginDir, 'rankmadar-plugin.json'), JSON.stringify({
   name: 'title-guard', version: '1.0.0', main: 'index.mjs',
   hooks: ['metadata:validate'], permissions: ['metadata.read'], order: 5,
 }, null, 2));
@@ -24,11 +24,11 @@ fs.writeFileSync(path.join(pluginDir, 'index.mjs'),
 
 const env = {
   ...process.env,
-  YOUST_DATA: path.join(work, 'data'),
-  YOUST_PORT: '0',
+  RANKMADAR_DATA: path.join(work, 'data'),
+  RANKMADAR_PORT: '0',
   NODE_ENV: 'test',
-  YOUST_PLUGIN_DIRS: pluginDir,
-  YOUST_PLUGIN_PERMISSIONS: 'metadata.read',
+  RANKMADAR_PLUGIN_DIRS: pluginDir,
+  RANKMADAR_PLUGIN_PERMISSIONS: 'metadata.read',
 };
 
 const { startServer } = await import((await import('node:url')).pathToFileURL(path.join(root, 'server/m2.mjs')).href);
@@ -41,12 +41,12 @@ srv = await startServer({ env });
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; origLog('✓', name); };
 const PASS = 'Plugin-Host-9t!v';
-const EMAIL = 'plugins@youst.test';
+const EMAIL = 'plugins@rankmadar.test';
 
 let cookie = '';
 const remember = (res) => {
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
 };
 const call = async (method, p, { body, csrf } = {}) => {
   const headers = {};
@@ -100,9 +100,9 @@ try {
   await ok('a plugin that cannot load stops the server instead of running half-armed', async () => {
     const bad = path.join(work, 'plugins', 'broken');
     fs.mkdirSync(bad, { recursive: true });
-    fs.writeFileSync(path.join(bad, 'youst-plugin.json'), JSON.stringify({ name: 'X', version: '1', main: 'index.mjs', hooks: ['nope'] }));
+    fs.writeFileSync(path.join(bad, 'rankmadar-plugin.json'), JSON.stringify({ name: 'X', version: '1', main: 'index.mjs', hooks: ['nope'] }));
     const child = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], {
-      env: { ...env, YOUST_DATA: path.join(work, 'data-bad'), YOUST_PLUGIN_DIRS: bad },
+      env: { ...env, RANKMADAR_DATA: path.join(work, 'data-bad'), RANKMADAR_PLUGIN_DIRS: bad },
     });
     let err = '';
     child.stderr.on('data', (d) => { err += d; });

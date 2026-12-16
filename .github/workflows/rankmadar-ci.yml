@@ -1,0 +1,433 @@
+name: rankmadar-ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: unit + integration (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6 # v4.0.4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run test:all
+      - run: npm run test:m2-auth
+      - run: npm run test:m2-security
+      - run: npm run test:m2-contract
+      - run: npm run test:ssrf
+      - run: npm run accept:m1
+      - run: npm run accept:m2
+      - run: npm run verify:next
+      - name: installer end-to-end from packed artifacts (static + next + upgrade/rollback/uninstall)
+        if: matrix.node == '24'
+        run: npm run test:m3-e2e
+      - name: embedded editor — shell, assets, CSRF, analysis, save, 409, permissions
+        if: matrix.node == '24'
+        run: npm run test:m4-editor-http
+      - name: website settings + content templates — precedence, validation, tenant scope
+        if: matrix.node == '24'
+        run: npm run test:m5-settings
+      - name: CLI apply writes resolved metadata (templates, separator, defaults) into HTML
+        if: matrix.node == '24'
+        run: npm run test:m5-apply
+      - name: framework adapters — contract, caching, failure safety
+        if: matrix.node == '24'
+        run: npm run test:m6-adapters
+      - name: real Next.js build — App Router, Pages Router, SSG/ISR, raw HTML
+        if: matrix.node == '24'
+        timeout-minutes: 15
+        run: npm run test:m6-next
+      - name: real Express — packed artifacts, res.send/res.end, compression, failure safety
+        if: matrix.node == '24'
+        timeout-minutes: 10
+        run: npm run test:m6-express
+      - name: deny-by-default matrix over the real route inventory (security row 18)
+        if: matrix.node == '24'
+        run: npm run test:m6-row18
+      - run: node scripts/parity-stats.mjs --check
+
+  github-app:
+    name: github app (offline suite — JWT, webhook signatures, dedupe, PR workflow)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      # No GITHUB_* secret is provided to this job on purpose: the suite mints its own RSA keypair,
+      # signs its own App JWTs, computes real HMACs and injects an HTTP transport. Live sandbox
+      # acceptance is BLOCKED (docs/GITHUB-APP.md) and is never faked into a green tick.
+      - name: installation model, JWT→token exchange, webhook verification, dedupe, PR-only workflow
+        run: npm run test:m8-github-app
+      - name: the new routes are documented and the deny-by-default matrix still holds
+        run: |
+          npm run test:m2-contract
+          npm run test:m6-row18
+
+  rust:
+    name: rust component (fmt, clippy, cargo test, wasm build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683   # v4.2.2
+      # The toolchain is pinned to the compiler that produced the committed artifact: that is what
+      # makes the reproducibility check below a gate instead of a rebuild. Installed through the
+      # runner's own rustup, so no third-party action joins the supply chain.
+      - name: pinned toolchain + wasm target
+        run: |
+          rustup toolchain install 1.100.1 --profile minimal --component rustfmt --component clippy --target wasm32-unknown-unknown
+          rustup default 1.100.1
+          cargo --version && rustfmt --version && cargo clippy --version
+      - run: cargo fmt --manifest-path rust/rankmadar-keyphrase-distribution/Cargo.toml --all -- --check
+      - run: cargo clippy --manifest-path rust/rankmadar-keyphrase-distribution/Cargo.toml --all-targets -- -D warnings
+      - run: cargo test --manifest-path rust/rankmadar-keyphrase-distribution/Cargo.toml
+      - name: wasm build (release, wasm32-unknown-unknown)
+        run: cargo build --release --target wasm32-unknown-unknown --manifest-path rust/rankmadar-keyphrase-distribution/Cargo.toml
+      # Byte-identity across platforms is NOT claimed: the same source compiled by the same rustc on
+      # Linux and on Windows produces different bytes (measured — that is why this step is not a
+      # `cmp`), so the gate compares what can actually be guaranteed: the ABI of the fresh build and
+      # the two committed copies, and then the behaviour of each.
+      - name: the committed artifact exports exactly what this source builds
+        run: |
+          node -e '
+            const fs = require("fs");
+            const abi = (f) => WebAssembly.Module.exports(new WebAssembly.Module(fs.readFileSync(f)))
+              .map((e) => e.kind + ":" + e.name).sort().join(",");
+            const fresh = abi("rust/rankmadar-keyphrase-distribution/target/wasm32-unknown-unknown/release/rankmadar_keyphrase_distribution.wasm");
+            const shipped = abi("rust/rankmadar-keyphrase-distribution/dist/rankmadar_keyphrase_distribution.wasm");
+            const packaged = abi("packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm");
+            if (fresh !== shipped || shipped !== packaged) {
+              console.error("ABI mismatch — rebuild and commit the artifact\nfresh:    " + fresh + "\nshipped:  " + shipped + "\npackaged: " + packaged);
+              process.exit(1);
+            }
+            console.log("ABI identical across the fresh build and both committed copies: " + fresh);
+          '
+      # The boundary suite reads `target/`, so running it twice proves both artifacts work: first the
+      # build that was just compiled, then the bytes that actually ship inside @rankmadar/core.
+      - name: wasm boundary — Arabic + English through the C ABI of the fresh build
+        run: node tests/m7-wasm.test.mjs
+      - name: wasm boundary — the same suite against the artifact that ships
+        run: |
+          cmp rust/rankmadar-keyphrase-distribution/dist/rankmadar_keyphrase_distribution.wasm packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm
+          cp packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm rust/rankmadar-keyphrase-distribution/target/wasm32-unknown-unknown/release/rankmadar_keyphrase_distribution.wasm
+          node tests/m7-wasm.test.mjs
+
+  postgres:
+    name: real postgres
+    runs-on: ubuntu-24.04
+    services:
+      mailpit:
+        image: axllent/mailpit:v1.20
+        ports:
+          - 1025:1025
+          - 8025:8025
+      pg:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: verify postgres adapter against a real server
+        run: node scripts/verify-postgres.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity schema migration (13 tables, recorded)
+        run: node packages/rankmadar-auth/src/migrate.mjs --url "$DATABASE_URL"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity migration is idempotent (second run applies 0)
+        run: node packages/rankmadar-auth/src/migrate.mjs --url "$DATABASE_URL" | tee /tmp/mig2.log && grep -q 'applied 0' /tmp/mig2.log
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: normalized SQL identity repository (atomic ops, single-use tokens, cross-client)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_test' || true
+          node packages/rankmadar-auth/src/migrate.mjs --url "$DATABASE_URL"
+          RANKMADAR_TEST_DB=1 node scripts/verify-sql-identity.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_test
+      - name: keyphrase persistence against real postgres (create, save, reload, restart, revision, restore)
+        run: node tests/m7-keyphrase-persistence.test.mjs
+        env:
+          RANKMADAR_PG_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_test
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_test
+
+      - name: browser runtime for the PostgreSQL editor suite
+        run: npx playwright install --with-deps chromium
+      # A real browser session against the database created above: real login through the form,
+      # the seeded page in the editor, keyphrases with synonyms, live analysis, save, reload,
+      # revision restore and a stale save rejected with 409. No JSON/SQLite fallback and no skip:
+      # the seed script exits non-zero when the database is unreachable.
+      - name: browser acceptance on real postgres — login, keyphrases+synonyms, save, reload, revision restore, 409
+        run: npx playwright test tests/browser/pg-persistence.spec.mjs
+        env:
+          RANKMADAR_PG_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_test
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: postgres-browser-evidence
+          path: |
+            artifacts/evidence
+            artifacts/playwright-report
+            artifacts/playwright
+          if-no-files-found: warn
+
+      - name: store tenant transaction — withTenant() isolation and no leakage
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_store' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_store" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_store" \
+            node scripts/verify-store-tenant.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: cross-tenant SEO isolation and concurrent updates over HTTP
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_tenant' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_tenant" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_tenant" \
+            node tests/m2-tenant-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: two independent servers — distributed auth and revocation
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_two' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 RANKMADAR_MFA_KEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_two" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_two" \
+            node tests/m2-two-server.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: per-website settings and CLI apply against PostgreSQL (two websites)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_m5' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_m5" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_m5" \
+            node tests/m5-apply-pg.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: authorization matrix on PostgreSQL — two organizations under rankmadar_runtime
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_r18' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_r18" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_r18" \
+            node tests/m6-row18-pg.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: operations — database outage, readiness recovery, snapshot, restart
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_res' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_res" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_res" \
+            node tests/m2-resilience.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: performance — p50/p95/p99 of the hot paths (real PostgreSQL)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_bench' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_bench" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_bench" \
+            node scripts/bench-m2.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: audit chain head — SECURITY DEFINER review (owner, search_path, grants, no writes)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_head' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_head" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_head" \
+            node tests/m2-audit-head.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: plugin SDK on PostgreSQL — hook fan-out, veto, isolation, tenant scope
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_plug' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_plug" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_plug" \
+            node tests/m3-plugin-pg.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: installer on a PostgreSQL-backed host — config, startup, scoped API
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_instpg' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_instpg" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_instpg" \
+            node tests/m3-install-pg.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SMTP over HTTP — invitations and resets end to end
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_mail' || true
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break || sleep 1; done
+          RANKMADAR_TEST_DB=1 RANKMADAR_SMTP_URL="smtp://127.0.0.1:1025" RANKMADAR_PUBLIC_URL="https://app.example.com" \
+          MAILPIT_URL="http://127.0.0.1:8025" DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_mail" \
+            node tests/m2-mail-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SMTP delivery via Mailpit (templates, links, failures)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8025/api/v1/info >/dev/null && break || sleep 1; done
+          RANKMADAR_SMTP_URL="smtp://127.0.0.1:1025" RANKMADAR_MAIL_FROM="RankMadar SEO <no-reply@rankmadar.test>" \
+          RANKMADAR_PUBLIC_URL="https://app.example.com" MAILPIT_URL="http://127.0.0.1:8025" \
+            node scripts/verify-mail.mjs
+      - name: MFA over HTTP (enroll → challenge → TOTP/recovery → disable)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_mfa_http' || true
+          RANKMADAR_TEST_DB=1 RANKMADAR_MFA_KEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_mfa_http" node tests/m2-mfa-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: MFA — TOTP, replay protection, recovery codes, encrypted secrets
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_mfa' || true
+          RANKMADAR_TEST_DB=1 RANKMADAR_MFA_KEY='AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=' DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_mfa" node scripts/verify-mfa.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: SEO concurrency — two independent processes, one database
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_seo' || true
+          RANKMADAR_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_seo" node scripts/verify-seo-concurrency.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: distributed security — shared lockout, revocation, single-use tokens, rate limits
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_dist' || true
+          RANKMADAR_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_dist" node scripts/verify-distributed.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: RLS — restricted runtime role, tenant isolation, pool-context leakage
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_rls' || true
+          RANKMADAR_TEST_DB=1 RANKMADAR_RUNTIME_PASSWORD=ci-runtime DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_rls" node scripts/verify-rls.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: identity migration — JSON and JSONB sources (both paths, real PostgreSQL)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_mig' || true
+          RANKMADAR_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_mig" node scripts/verify-migration.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: HTTP integration under the restricted runtime role
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_http' || true
+          psql "$ADMIN_URL" -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END \$\$"
+          psql "$ADMIN_URL" -c "ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'ci-runtime'"
+          RANKMADAR_TEST_DB=1 \
+          DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_http" \
+          DATABASE_URL_RUNTIME="postgres://rankmadar_runtime:ci-runtime@127.0.0.1:5432/rankmadar_ci_http" \
+            node tests/m2-postgres-http.test.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: independent package installation (@rankmadar/auth tarball → clean dir → real PostgreSQL)
+        run: |
+          psql "$ADMIN_URL" -c 'CREATE DATABASE rankmadar_ci_pkg' || true
+          RANKMADAR_TEST_DB=1 DATABASE_URL="postgres://postgres:ci-postgres@127.0.0.1:5432/rankmadar_ci_pkg" node scripts/verify-package.mjs
+        env:
+          ADMIN_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: reset identity tables between suites
+        run: psql "$DATABASE_URL" -c 'TRUNCATE audit_logs, login_attempts, sessions, password_resets, invitations, api_keys, memberships, websites, organizations, users RESTART IDENTITY CASCADE' -c "DELETE FROM security_settings"
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+      - name: verify postgres identity (shared sessions + API keys)
+        run: node scripts/verify-identity-pg.mjs
+        env:
+          DATABASE_URL: postgres://postgres:ci-postgres@127.0.0.1:5432/postgres
+
+  security:
+    name: security hygiene
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with: { fetch-depth: 0 }
+      - name: secret scan
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@0a44ba7841725637a19e28fa30b79a866c81b0a6
+        with: { node-version: '24', cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: dependency audit (fails on critical)
+        run: npm audit --omit=dev --audit-level=critical
+      - name: SBOM (CycloneDX)
+        run: |
+          npm i --no-save @cyclonedx/cyclonedx-npm
+          npx cyclonedx-npm --output-format json --output-file sbom.json
+      - uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882  # v4.4.3
+        with:
+          name: sbom
+          path: sbom.json
+
+  browser-distribution:
+    name: browser acceptance (keyphrase distribution)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The suite starts its own server on a controlled port, with a disposable data directory
+      # and synthetic credentials, and logs in through the real form before it runs.
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: |
+            artifacts/evidence
+            artifacts/playwright-report
+            artifacts/playwright
+          if-no-files-found: warn

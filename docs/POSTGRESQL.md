@@ -6,7 +6,7 @@
 ## 1. التشغيل
 
 ```bash
-docker run -d --name youst-pg -e POSTGRES_PASSWORD=<strong> -p 5432:5432 postgres:16-alpine
+docker run -d --name rankmadar-pg -e POSTGRES_PASSWORD=<strong> -p 5432:5432 postgres:16-alpine
 npm i pg
 DATABASE_URL=postgres://postgres:<strong>@127.0.0.1:5432/postgres node scripts/verify-postgres.mjs
 ```
@@ -14,8 +14,8 @@ DATABASE_URL=postgres://postgres:<strong>@127.0.0.1:5432/postgres node scripts/v
 أو للتطبيق:
 
 ```bash
-YOUST_STORAGE=postgres://… NODE_ENV=production YOUST_PUBLIC_URL=https://seo.example \
-YOUST_ALLOWED_ORIGINS=https://seo.example node server/m2.mjs
+RANKMADAR_STORAGE=postgres://… NODE_ENV=production RANKMADAR_PUBLIC_URL=https://seo.example \
+RANKMADAR_ALLOWED_ORIGINS=https://seo.example node server/m2.mjs
 ```
 
 ## 2. المخطط

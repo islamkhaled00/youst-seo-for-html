@@ -6,7 +6,7 @@
  * were missing from `test:all` and from every CI job, so a regression in the independent engine
  * would have shipped with a green tick. A list in a document would have the same fate. This test
  * therefore reads the two places CI can actually run things — `package.json`'s scripts and
- * `.github/workflows/ci.yml` — expands them the way npm and the runner do, and fails when a
+ * `.github/workflows/rankmadar-ci.yml` — expands them the way npm and the runner do, and fails when a
  * mandatory suite is reachable from neither.
  *
  * What is pinned:
@@ -31,7 +31,7 @@ import YAML from 'yaml';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const scripts = pkg.scripts || {};
-const ciText = fs.readFileSync(path.join(root, '.github/workflows/ci.yml'), 'utf8');
+const ciText = fs.readFileSync(path.join(root, '.github/workflows/rankmadar-ci.yml'), 'utf8');
 const ci = YAML.parse(ciText, { uniqueKeys: true });
 
 let n = 0;
@@ -162,7 +162,7 @@ for (const entry of MANDATORY) {
   rows.push({ suite: entry.suite, file, 'npm run test:all': inTestAll ? 'yes' : '—', jobs: jobs.length ? jobs.join(', ') : '—', reachable: inTestAll || jobs.length > 0 });
 }
 
-console.log('\nM7 suite inventory (parsed from package.json + ci.yml)');
+console.log('\nM7 suite inventory (parsed from package.json + rankmadar-ci.yml)');
 console.log('  ' + 'suite'.padEnd(30) + 'test:all'.padEnd(10) + 'ci job(s)');
 for (const r of rows) console.log('  ' + r.suite.padEnd(30) + r['npm run test:all'].padEnd(10) + r.jobs);
 console.log('');
@@ -190,7 +190,7 @@ if (rustJob) {
   ok('the Rust job adds no unpinned third-party action', !/uses:\s*dtolnay/i.test(declared) && /\d+\.\d+\.\d+/.test(declared));
   ok('the Rust job refuses warnings (clippy -D warnings)', /-D\s+warnings/.test(text));
   ok('the Rust job checks the committed artifact against what this source builds',
-    /WebAssembly\.Module/.test(text) && /packages\/youst-core\/wasm\/youst_keyphrase_distribution\.wasm/.test(text));
+    /WebAssembly\.Module/.test(text) && /packages\/rankmadar-core\/wasm\/rankmadar_keyphrase_distribution\.wasm/.test(text));
   ok('the Rust job runs the boundary suite against the fresh build and the shipped artifact',
     (text.match(/node tests\/m7-wasm\.test\.mjs/g) || []).length >= 2);
 }

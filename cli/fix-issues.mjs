@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * youst fix — the mechanical fixes found by the audit, applied deterministically.
+ * rankmadar fix — the mechanical fixes found by the audit, applied deterministically.
  *
  * Every fix is rule-based and reversible: one .bak per page, a change log, and a
  * report of exactly what was touched. It never invents text: derived descriptions
  * come from the page's own title/first sentence, alts from the file name.
  *
- *   node cli/fix-issues.mjs --site E:/_youst_site_out            # dry run (report only)
- *   node cli/fix-issues.mjs --site E:/_youst_site_out --apply    # write with .bak
+ *   node cli/fix-issues.mjs --site E:/_rankmadar_site_out            # dry run (report only)
+ *   node cli/fix-issues.mjs --site E:/_rankmadar_site_out --apply    # write with .bak
  *   ... --only noindex,title,desc,h1,alt,hreflang,canonical,og,dims
  */
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ const OUT = String(opt('out', 'reports/fix-report.json'));
 if (!SITE || !fs.existsSync(SITE)) { console.error('usage: node cli/fix-issues.mjs --site <built-site> [--apply]'); process.exit(2); }
 const on = (k) => ONLY.includes(k);
 
-const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__youst', 'youst-data', 'downloads', 'node_modules']);
+const SKIP = new Set(['assets', 'img', 'media', 'fonts', 'data', '_seo', '__rankmadar', 'rankmadar-data', 'downloads', 'node_modules']);
 const pages = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -36,7 +36,7 @@ const urlOf = (f) => '/' + path.relative(SITE, f).split(path.sep).join('/').repl
 const all = new Set(pages.map(urlOf));
 const widths = loadWidths(SITE);
 /** Tooling and auth pages are never "content" — no H1/OG/desc fixes there. */
-const TOOLING = /^\/(en\/)?(admin|seo-admin|seo-team|login|offline|rfq|search|panel|export|api|__youst)(\/|$)/i;
+const TOOLING = /^\/(en\/)?(admin|seo-admin|seo-team|login|offline|rfq|search|panel|export|api|__rankmadar)(\/|$)/i;
 
 /* ---------- helpers ---------- */
 const strip = (h) => String(h).replace(/<(script|style|noscript|nav|aside|header|footer)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -273,7 +273,7 @@ for (const file of pages) {
     if (APPLY) {
       const bak = file + '.bak';
       if (!fs.existsSync(bak)) fs.copyFileSync(file, bak);
-      const tmp = file + '.youst-tmp';
+      const tmp = file + '.rankmadar-tmp';
       fs.writeFileSync(tmp, html);
       fs.renameSync(tmp, file);
     }

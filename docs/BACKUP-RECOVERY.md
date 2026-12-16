@@ -4,8 +4,8 @@
 
 | المورد | المسار | الحرجية |
 |---|---|---|
-| مخزن SEO | `youst-data/seo/` (JSON أو `*.db`) | عالية — يحمل المعتمد |
-| الهوية | `youst-data/identity/youst-identity.json` | عالية — مستخدمون/جلسات/مفاتيح |
+| مخزن SEO | `rankmadar-data/seo/` (JSON أو `*.db`) | عالية — يحمل المعتمد |
+| الهوية | `rankmadar-data/identity/rankmadar-identity.json` | عالية — مستخدمون/جلسات/مفاتيح |
 | الموقع المبني | `out/` | منخفضة — يُعاد بناؤه |
 | الأسرار | متغيّرات البيئة/مدير أسرار | خارج النسخ — أعد إنشاءها |
 
@@ -14,8 +14,8 @@
 ### JSON/SQLite
 
 ```bash
-youst export --store youst-data/seo --file backups/seo-$(date +%F).json
-cp youst-data/identity/youst-identity.json backups/identity-$(date +%F).json
+rankmadar export --store rankmadar-data/seo --file backups/seo-$(date +%F).json
+cp rankmadar-data/identity/rankmadar-identity.json backups/identity-$(date +%F).json
 ```
 
 > ملف الهوية يحوي **تجزئات** كلمات المرور وتجزئات الجلسات/المفاتيح — ليس أسراراً صريحة، لكنه حساس: شفّره عند النقل.
@@ -23,8 +23,8 @@ cp youst-data/identity/youst-identity.json backups/identity-$(date +%F).json
 ### PostgreSQL
 
 ```bash
-pg_dump "$DATABASE_URL" --format=custom --file backups/youst-$(date +%F).dump
-pg_restore --clean --if-exists --dbname "$DATABASE_URL" backups/youst-$(date +%F).dump
+pg_dump "$DATABASE_URL" --format=custom --file backups/rankmadar-$(date +%F).dump
+pg_restore --clean --if-exists --dbname "$DATABASE_URL" backups/rankmadar-$(date +%F).dump
 ```
 
 ## الاستعادة (مُختبرة على JSON/SQLite فقط)
@@ -32,14 +32,14 @@ pg_restore --clean --if-exists --dbname "$DATABASE_URL" backups/youst-$(date +%F
 ```bash
 # 1) أوقف الخادم (لا كتابة أثناء الاستعادة)
 # 2) استعد
-youst import --store youst-data/seo --file backups/seo-YYYY-MM-DD.json --mode replace
-cp backups/identity-YYYY-MM-DD.json youst-data/identity/youst-identity.json
+rankmadar import --store rankmadar-data/seo --file backups/seo-YYYY-MM-DD.json --mode replace
+cp backups/identity-YYYY-MM-DD.json rankmadar-data/identity/rankmadar-identity.json
 # 3) تحقق
-youst verify --site out --store youst-data/seo     # exit 0
+rankmadar verify --site out --store rankmadar-data/seo     # exit 0
 # 4) أعد تشغيل الخادم وسجّل دخولاً
 ```
 
-PostgreSQL: `pg_restore` ثم `youst verify`.
+PostgreSQL: `pg_restore` ثم `rankmadar verify`.
 
 ## ما لم يُثبت
 

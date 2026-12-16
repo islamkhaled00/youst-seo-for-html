@@ -36,7 +36,7 @@ Astro، Hugo، 11ty، أو HTML مكتوب يدوياً.
 | طبقة عربية (همزات · تاء مربوطة · ياء · تشكيل · سوابق) | 8 فحوص؛ «وعبوات» = «عبوات» |
 | تحرير صفحة (وسوم · H1 · وصف · صور · alt · منتجات · حقول النوع) | حفظ → `.bak` → قراءة عكسية (5 فحوص) |
 | محرر غني + مرئي + HTML داخل نفس البطاقة | تم التحقق في المتصفح |
-| لوحة إدارة بنمط ووردبريس `/__youst/admin` | صفحات · مصانع · منتجات · مشاريع · وسائط · تحويلات · فحص شامل |
+| لوحة إدارة بنمط ووردبريس `/__rankmadar/admin` | صفحات · مصانع · منتجات · مشاريع · وسائط · تحويلات · فحص شامل |
 | فحص شامل (تكرار · يتيمة · تشابه · hreflang · noindex · محتوى رقيق · sitemap) | 8,378 صفحة في 8.8s (كاش دافئ) |
 | قياس النص **المرئي** بدل HTML الخام | 824 → 625 كلمة/صفحة؛ اكتشف حذف `aria-hidden` خطأً |
 | عرض العنوان بالبكسل في Chrome حقيقي | 8,378 صفحة في 1.2s؛ النتيجة 0 عنوان > 600px |
@@ -74,34 +74,34 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 | النمط | كيف يُثبَّت | يغطي |
 |---|---|---|
 | **GitHub App (موصى به)** | العميل يضغط Install ويختار المستودع → الأداة تعدّل الملفات وتفتح **PR** | أي موقع برمجة خاصة |
-| **build plugin** `@youst/next` | `npm i -D` في مشروع العميل، يعمل أثناء البناء | Next.js/Nuxt/Astro/Vite |
-| **CI step** | `npx youst build --site dist` في GitHub Actions | أي مولّد |
+| **build plugin** `@rankmadar/next` | `npm i -D` في مشروع العميل، يعمل أثناء البناء | Next.js/Nuxt/Astro/Vite |
+| **CI step** | `npx rankmadar build --site dist` في GitHub Actions | أي مولّد |
 
 ### M1 منفَّذ: التخزين الدائم (2026-12-11)
 
 | القدرة | الدليل |
 |---|---|
-| `@youst/store` JSON + SQLite + واجهة Postgres | 20 اختباراً على المحوّلين |
-| مراجعات + تراجع + كشف تعارض | `youst history/rollback` · `ECONFLICT` |
+| `@rankmadar/store` JSON + SQLite + واجهة Postgres | 20 اختباراً على المحوّلين |
+| مراجعات + تراجع + كشف تعارض | `rankmadar history/rollback` · `ECONFLICT` |
 | أولوية صريحة (override→source→template→site→generated→disabled) | اختبار الأولوية |
-| `youst apply` بلا تكرار · idempotent · ذرّي | 16/16 فحص قبول من tarballs |
+| `rankmadar apply` بلا تكرار · idempotent · ذرّي | 16/16 فحص قبول من tarballs |
 | بقاء بعد rebuild · هوية ثابتة بعد تغيير URL · كشف يتيم + تحويلات | نفس الفحوص 9–15 |
 | إصلاح SSRF | 10 فحوص أمنية |
 | قياس 100/1k/10k | `reports/bench-m1.json` |
 
 ### الناقص للتحول إلى منصة
 
-> **منفَّذ بالفعل (v29):** `packages/youst-core` (واجهة المحرك والقياس) و`packages/youst-next`
-> (`withYoust()` + `processOutput()` + CLI `youst-next`) — بتسع اختبارات: 60 صفحة مجرَّدة الوسوم
+> **منفَّذ بالفعل (v29):** `packages/rankmadar-core` (واجهة المحرك والقياس) و`packages/rankmadar-next`
+> (`withRankMadar()` + `processOutput()` + CLI `rankmadar-next`) — بتسع اختبارات: 60 صفحة مجرَّدة الوسوم
 > غُيّرت كلها في 4.0s، والتشغيل الثاني غيّر **0** (idempotent). التفاصيل: [`docs/PLUGIN.md`](docs/PLUGIN.md).
 
-1. `packages/youst-core` — نسخة npm مستقلة. ✅ (التنفيذ انتقل فعلياً؛ الجذر shims)
+1. `packages/rankmadar-core` — نسخة npm مستقلة. ✅ (التنفيذ انتقل فعلياً؛ الجذر shims)
 2. API + مصادقة + أدوار (محرر/مدقق) + عزل مستأجرين.
 3. GitHub App: تثبيت، فرع، PR، webhook لإعادة الفحص بعد النشر.
 4. Queue + Docker worker لـChrome (لا يعمل في serverless).
 5. Postgres بدل ملفات JSON (مواقع · مستخدمون · فحوص · سجل تغييرات).
 6. **SSRF-safe fetcher** إلزامي قبل أي نشر عام (حجب 127/10/172.16/192.168/metadata + فحص IP بعد DNS).
-7. `@youst/next` و CLI عام.
+7. `@rankmadar/next` و CLI عام.
 8. GSC/PSI لكل مستأجر (مفاتيح العميل أو مفاتيح المنصة).
 
 ### تقدير واقعي
@@ -110,7 +110,7 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 |---|---|---|
 | MVP | core + API + مصادقة + GitHub App + فحص ما بعد النشر | 10–12 يوماً |
 | 2 | Queue/worker + GSC/PSI + سجل كامل | 7–9 أيام |
-| 3 | `@youst/next` + CLI + لوحة Next.js | 7–11 يوماً |
+| 3 | `@rankmadar/next` + CLI + لوحة Next.js | 7–11 يوماً |
 
 ---
 
@@ -120,7 +120,7 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 2. **لا ادعاء بلا دليل**: كل رقم في التوثيق من تشغيل، وكل «غير منفَّذ» مذكور.
 3. **الواجهة عربية RTL** والهوية البصرية محفوظة.
 4. **لا أسرار في المستودع** ولا في مواقع العملاء.
-5. **الحقول المخصّصة تُوصف في `youst.map.json`** لا تُثبَّت في الكود.
+5. **الحقول المخصّصة تُوصف في `rankmadar.map.json`** لا تُثبَّت في الكود.
 
 ---
 
@@ -129,6 +129,6 @@ docs/        limits.md · AUDIT · evidence (سجل جلسات بأرقام)
 ```bash
 npm install && npm run test:all          # 19 حزمة
 node server/serve.mjs --site <built-dir> --port 4757
-# http://127.0.0.1:4757/__youst/admin  → شاشة «الفحص الشامل»
+# http://127.0.0.1:4757/__rankmadar/admin  → شاشة «الفحص الشامل»
 npm run cross && npm run schema         # تقارير JSON + MD
 ```

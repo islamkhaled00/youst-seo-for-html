@@ -1,6 +1,6 @@
 import Head from 'next/head';
-import { pagesProps } from '@youst/adapters';
-import { metadataSource } from '../youst.mjs';
+import { pagesProps } from '@rankmadar/adapters';
+import { metadataSource } from '../rankmadar.mjs';
 
 // SSG + ISR: built once, revalidated every 30s.
 export async function getStaticProps(ctx) {
@@ -8,12 +8,12 @@ export async function getStaticProps(ctx) {
   return pagesProps({ source, revalidate: 30 })(Object.assign({}, ctx, { asPath: '/about/' }));
 }
 
-export default function About({ youst }) {
+export default function About({ rankmadar }) {
   return (<main><h1>About</h1>
-    <Head><title>{youst.title}</title>
-      <meta name="description" content={youst.description || ''} />
-      {youst.canonical ? <link rel="canonical" href={youst.canonical} /> : null}
-      {youst.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: youst.jsonLd }} /> : null}
+    <Head><title>{rankmadar.title}</title>
+      <meta name="description" content={rankmadar.description || ''} />
+      {rankmadar.canonical ? <link rel="canonical" href={rankmadar.canonical} /> : null}
+      {rankmadar.jsonLd ? <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: rankmadar.jsonLd }} /> : null}
     </Head>
     <p>Statically generated page with ISR.</p></main>);
 }

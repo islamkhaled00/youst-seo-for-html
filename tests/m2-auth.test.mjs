@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { IdentityStore } from '../packages/youst-auth/src/identity-store.mjs';
-import { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash } from '../packages/youst-auth/src/password.mjs';
-import { can, authorize, ROLES } from '../packages/youst-auth/src/permissions.mjs';
-import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
-import { isSafeUrl, sanitizeHtml, safeJsonForScript, escapeHtml } from '../packages/youst-auth/src/sanitize.mjs';
-import { parseApiKey } from '../packages/youst-auth/src/tokens.mjs';
+import { IdentityStore } from '../packages/rankmadar-auth/src/identity-store.mjs';
+import { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash } from '../packages/rankmadar-auth/src/password.mjs';
+import { can, authorize, ROLES } from '../packages/rankmadar-auth/src/permissions.mjs';
+import { RateLimiter } from '../packages/rankmadar-auth/src/rate-limit.mjs';
+import { isSafeUrl, sanitizeHtml, safeJsonForScript, escapeHtml } from '../packages/rankmadar-auth/src/sanitize.mjs';
+import { parseApiKey } from '../packages/rankmadar-auth/src/tokens.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -15,7 +15,7 @@ const rejects = async (p, code, label) => {
   try { await p; } catch (e) { assert.equal(e.code, code, label + ' → ' + e.code); return e; }
   throw new Error(label + ' should have failed');
 };
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'youst-auth-'));
+const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-auth-'));
 const PASS = 'Correct-Horse-Battery-9';
 
 /* ---------------- passwords ---------------- */
@@ -72,7 +72,7 @@ await ok('first-run bootstrap creates owner + org + website, and refuses a secon
 });
 
 await ok('no plaintext password is persisted', async () => {
-  const raw = fs.readFileSync(path.join(store.dir, 'youst-identity.json'), 'utf8');
+  const raw = fs.readFileSync(path.join(store.dir, 'rankmadar-identity.json'), 'utf8');
   assert.equal(raw.includes(PASS), false, 'store must not contain the password');
   assert.ok(raw.includes('scrypt$'));
 });

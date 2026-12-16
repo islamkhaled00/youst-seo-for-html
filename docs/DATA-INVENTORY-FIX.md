@@ -1,7 +1,7 @@
 # Installation & inventory fixes (Session U3)
 
-Three defects were confirmed on the live demonstration at `E:/youst-demo`
-(server `127.0.0.1:4180`, JSON store `E:/youst-demo/data`). This document records the root cause,
+Three defects were confirmed on the live demonstration at `E:/rankmadar-demo`
+(server `127.0.0.1:4180`, JSON store `E:/rankmadar-demo/data`). This document records the root cause,
 the fix, the migration path for data that was already stored wrongly, the new API surface, and the
 one thing that is still CI-bound.
 
@@ -14,19 +14,19 @@ existing store/API/CLI suites. No test in this document is aspirational.
 
 ### What was observed
 
-`youst scan` stored every page with `websiteId: "site"`, while the admin and the embedded editor
+`rankmadar scan` stored every page with `websiteId: "site"`, while the admin and the embedded editor
 read pages through `GET /api/v1/websites/:wid/pages`, where `:wid` is a real identity id
 (`web_…`). The demo therefore showed an empty inventory for a site it had just scanned, and the
-demonstration needed an undocumented `youst import` of a hand-built dump to make the pages appear.
+demonstration needed an undocumented `rankmadar import` of a hand-built dump to make the pages appear.
 
 ### Root cause
 
-`scan()` (`packages/youst-cli/src/index.mjs`) never resolved a website. It called
+`scan()` (`packages/rankmadar-cli/src/index.mjs`) never resolved a website. It called
 `store.put({url, slug, …})` with no `websiteId`, and `BaseStore.put()` filled the gap with the
 store's own single-site literal:
 
 ```js
-// packages/youst-store/src/base-store.mjs (before)
+// packages/rankmadar-store/src/base-store.mjs (before)
 const websiteId = input.websiteId || this.state.site.id;   // state.site.id === 'site'
 ```
 
@@ -53,7 +53,7 @@ website id also produced page ids that could never match an id the admin had eve
    4. `--create-website` (creates one from `--name`/`--base`);
    5. nothing → legacy single-site mode on stderr, or a hard error with `--require-website`.
    The identity document is discovered next to the store
-   (`<data>/seo` + `<data>/identity/youst-identity.json`, the layout the server creates), or named
+   (`<data>/seo` + `<data>/identity/rankmadar-identity.json`, the layout the server creates), or named
    with `--identity`, or suppressed with `--no-identity`.
 4. **URL lookups are website-scoped.** `byUrl(url, websiteId)` uses a per-website index
    (`state.siteUrls`) instead of the global one, because `/about/` exists on every site; a global
@@ -66,12 +66,12 @@ website id also produced page ids that could never match an id the admin had eve
 
 ### Before / after, with the real ids
 
-Reproduced on a copy of the demo installation (`site` + identity copied from `E:/youst-demo`,
+Reproduced on a copy of the demo installation (`site` + identity copied from `E:/rankmadar-demo`,
 website roots rewritten to the copy). Same HTML files, same commands.
 
 ```
-$ youst scan --site …/demo-copy/site --store …/demo-copy/data/seo --no-identity
-[youst] single-site mode: no website is registered for this store, so pages are stored under the
+$ rankmadar scan --site …/demo-copy/site --store …/demo-copy/data/seo --no-identity
+[rankmadar] single-site mode: no website is registered for this store, so pages are stored under the
         legacy id "site" — they will not appear in any website inventory.
 website   : site (legacy-single-site)
 pages 5 · created 5 · updated 0 · obsolete 0 · redirect suggestions 0
@@ -81,16 +81,16 @@ pages under web_iNoEzTBVYD3b: 0
 ```
 
 ```
-$ youst scan --site …/demo-copy/site --store …/demo-copy/data/seo
-website   : web_iNoEzTBVYD3b (root) · identity …\data\identity\youst-identity.json
+$ rankmadar scan --site …/demo-copy/site --store …/demo-copy/data/seo
+website   : web_iNoEzTBVYD3b (root) · identity …\data\identity\rankmadar-identity.json
 pages 5 · created 5 · updated 0 · obsolete 0 · redirect suggestions 0
 legacy    : 5 page(s) still carry a website id no inventory knows — adopt with:
-            youst scan --site "…" --store "…" --website web_iNoEzTBVYD3b --adopt-legacy
+            rankmadar scan --site "…" --store "…" --website web_iNoEzTBVYD3b --adopt-legacy
 ```
 
 ```
-$ youst scan --site …/demo-copy/site --store …/demo-copy/data/seo --adopt-legacy
-website   : web_iNoEzTBVYD3b (root) · identity …\youst-identity.json
+$ rankmadar scan --site …/demo-copy/site --store …/demo-copy/data/seo --adopt-legacy
+website   : web_iNoEzTBVYD3b (root) · identity …\rankmadar-identity.json
 pages 5 · created 0 · updated 0 · obsolete 0 · redirect suggestions 0
 legacy    : 5 page(s) adopted → web_iNoEzTBVYD3b · merged 5 · remaining 0
   f4eb97e873f51847ef9cfe21 → 1fc60a8113afdd1f05dbf617  /about/  (merged)
@@ -99,7 +99,7 @@ legacy    : 5 page(s) adopted → web_iNoEzTBVYD3b · merged 5 · remaining 0
   9427fd3ca491f4cf5b8dfc57 → 7d5e78018e3df25feab64c06  /products/  (merged)
   b83a6c5a7e9de7e486fbba25 → 1abd5a10408f50a2804cb3df  /quality/  (merged)
 
-$ node -e "…youst-seo.json…"
+$ node -e "…rankmadar-seo.json…"
 after adoption — pages: 5 by websiteId: {"web_iNoEzTBVYD3b":5}
 registry: [ 'web_iNoEzTBVYD3b', 'web_eWWLhjFZjoij' ]
 /about/ id: 1fc60a8113afdd1f05dbf617   ← the same id the demo's import had produced
@@ -107,12 +107,12 @@ registry: [ 'web_iNoEzTBVYD3b', 'web_eWWLhjFZjoij' ]
 
 That last line is the proof that the fix lands on the *canonical* id: the demo's manual import had
 `1fc60a8113afdd1f05dbf617` for `/about/`, and `pageIdFor('web_iNoEzTBVYD3b','/about/')` produces
-exactly that id — the `youst import` workaround is no longer needed to reach it.
+exactly that id — the `rankmadar import` workaround is no longer needed to reach it.
 
 ### Migration / adoption path (data already stored under the wrong id)
 
 `store.adoptOrphanPages({ websiteId, from?, dryRun?, orgIds? })`, exposed as
-`youst scan --adopt-legacy` and `youst import --adopt-legacy`:
+`rankmadar scan --adopt-legacy` and `rankmadar import --adopt-legacy`:
 
 * **Candidates** are pages whose `websiteId` is not claimed by any registered website (the legacy
   `site` id and anything else unknown), or the ids named in `--from site,web_…`.
@@ -134,25 +134,25 @@ exactly that id — the `youst import` workaround is no longer needed to reach i
 
 ```bash
 # first scan of an installation (identity is discovered next to the store)
-youst scan --site /srv/site --store /data/seo
+rankmadar scan --site /srv/site --store /data/seo
 
 # explicit identity / explicit website / create one
-youst scan --site /srv/site --store /data/seo --identity /data/identity/youst-identity.json
-youst scan --site /srv/site --store /data/seo --website web_iNoEzTBVYD3b
-youst scan --site /srv/site --store /data/seo --create-website --name "Nile Plastics" --base https://nile.test
+rankmadar scan --site /srv/site --store /data/seo --identity /data/identity/rankmadar-identity.json
+rankmadar scan --site /srv/site --store /data/seo --website web_iNoEzTBVYD3b
+rankmadar scan --site /srv/site --store /data/seo --create-website --name "Nile Plastics" --base https://nile.test
 
 # adopt pages the old build stored under "site"
-youst scan --site /srv/site --store /data/seo --adopt-legacy --dry-run
-youst scan --site /srv/site --store /data/seo --adopt-legacy
+rankmadar scan --site /srv/site --store /data/seo --adopt-legacy --dry-run
+rankmadar scan --site /srv/site --store /data/seo --adopt-legacy
 
 # an importer that used to need a hand-built dump
-youst import --file dump.json --store /data/seo --adopt-legacy
+rankmadar import --file dump.json --store /data/seo --adopt-legacy
 
 # PostgreSQL: adoption must name the organization (row-level security)
-youst scan --site /srv/site --store postgres://… --adopt-legacy --org org_-8qPf6L9ZByD
+rankmadar scan --site /srv/site --store postgres://… --adopt-legacy --org org_-8qPf6L9ZByD
 
 # CI: fail instead of falling back to single-site
-youst scan --site /srv/site --store /data/seo --require-website
+rankmadar scan --site /srv/site --store /data/seo --require-website
 ```
 
 `--no-identity` keeps a genuinely single-site store in legacy mode on purpose; without any of these
@@ -236,8 +236,8 @@ Display is the editor's half of this work; the API no longer hands out anything 
 `tools/security/win-acl.mjs`:
 
 ```bash
-node tools/security/win-acl.mjs --file E:/youst-demo/ADMIN-CREDENTIALS.txt            # restrict
-node tools/security/win-acl.mjs --verify --file E:/youst-demo/ADMIN-CREDENTIALS.txt   # exit 0 = restricted
+node tools/security/win-acl.mjs --file E:/rankmadar-demo/ADMIN-CREDENTIALS.txt            # restrict
+node tools/security/win-acl.mjs --verify --file E:/rankmadar-demo/ADMIN-CREDENTIALS.txt   # exit 0 = restricted
 node tools/security/win-acl.mjs --json --file …                                       # machine-readable
 ```
 
@@ -299,10 +299,10 @@ place and verification still fails — the mode bits are not the ACL.
 
 Proven in this session: JSON and SQLite, by `node tests/m11-scan-inventory.test.mjs` (including a
 SQLite reopen that must still show the adopted page and its `adopt` revision) and by
-`packages/youst-store/test/store.test.mjs`.
+`packages/rankmadar-store/test/store.test.mjs`.
 
 **PostgreSQL is CI-bound.** No server is reachable in this environment, so the adapter is
-implemented but not executed here. Two things to know when a CI job with `YOUST_PG_URL` runs it:
+implemented but not executed here. Two things to know when a CI job with `RANKMADAR_PG_URL` runs it:
 
 * the registry is stored in the existing `youst_meta` table, deliberately: `youst_pages`,
   `youst_revisions` and `youst_sites` are under RLS with policies derived from `websites.org_id`,
@@ -310,7 +310,7 @@ implemented but not executed here. Two things to know when a CI job with `YOUST_
   table would have needed grants and a policy there; a meta row needs neither.
 * adoption **requires** an organization (`--org <orgId>`). An unscoped `UPDATE` under RLS matches
   nothing and would look like success, so the adapter throws `ENOTENANT` instead — the test asserts
-  exactly that when `YOUST_PG_URL` is set.
+  exactly that when `RANKMADAR_PG_URL` is set.
 
 ---
 
@@ -319,7 +319,7 @@ implemented but not executed here. Two things to know when a CI job with `YOUST_
 ### What was observed
 
 The demo reported `{"id":"h1","bad":5,"total":5}` for five pages that each contain exactly one
-`<h1>` (`E:/youst-demo/site/index.html:29`, line 25 on the other four). The finding was produced by
+`<h1>` (`E:/rankmadar-demo/site/index.html:29`, line 25 on the other four). The finding was produced by
 our own import path, not by the site.
 
 ### Root cause
@@ -332,7 +332,7 @@ structure assessment therefore counted zero headings (`detail: "0 h1 · 0 headin
 
 ### What changed
 
-* `packages/youst-core/src/lib/headings.mjs` — one place that owns the outline:
+* `packages/rankmadar-core/src/lib/headings.mjs` — one place that owns the outline:
   `headingOutline(html)` parses `<h1>…<h6>` from the same region the text comes from (hidden nodes
   and header/nav/footer chrome dropped, tags stripped, entities decoded, document order kept),
   `normaliseHeadings`, `headingLines` (the engine's `'# Title' / '## Sub'` form) and `headingText`.
@@ -340,12 +340,12 @@ structure assessment therefore counted zero headings (`detail: "0 h1 · 0 headin
   revision snapshot, and every adapter (JSON, SQLite, PostgreSQL) persist the same shape. An empty
   heading is kept as `{level: n, text: ''}`: it is a defect of the page and `emptyHeadings` counts
   it.
-* `youst scan` stores `content` (the visible text) **and** `headings`, so the record is analysable
-  without the HTML files — the undocumented `youst import` is no longer needed for that either.
-* `youst analyze` extracts the outline from the HTML it is already reading and passes
+* `rankmadar scan` stores `content` (the visible text) **and** `headings`, so the record is analysable
+  without the HTML files — the undocumented `rankmadar import` is no longer needed for that either.
+* `rankmadar analyze` extracts the outline from the HTML it is already reading and passes
   `headings`/`headingsText` to `analyzeIndependent`; it also refreshes the record's outline.
-* `youst import` derives the outline when the dump kept markup in `content`; a dump of flattened
-  text cannot be recovered that way — re-scan the site (`youst scan`).
+* `rankmadar import` derives the outline when the dump kept markup in `content`; a dump of flattened
+  text cannot be recovered that way — re-scan the site (`rankmadar scan`).
 * `runBulkAnalysis` (the admin dashboard's path) passes the stored outline, and the analysis
   endpoint (`POST /websites/:wid/pages/:pid/analysis`) falls back to it when the editor sends no
   headings — the request still wins, because the editor analyses what is being typed now.
@@ -369,8 +369,8 @@ BEFORE — the demo store as imported (text only, no outline)
   /contact/    id 4f403eadcc8ce1dcf94804f5 | headings: [] | h1: missing "0 h1 · 0 headings"
   site-wide h1 aggregate: {"id":"h1","bad":5,"ok":0,"good":0,"total":5}
 
-$ youst scan --site …/site --store …/data/seo
-SCAN — website web_iNoEzTBVYD3b (root · identity youst-identity.json) · created 5 · updated 0
+$ rankmadar scan --site …/site --store …/data/seo
+SCAN — website web_iNoEzTBVYD3b (root · identity rankmadar-identity.json) · created 5 · updated 0
   /about/      id 1fc60a8113afdd1f05dbf617 | headings: [{"level":1,"text":"من نحن"},{"level":2,"text":"فريق العمل"},…]
 
 BULK — analysed 5 · skipped [] · errors [] · site-wide h1 aggregate: {"id":"h1","bad":0,"ok":0,"good":5,"total":5}
@@ -383,7 +383,7 @@ AFTER — the same five pages
   /contact/    id 4f403eadcc8ce1dcf94804f5 | h1: good "1 h1 · 3 headings"
 ```
 
-`youst analyze` (reading the same HTML) produces the same rows, and a bulk run over the same records
+`rankmadar analyze` (reading the same HTML) produces the same rows, and a bulk run over the same records
 reproduces them from the stored outline.
 
 ### Legacy records
@@ -399,8 +399,8 @@ keeps the page id, and marks the now-invalid analysis stale so the next bulk run
 ```bash
 node tests/m11-scan-inventory.test.mjs   # 29 checks: inventory, adoption, page selection, ACL, dates,
                                           #            heading outline → analyzer row, SQLite
-node packages/youst-store/test/store.test.mjs
-node packages/youst-cli/test/cli.test.mjs
+node packages/rankmadar-store/test/store.test.mjs
+node packages/rankmadar-cli/test/cli.test.mjs
 npm run test:all
 ```
 

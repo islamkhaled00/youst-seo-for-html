@@ -4,7 +4,7 @@
  *   node tests/helpers/demo-seed.mjs --store <dir> --website <wid> --base <url>
  */
 import path from 'node:path';
-import { openStore } from '@youst/store';
+import { openStore } from '@rankmadar/store';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i + 1] : d; };

@@ -1,21 +1,21 @@
 #!/usr/bin/env node
 /**
  * M5/PG: two websites, two different settings sets, one PostgreSQL store.
- * Proves that `youst apply` resolves per website and that settings never leak.
+ * Proves that `rankmadar apply` resolves per website and that settings never leak.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openStore, resolveMetadata } from '../packages/youst-store/src/index.mjs';
-import { main } from '../packages/youst-cli/src/index.mjs';
+import { openStore, resolveMetadata } from '../packages/rankmadar-store/src/index.mjs';
+import { main } from '../packages/rankmadar-cli/src/index.mjs';
 
 const URL_ = process.env.DATABASE_URL;
 if (!URL_) { console.error('SKIPPED — no DATABASE_URL'); process.exit(3); }
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m5-pg-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m5-pg-'));
 const A = path.join(W, 'a'), B = path.join(W, 'b');
 const page = (h1, p) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"></head><body><h1>${h1}</h1><p>${p}</p></body></html>`;
 for (const [dir, url, h1, p] of [[A, '/a/', 'Alpha page', 'Alpha body copy that is long enough to be a description.'], [B, '/b/', 'Beta page', 'Beta body copy that is long enough to be a description.']]) {
@@ -50,7 +50,7 @@ try {
     assert.equal(resB.description.value, 'Beta default description.');
   });
 
-  await ok('youst apply writes per-website HTML from PostgreSQL', async () => {
+  await ok('rankmadar apply writes per-website HTML from PostgreSQL', async () => {
     assert.equal(await main(['apply', '--site', A, '--store', URL_, '--base', 'https://alpha.test']), 0);
     assert.equal(await main(['apply', '--site', B, '--store', URL_, '--base', 'https://beta.test']), 0);
     const a = read(A, '/a/'), b = read(B, '/b/');

@@ -23,23 +23,23 @@
 
 ## 2. ما تغيّر في هذه الجولة (إثبات الاستقلال)
 
-كان `packages/youst-core` مُغلِّفاً يشير إلى `../../../engine` — أي **لا يُثبَّت خارج المستودع**.
+كان `packages/rankmadar-core` مُغلِّفاً يشير إلى `../../../engine` — أي **لا يُثبَّت خارج المستودع**.
 الآن:
 
 | قبل | بعد |
 |---|---|
-| `packages/youst-core/src/index.mjs` → `require('../../../engine/entry.js')` | `require('./engine/entry.js')` — النسخة داخل الحزمة |
+| `packages/rankmadar-core/src/index.mjs` → `require('../../../engine/entry.js')` | `require('./engine/entry.js')` — النسخة داخل الحزمة |
 | `engine/*.js` و`lib/*.mjs` هي التنفيذ | **shims** بسطرين تعيد التصدير من الحزمة (مصدر واحد) |
-| `packages/youst-next` يستورد `../../youst-core/src/index.mjs` | يستورد `@youst/core` (اعتمادية حقيقية) |
+| `packages/rankmadar-next` يستورد `../../rankmadar-core/src/index.mjs` | يستورد `@rankmadar/core` (اعتمادية حقيقية) |
 
 **دليل التثبيت المستقل (خارج المستودع بالكامل):**
 
 ```
-npm pack                       → youst-core-1.0.0.tgz · 38.2 kB · 23 ملفاً · 118.4 kB مفكوك
+npm pack                       → rankmadar-core-1.0.0.tgz · 38.2 kB · 23 ملفاً · 118.4 kB مفكوك
 npm i <tgz> في مجلد فارغ      → added 46 packages in 10s
 node probe.mjs (صفحة حقيقية)  → seoChecks 18 · readability 7 · words 554 · descLen 140 · patched true
-npm pack youst-next             → 3 ملفات
-npx youst-next --site site      → pages 1 · changed 1 · sitemap written
+npm pack rankmadar-next             → 3 ملفات
+npx rankmadar-next --site site      → pages 1 · changed 1 · sitemap written
                                   /blog/ · title, description, canonical, og:title, og:description, og:type, og:url, twitter:card
 ```
 
@@ -47,10 +47,10 @@ npx youst-next --site site      → pages 1 · changed 1 · sitemap written
 
 | # | الفجوة | الأثر | دليل |
 |---|---|---|---|
-| 1 | ~~لا تخزين دائم للبيانات~~ **أُغلقت في M1** | `youst-data/` مصدر الحقيقة؛ `youst apply` يعيد القيم بعد كل بناء | 16/16 فحص قبول: إعادة بناء كاملة ثم استعادة متطابقة بايت-ببايت |
+| 1 | ~~لا تخزين دائم للبيانات~~ **أُغلقت في M1** | `rankmadar-data/` مصدر الحقيقة؛ `rankmadar apply` يعيد القيم بعد كل بناء | 16/16 فحص قبول: إعادة بناء كاملة ثم استعادة متطابقة بايت-ببايت |
 | 2 | **لا مصادقة ولا عزل مستأجرين** | لا يمكن تشغيله لعملاء | السيرفر على `127.0.0.1` + توكن واحد لكل تشغيل |
 | 3 | ~~SSRF غير محجوب~~ **أُغلقت في M1** | جالب آمن: بروتوكولات · شبكات خاصة · IPv4-mapped · تثبيت IP بعد DNS · تحويلات | `tests/ssrf.test.mjs` — 10 فحوص ناجحة |
-| 4 | **`withYoust()` يعتمد على `done` في Webpack** | قد يسبق اكتمال كتابة `out/` | موثَّق في `docs/PLUGIN.md`؛ البديل CLI |
+| 4 | **`withRankMadar()` يعتمد على `done` في Webpack** | قد يسبق اكتمال كتابة `out/` | موثَّق في `docs/PLUGIN.md`؛ البديل CLI |
 | 5 | **لا سجل تدقيق ولا مراجعات** — فقط `.bak` | لا «من عدّل ماذا ومتى» | لا جدول أحداث |
 | 6 | **محولات ناقصة**: Nuxt/Astro/Vite/Express/Laravel/Django/ASP.NET | المطلوب في البريف | الموجود: Next + CLI فقط |
 | 7 | **GSC/PSI/CrUX غير متصل** (كود جاهز) | لا فهرسة/أداء حقيقي | الشارة تقول «غير متصل» |
@@ -61,12 +61,12 @@ npx youst-next --site site      → pages 1 · changed 1 · sitemap written
 ## 4. مخاطر تقنية داخلية (ليست عيوباً وظيفية)
 
 - `admin/admin.js` ملف واحد ~105 KB — يعمل، لكن التوسّع فيه يزيد خطر الانحدار.
-- `lib/` و`engine/` نُسخت إلى الحزمة **بشكل مادي الآن**؛ أي تعديل مستقبلي يجب أن يحدث في `packages/youst-core/src/` وإلا ستنفصل النسختان (الشيم يمنع الاختلاف اليوم لأنه يعيد التصدير).
+- `lib/` و`engine/` نُسخت إلى الحزمة **بشكل مادي الآن**؛ أي تعديل مستقبلي يجب أن يحدث في `packages/rankmadar-core/src/` وإلا ستنفصل النسختان (الشيم يمنع الاختلاف اليوم لأنه يعيد التصدير).
 - `reports/` مستثنى من Git — لا سجل تاريخي للأرقام داخل المستودع (التوثيق في `docs/evidence/`).
 
 ## 5. ما لم يُتَحقَّق منه (unverified)
 
-- أن `withYoust()` يعمل فعلياً داخل مشروع Next حقيقي (لم يُجرَّب إلا `processOutput` + CLI).
+- أن `withRankMadar()` يعمل فعلياً داخل مشروع Next حقيقي (لم يُجرَّب إلا `processOutput` + CLI).
 - أن CrUX يرجّع بيانات لأصل `madeinegyptgate.com` (يحتاج مفتاحاً، وقد يرجع «لا بيانات»).
 - أن التعديلات تبقى بعد إعادة بناء الموقع الأصلي — **متوقع أن تُمحى** (فجوة #1) ولم يُختبر على مولّد حقيقي.
 - أن 317 صفحة يتيمة غير قابلة للوصول فعلاً (قد تصل عبر مراكز محافظات غير مرصودة في عدّ الروابط).

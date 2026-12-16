@@ -29,9 +29,9 @@
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
 | 8 | Title / Description / Canonical / Robots | ✅ implemented+verified | patch.js + الحفظ · `node tests/patch.test.mjs` 29/29 · `node tests/m4-editor-http.test.mjs` 11/11 |
-| 9 | Open Graph + Twitter Cards (توليد) | ✅ implemented+verified | adapters/next.mjs + youst-next · `node tests/m6-adapters.test.mjs` 11/11 · `node tests/m6-next.test.mjs` 8/8 |
+| 9 | Open Graph + Twitter Cards (توليد) | ✅ implemented+verified | adapters/next.mjs + rankmadar-next · `node tests/m6-adapters.test.mjs` 11/11 · `node tests/m6-next.test.mjs` 8/8 |
 | 10 | معاينة SERP | 🟡 implemented+partial | editor.js previewHtml + معاينة Google · لا اختبار يؤكّده |
-| 11 | معاينة اجتماعية (Social previews) | 🟡 implemented+partial | panel-social في app/youst-seo.html · لا اختبار |
+| 11 | معاينة اجتماعية (Social previews) | 🟡 implemented+partial | panel-social في app/rankmadar.html · لا اختبار |
 | 12 | قوالب عناوين/أوصاف جماعية (`%%title%%` …) | ✅ implemented+verified | resolve.mjs %%title%% · `node tests/m5-settings.test.mjs` 12/12 · `node tests/m5-apply.test.mjs` 6/6 |
 | 13 | hreflang | 🟡 implemented+partial | cross.mjs + alternates في المحوّل · لا اختبار يؤكّده |
 | 14 | Breadcrumbs | 🟡 implemented+partial | schema.js BreadcrumbList · `node tests/schema-bulk.test.mjs` 15 فحصاً |
@@ -48,7 +48,7 @@
 
 | # | القدرة | الحالة | الدليل |
 |---|---|---|---|
-| 19 | sitemap.xml الأساسي | ✅ implemented+verified | youst-next: sitemap + lastmod · `node packages/youst-next/test/process.test.mjs` 8/8 |
+| 19 | sitemap.xml الأساسي | ✅ implemented+verified | rankmadar-next: sitemap + lastmod · `node packages/rankmadar-next/test/process.test.mjs` 8/8 |
 | 22 | تدقيق تغطية sitemap مقابل الصفحات | ✅ implemented+verified | cross.mjs تغطية sitemap · `node tests/features.test.mjs` 10/10 |
 | 24 | زحف حقيقي (status/301/TTFB) | 🟡 implemented+partial | cli/crawl.mjs + fetch-page · `node tests/features.test.mjs` 10/10 (fetch-page فقط) |
 
@@ -77,11 +77,11 @@
 |---|---|---|---|
 | 37 | يعمل على HTML ثابت / SSG | ✅ implemented+verified | Next/Express/static · `node tests/m6-next.test.mjs` 8/8 · `node tests/m6-express.test.mjs` 6/6 · `node scripts/acceptance-m1.mjs .` 16/16 |
 | 38 | SSR / ISR | ✅ implemented+verified | المحوّل Next: generateMetadata + revalidate · `node tests/m6-isr.test.mjs` 8/8 · `node tests/m6-pages-runtime.test.mjs` 8/8 |
-| 39 | Headless CMS / قاعدة بيانات | 🟡 implemented+partial | مخزن PostgreSQL + هوية SQL · `node packages/youst-store/test/store.test.mjs` 20/20 (PG يفشل بصراحة بلا خادم) |
+| 39 | Headless CMS / قاعدة بيانات | 🟡 implemented+partial | مخزن PostgreSQL + هوية SQL · `node packages/rankmadar-store/test/store.test.mjs` 20/20 (PG يفشل بصراحة بلا خادم) |
 | 40 | محولات Nuxt · Astro · Vite · Express · Laravel · Django · ASP.NET | 🟡 implemented+partial | Next + Express + static · `node tests/m6-adapters.test.mjs` 11/11 · `node tests/m6-installer.test.mjs` 8/8 |
-| 41 | تخزين دائم للبيانات (يبقى بعد إعادة البناء) | ✅ implemented+verified | store JSON/SQLite · `node packages/youst-store/test/store.test.mjs` 20/20 · `node scripts/acceptance-m1.mjs .` 16/16 |
+| 41 | تخزين دائم للبيانات (يبقى بعد إعادة البناء) | ✅ implemented+verified | store JSON/SQLite · `node packages/rankmadar-store/test/store.test.mjs` 20/20 · `node scripts/acceptance-m1.mjs .` 16/16 |
 | 42 | إعدادات عامة + أنواع محتوى + حقول مخصصة | ✅ implemented+verified | إعدادات + قوالب · `node tests/m5-settings.test.mjs` 12/12 · `node tests/m5-apply.test.mjs` 6/6 |
-| 43 | مستخدمون + أدوار + عزل مستأجرين | ✅ implemented+verified | youst-auth · `node tests/m2-auth.test.mjs` 18/18 · `node tests/m2-security.test.mjs` 26/26 |
+| 43 | مستخدمون + أدوار + عزل مستأجرين | ✅ implemented+verified | rankmadar-auth · `node tests/m2-auth.test.mjs` 18/18 · `node tests/m2-security.test.mjs` 26/26 |
 | 44 | سجل تدقيق + مراجعات + Rollback | ✅ implemented+verified | مراجعات + استعادة · `node tests/m4-editor-http.test.mjs` 11/11 · متصفح 18/18 |
 | 45 | SSRF / XSS / رفع آمن | 🟡 implemented+partial | SSRF + تهريب JSON-LD + رفع · `node tests/ssrf.test.mjs` 10/10 · `node tests/m6-express.test.mjs` 6/6 |
 | 46 | REST API إنتاجي | ✅ implemented+verified | 48 مساراً موثّقاً · `node tests/m2-api-contract.test.mjs` 3/3 (48/48) · `node tests/m6-row18.test.mjs` 10/10 |
@@ -121,11 +121,11 @@
 | M11-17 | محرر بلوكات Schema بصري (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا محرّر بلوكات Schema؛ المحرّر يختار نوع الصفحة فقط. |
 | M10-20 | sitemap صور/فيديو/أخبار | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** امتداد الصور مُنفَّذ من حقل `og.image` المخزَّن (`m10-sitemaps-robots` 26 فحصاً)، والفيديو/الأخبار **غير قابلين للتنفيذ** لأن سجل الصفحة لا يحمل تاريخ نشر ولا وسائط فيديو — إخراجهما يعني اختراع قيم. |
 | M10-21 | sitemap index للمواقع الكبيرة | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** مُنفَّذ (`index: 'auto'` / `'always'` / `'never'`، أجزاء `sitemap-1.xml`…، والجزء المجهول 404) ومغطّى في `m10-sitemaps-robots`. |
-| M10-23 | إدارة robots.txt | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** مُنفَّذ لكل موقع (كائن كامل أو صيغة مختصرة `{userAgent, disallow[], allow[], sitemap}`) في `packages/youst-integrations/src/robots.mjs`، ومغطّى في `m10-sitemaps-robots`. |
+| M10-23 | إدارة robots.txt | M10 | ⏭ out-of-scope-for-M7 | **صُحِّح:** مُنفَّذ لكل موقع (كائن كامل أو صيغة مختصرة `{userAgent, disallow[], allow[], sitemap}`) في `packages/rankmadar-integrations/src/robots.mjs`، ومغطّى في `m10-sitemaps-robots`. |
 | M11-30 | Cornerstone content | M11 | ⏭ out-of-scope-for-M7 | content-intel يعلن bucket فارغاً باسم cornerstone بلا فحص. |
 | M11-31 | Internal linking AI (Premium) | M11 | ⏭ out-of-scope-for-M7 | لا اقتراحات ربط داخلي بالذكاء الاصطناعي. |
-| M10-35 | IndexNow | **M10** (كان M8 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** IndexNow من M10 لا M8. مُنفَّذ في `packages/youst-integrations/src/indexnow.mjs` (مفتاح، ملف مفتاح `GET /<key>.txt`، إرسال، retry) ومُتحقَّق منه بلا شبكة في `m10-integrations` (41 فحصاً)؛ النداء الحي **محجوب** لغياب مفتاح/نطاق موثَّق. |
-| M8-48 | GitHub App (تركيب كإضافة) | **M8** (كان M9 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** GitHub App من M8 لا M9. مُنفَّذ في `packages/youst-github` ومُتحقَّق منه بلا شبكة (`m8-github-app` 41 فحصاً)؛ التركيب الحي على github.com **محجوب**. |
+| M10-35 | IndexNow | **M10** (كان M8 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** IndexNow من M10 لا M8. مُنفَّذ في `packages/rankmadar-integrations/src/indexnow.mjs` (مفتاح، ملف مفتاح `GET /<key>.txt`، إرسال، retry) ومُتحقَّق منه بلا شبكة في `m10-integrations` (41 فحصاً)؛ النداء الحي **محجوب** لغياب مفتاح/نطاق موثَّق. |
+| M8-48 | GitHub App (تركيب كإضافة) | **M8** (كان M9 بالخطأ) | ⏭ out-of-scope-for-M7 | **صُحِّح:** GitHub App من M8 لا M9. مُنفَّذ في `packages/rankmadar-github` ومُتحقَّق منه بلا شبكة (`m8-github-app` 41 فحصاً)؛ التركيب الحي على github.com **محجوب**. |
 
 ## الإحصاء
 

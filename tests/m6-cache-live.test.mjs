@@ -4,7 +4,7 @@
  *
  * The existing m6-cache suite drives `createMetadataSource` in-process. This one starts a real
  * Express app and a real `next build` + `next start`, writes metadata through the authorized
- * Youst API, and asserts what an HTTP client actually receives — so a cache bug that only shows
+ * RankMadar API, and asserts what an HTTP client actually receives — so a cache bug that only shows
  * up in a long-lived server (stale HTML, a stale page repopulating an invalidated key, a dead
  * store serving forever) fails here.
  *
@@ -22,15 +22,15 @@
  * that re-opens the JSON file when it changes, i.e. the behaviour a database-backed store has;
  * that models "the adapter reads committed writes", which is what a Postgres deployment gets.
  *
- * Documented cache limits (see packages/youst-adapters/src/contract.mjs):
- *   • TTL:            DEFAULT_TTL_MS = 60 000 ms = 60 s, override YOUST_CACHE_TTL_MS
- *   • maximum stale:  DEFAULT_MAX_STALE_MS = 300 000 ms = 5 min, override YOUST_CACHE_MAX_STALE_MS
+ * Documented cache limits (see packages/rankmadar-adapters/src/contract.mjs):
+ *   • TTL:            DEFAULT_TTL_MS = 60 000 ms = 60 s, override RANKMADAR_CACHE_TTL_MS
+ *   • maximum stale:  DEFAULT_MAX_STALE_MS = 300 000 ms = 5 min, override RANKMADAR_CACHE_MAX_STALE_MS
  * Documentation follow-up (outside this unit's file ownership, so not edited here):
  * docs/ADAPTERS.md does not list either limit yet; the authoritative values are the exported
  * constants in contract.mjs, and the assertions below pin them.
  *
  * Verified while building this suite (recorded because it changes what "Next needs" means):
- * with next 15.5.29 + `transpilePackages`, the app-root `youst.mjs` is ONE module instance per
+ * with next 15.5.29 + `transpilePackages`, the app-root `rankmadar.mjs` is ONE module instance per
  * process — the App Router page and the route handler shared it (measured by counting
  * instantiations), so the hook's in-process flush reaches the pages directly. The shared
  * invalidation stamp therefore matters for several app INSTANCES (a load balancer), and that is
@@ -64,13 +64,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   createMetadataSource, DEFAULT_TTL_MS, DEFAULT_MAX_STALE_MS, CACHE_ENV,
-} from '@youst/adapters';
-import { openStore } from '@youst/store';
+} from '@rankmadar/adapters';
+import { openStore } from '@rankmadar/store';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
-const HAS_NEXT = fs.existsSync(nextBin) && process.env.YOUST_SKIP_NEXT !== '1';
+const HAS_NEXT = fs.existsSync(nextBin) && process.env.RANKMADAR_SKIP_NEXT !== '1';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -84,7 +84,7 @@ const titleOf = (html) => (html.match(/<title[^>]*>([^<]*)<\/title>/) || [])[1];
 const metaOf = (html, name) => (html.match(new RegExp('<meta name="' + name + '" content="([^"]*)"')) || [])[1];
 const canonOf = (html) => (html.match(/<link rel="canonical" href="([^"]*)"/) || [])[1];
 
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-cache-live-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-cache-live-'));
 const DATA = path.join(W, 'data');
 const SEO = path.join(DATA, 'seo');            // the server keeps the SEO store in data/seo
 const STAMP = path.join(W, 'invalidate.stamp');
@@ -107,13 +107,13 @@ fs.mkdirSync(NEXT_APP, { recursive: true });
 const LIVE_STORE_SRC = `// Test instrumentation: a read-through store with switchable failure/slowdown.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openStore } from '@youst/store';
+import { openStore } from '@rankmadar/store';
 
 export async function createLiveStore({ dir, isBroken = () => false, delayMs = () => 0 }) {
   let inner = await openStore(dir);
   let seen = -1;
   const state = { reads: 0, reloads: 0 };
-  const mtime = () => { try { return fs.statSync(path.join(dir, 'youst-seo.json')).mtimeMs; } catch { return 0; } };
+  const mtime = () => { try { return fs.statSync(path.join(dir, 'rankmadar-seo.json')).mtimeMs; } catch { return 0; } };
   async function fresh() {
     const m = mtime();
     if (m !== seen) { inner = await openStore(dir); seen = m; }
@@ -143,14 +143,14 @@ export async function createLiveStore({ dir, isBroken = () => false, delayMs = (
 `;
 
 const EXPRESS_SERVER_SRC = `import express from 'express';
-import { createMetadataSource, expressMetadata } from '@youst/adapters';
-import { createLiveStore } from './youst-live-store.mjs';
+import { createMetadataSource, expressMetadata } from '@rankmadar/adapters';
+import { createLiveStore } from './rankmadar-live-store.mjs';
 
-const SECRET = process.env.YOUST_REVALIDATE_SECRET;
+const SECRET = process.env.RANKMADAR_REVALIDATE_SECRET;
 // The outage and slow-read switches live in this process: one server, one cache.
 const ctl = { broken: false, delayMs: 0 };
 const db = await createLiveStore({
-  dir: process.env.YOUST_STORE,
+  dir: process.env.RANKMADAR_STORE,
   isBroken: () => ctl.broken,
   delayMs: () => ctl.delayMs,
 });
@@ -159,11 +159,11 @@ const source = createMetadataSource({
   // reload() re-opens the store *through the wrapper*, so the instrumentation (and the
   // failure/slowdown switches) stay in front of every read.
   storeFactory: async () => { await db.reopen(); return db; },
-  websiteId: process.env.YOUST_WEBSITE,
-  baseUrl: process.env.YOUST_BASE,
+  websiteId: process.env.RANKMADAR_WEBSITE,
+  baseUrl: process.env.RANKMADAR_BASE,
   // Shared stamp: an instance with this set refreshes when another instance invalidates.
-  invalidationFile: process.env.YOUST_INVALIDATION_FILE || null,
-  onError: (e) => console.error('[youst] ' + (e && e.message ? e.message : e)),
+  invalidationFile: process.env.RANKMADAR_INVALIDATION_FILE || null,
+  onError: (e) => console.error('[rankmadar] ' + (e && e.message ? e.message : e)),
 });
 
 const app = express();
@@ -184,7 +184,7 @@ app.get('/blog/:slug/', (req, res) => res.send(page('Bottles')));
 // The authenticated revalidation hook the installer generates (POST /api/revalidate) and the
 // test's own instrumentation endpoints.
 app.post('/_youst/revalidate', async (req, res) => {
-  if (req.get('x-youst-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' });
+  if (req.get('x-rankmadar-secret') !== SECRET) return res.status(401).json({ error: 'unauthorized' });
   const rel = await source.reload(req.body && req.body.path ? String(req.body.path) : null);
   res.json({ revalidated: rel, path: (req.body && req.body.path) || null, cache: source.stats() });
 });
@@ -199,8 +199,8 @@ const server = app.listen(0, () => console.log('PORT ' + server.address().port))
 `;
 
 const NEXT_YOUST_SRC = `import fs from 'node:fs';
-import { createMetadataSource } from '@youst/adapters';
-import { createLiveStore } from './youst-live-store.mjs';
+import { createMetadataSource } from '@rankmadar/adapters';
+import { createLiveStore } from './rankmadar-live-store.mjs';
 
 // ONE source per module instance — verified for next 15.5 with transpilePackages: the page and
 // the route handler share this module (one instance per process), so the hook's reload() flushes
@@ -211,19 +211,19 @@ export async function metadataSource() {
   if (pending) return pending;
   pending = (async () => {
     const db = await createLiveStore({
-      dir: process.env.YOUST_STORE,
-      isBroken: () => !!process.env.YOUST_BREAK_FLAG && fs.existsSync(process.env.YOUST_BREAK_FLAG),
+      dir: process.env.RANKMADAR_STORE,
+      isBroken: () => !!process.env.RANKMADAR_BREAK_FLAG && fs.existsSync(process.env.RANKMADAR_BREAK_FLAG),
       delayMs: () => {
-        try { return Number(String(fs.readFileSync(process.env.YOUST_SLOW_FILE, 'utf8')).trim()) || 0; } catch { return 0; }
+        try { return Number(String(fs.readFileSync(process.env.RANKMADAR_SLOW_FILE, 'utf8')).trim()) || 0; } catch { return 0; }
       },
     });
     return createMetadataSource({
       store: db,
       storeFactory: async () => { await db.reopen(); return db; },
-      websiteId: process.env.YOUST_WEBSITE,
-      baseUrl: process.env.YOUST_BASE,
-      invalidationFile: process.env.YOUST_INVALIDATION_FILE || null,
-      onError: (e) => console.error('[youst] ' + (e && e.message ? e.message : e)),
+      websiteId: process.env.RANKMADAR_WEBSITE,
+      baseUrl: process.env.RANKMADAR_BASE,
+      invalidationFile: process.env.RANKMADAR_INVALIDATION_FILE || null,
+      onError: (e) => console.error('[rankmadar] ' + (e && e.message ? e.message : e)),
     });
   })();
   return pending;
@@ -236,8 +236,8 @@ export default function Root({ children }) {
 }
 `;
 
-const NEXT_PAGE = `import { appMetadata } from '@youst/adapters';
-import { metadataSource } from '../../../youst.mjs';
+const NEXT_PAGE = `import { appMetadata } from '@rankmadar/adapters';
+import { metadataSource } from '../../../rankmadar.mjs';
 
 export async function generateMetadata(props) {
   const source = await metadataSource();
@@ -256,7 +256,7 @@ export default async function Product({ params }) {
 `;
 
 const NEXT_ROUTE = `import { revalidatePath } from 'next/cache';
-import { metadataSource } from '../../../youst.mjs';
+import { metadataSource } from '../../../rankmadar.mjs';
 
 export async function GET() {
   const source = await metadataSource();
@@ -264,8 +264,8 @@ export async function GET() {
 }
 
 export async function POST(request) {
-  const secret = process.env.YOUST_REVALIDATE_SECRET;
-  if (!secret || request.headers.get('x-youst-secret') !== secret) {
+  const secret = process.env.RANKMADAR_REVALIDATE_SECRET;
+  if (!secret || request.headers.get('x-rankmadar-secret') !== secret) {
     return Response.json({ error: 'unauthorized' }, { status: 401 });
   }
   const body = await request.json().catch(() => ({}));
@@ -278,7 +278,7 @@ export async function POST(request) {
 `;
 
 const NEXT_CONFIG = `export default {
-  transpilePackages: ['@youst/adapters', '@youst/store', '@youst/cli', '@youst/core'],
+  transpilePackages: ['@rankmadar/adapters', '@rankmadar/store', '@rankmadar/cli', '@rankmadar/core'],
   trailingSlash: true,
   typescript: { ignoreBuildErrors: true },
   eslint: { ignoreDuringBuilds: true },
@@ -299,7 +299,7 @@ const apiCall = async (p, { method = 'GET', body } = {}) => {
     method, headers: h, body: body === undefined ? undefined : JSON.stringify(body),
   });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
@@ -309,7 +309,7 @@ const stopApi = async () => {
   api = null;
 };
 const startApi = async () => {
-  api = await startServer({ env: { ...process.env, YOUST_DATA: DATA, YOUST_PORT: '0', NODE_ENV: 'test' } });
+  api = await startServer({ env: { ...process.env, RANKMADAR_DATA: DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 };
 
 /* ---------------------------------------------------------------- the Express servers ----- */
@@ -318,12 +318,12 @@ const startExpress = async (env) => {
   const child = spawn(process.execPath, [path.join(EXPRESS_APP, 'server.mjs')], {
     cwd: EXPRESS_APP,
     env: Object.assign({}, process.env, {
-      YOUST_STORE: SEO, YOUST_REVALIDATE_SECRET: SECRET, YOUST_PORT: String(port), NODE_ENV: 'test',
+      RANKMADAR_STORE: SEO, RANKMADAR_REVALIDATE_SECRET: SECRET, RANKMADAR_PORT: String(port), NODE_ENV: 'test',
     }, env),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let err = '';
-  child.stderr.on('data', (d) => { err += d.toString(); if (process.env.YOUST_DEBUG) process.stderr.write('[express] ' + d); });
+  child.stderr.on('data', (d) => { err += d.toString(); if (process.env.RANKMADAR_DEBUG) process.stderr.write('[express] ' + d); });
   const ready = await new Promise((resolve) => {
     let buf = '';
     child.stdout.on('data', (d) => { buf += d.toString(); const m = buf.match(/PORT (\d+)/); if (m) resolve(Number(m[1])); });
@@ -345,7 +345,7 @@ const startExpress = async (env) => {
   const post = async (u, body) => {
     const r = await fetch(base + u, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-youst-secret': SECRET },
+      headers: { 'content-type': 'application/json', 'x-rankmadar-secret': SECRET },
       body: JSON.stringify(body || {}),
     });
     return { status: r.status, json: await r.json().catch(() => null) };
@@ -367,14 +367,14 @@ const startNext = async (env) => {
   const child = spawn(process.execPath, [nextBin, 'start', '-p', String(port)], {
     cwd: NEXT_APP,
     env: Object.assign({}, process.env, {
-      YOUST_STORE: SEO, YOUST_REVALIDATE_SECRET: SECRET,
-      YOUST_INVALIDATION_FILE: STAMP, YOUST_BREAK_FLAG: BREAK, YOUST_SLOW_FILE: SLOW,
+      RANKMADAR_STORE: SEO, RANKMADAR_REVALIDATE_SECRET: SECRET,
+      RANKMADAR_INVALIDATION_FILE: STAMP, RANKMADAR_BREAK_FLAG: BREAK, RANKMADAR_SLOW_FILE: SLOW,
       NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production',
     }, env),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let err = '';
-  child.stderr.on('data', (d) => { err += d.toString(); if (process.env.YOUST_DEBUG) process.stderr.write('[next] ' + d); });
+  child.stderr.on('data', (d) => { err += d.toString(); if (process.env.RANKMADAR_DEBUG) process.stderr.write('[next] ' + d); });
   const base = 'http://127.0.0.1:' + port;
   // `next start` needs a moment before it accepts connections: prove it answers here, so a
   // crash is reported with its own stderr rather than as an ECONNREFUSED later.
@@ -390,7 +390,7 @@ const startNext = async (env) => {
   const post = async (u, body) => {
     const r = await fetch(base + u, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-youst-secret': SECRET },
+      headers: { 'content-type': 'application/json', 'x-rankmadar-secret': SECRET },
       body: JSON.stringify(body || {}),
     });
     return { status: r.status, json: await r.json().catch(() => null) };
@@ -429,7 +429,7 @@ const deleteRowFromStore = (file, pageId) => {
   fs.writeFileSync(file, JSON.stringify(db));
   return true;
 };
-const STORE_FILE = path.join(SEO, 'youst-seo.json');
+const STORE_FILE = path.join(SEO, 'rankmadar-seo.json');
 
 let A = null, B = null, A2 = null, A3 = null, FAST = null, N1 = null, N2 = null;
 let siteA = null, siteB = null, siteC = null;
@@ -442,11 +442,11 @@ try {
     await startApi();
     const s = await apiCall('auth/setup', {
       method: 'POST',
-      body: { email: 'cache@youst.test', password: PASS, orgName: 'Cache Live', website: { name: 'Site A', baseUrl: 'https://a.test' } },
+      body: { email: 'cache@rankmadar.test', password: PASS, orgName: 'Cache Live', website: { name: 'Site A', baseUrl: 'https://a.test' } },
     });
     assert.ok([201, 400, 409].includes(s.status), JSON.stringify(s.json));
     if (s.status === 201) { csrf = s.json.csrf; siteA = s.json.website.id; }
-    const login = await apiCall('auth/login', { method: 'POST', body: { email: 'cache@youst.test', password: PASS } });
+    const login = await apiCall('auth/login', { method: 'POST', body: { email: 'cache@rankmadar.test', password: PASS } });
     assert.equal(login.status, 200, JSON.stringify(login.json));
     csrf = login.json.csrf;
     const sites = await apiCall('websites');
@@ -485,7 +485,7 @@ try {
 
     await startApi();
     cookie = ''; csrf = '';
-    const again = await apiCall('auth/login', { method: 'POST', body: { email: 'cache@youst.test', password: PASS } });
+    const again = await apiCall('auth/login', { method: 'POST', body: { email: 'cache@rankmadar.test', password: PASS } });
     assert.equal(again.status, 200, JSON.stringify(again.json));
     csrf = again.json.csrf;
 
@@ -494,12 +494,12 @@ try {
     const inst = spawnSync(npm, ['install', 'express@4', '--no-audit', '--no-fund', '--no-save', '--silent'],
       { cwd: EXPRESS_APP, encoding: 'utf8', shell: process.platform === 'win32' });
     assert.equal(inst.status, 0, 'npm install express@4 failed:\n' + (inst.stdout || '') + (inst.stderr || ''));
-    fs.symlinkSync(path.join(root, 'node_modules', '@youst'), path.join(EXPRESS_APP, 'node_modules', '@youst'), 'junction');
-    fs.writeFileSync(path.join(EXPRESS_APP, 'youst-live-store.mjs'), LIVE_STORE_SRC);
+    fs.symlinkSync(path.join(root, 'node_modules', '@rankmadar'), path.join(EXPRESS_APP, 'node_modules', '@rankmadar'), 'junction');
+    fs.writeFileSync(path.join(EXPRESS_APP, 'rankmadar-live-store.mjs'), LIVE_STORE_SRC);
     fs.writeFileSync(path.join(EXPRESS_APP, 'server.mjs'), EXPRESS_SERVER_SRC);
 
-    A = await startExpress({ YOUST_WEBSITE: siteA, YOUST_BASE: 'https://a.test', YOUST_INVALIDATION_FILE: STAMP });
-    B = await startExpress({ YOUST_WEBSITE: siteB, YOUST_BASE: 'https://b.test' });
+    A = await startExpress({ RANKMADAR_WEBSITE: siteA, RANKMADAR_BASE: 'https://a.test', RANKMADAR_INVALIDATION_FILE: STAMP });
+    B = await startExpress({ RANKMADAR_WEBSITE: siteB, RANKMADAR_BASE: 'https://b.test' });
     assert.match((await A.get('/pricing/')).body, /Pricing \| Site A/, 'server A serves its own template');
     assert.match((await B.get('/catalog/')).body, /Catalog :: Site B/, 'server B serves its own template');
   });
@@ -552,8 +552,8 @@ try {
   await ok('[1b] express: a second app instance refreshes through the shared stamp, a third does not', async () => {
     // Two more instances of the same website, as a load balancer would run them. A2 shares the
     // invalidation stamp with A; A3 does not share anything but the store.
-    A2 = await startExpress({ YOUST_WEBSITE: siteA, YOUST_BASE: 'https://a.test', YOUST_INVALIDATION_FILE: STAMP });
-    A3 = await startExpress({ YOUST_WEBSITE: siteA, YOUST_BASE: 'https://a.test' });
+    A2 = await startExpress({ RANKMADAR_WEBSITE: siteA, RANKMADAR_BASE: 'https://a.test', RANKMADAR_INVALIDATION_FILE: STAMP });
+    A3 = await startExpress({ RANKMADAR_WEBSITE: siteA, RANKMADAR_BASE: 'https://a.test' });
     assert.equal(titleOf((await A2.get('/m1/')).body), 'M1 | Site A');
     assert.equal(titleOf((await A3.get('/m1/')).body), 'M1 | Site A');
 
@@ -668,8 +668,8 @@ try {
     // The documented values, asserted from the package's own exports.
     assert.equal(DEFAULT_TTL_MS, 60_000, 'documented default TTL is 60 s');
     assert.equal(DEFAULT_MAX_STALE_MS, 300_000, 'documented maximum stale age is 5 min');
-    assert.equal(CACHE_ENV.ttlMs, 'YOUST_CACHE_TTL_MS', 'documented TTL env var');
-    assert.equal(CACHE_ENV.maxStaleMs, 'YOUST_CACHE_MAX_STALE_MS', 'documented max-stale env var');
+    assert.equal(CACHE_ENV.ttlMs, 'RANKMADAR_CACHE_TTL_MS', 'documented TTL env var');
+    assert.equal(CACHE_ENV.maxStaleMs, 'RANKMADAR_CACHE_MAX_STALE_MS', 'documented max-stale env var');
 
     const stub = { byUrl: () => null, get: () => null, settingsFor: () => ({}) };
     assert.equal(createMetadataSource({ store: stub, websiteId: 'x' }).stats().ttlMs, DEFAULT_TTL_MS,
@@ -677,16 +677,16 @@ try {
     const saved = process.env[CACHE_ENV.ttlMs];
     process.env[CACHE_ENV.ttlMs] = '1234';
     assert.equal(createMetadataSource({ store: stub, websiteId: 'x' }).stats().ttlMs, 1234,
-      'YOUST_CACHE_TTL_MS configures the TTL');
+      'RANKMADAR_CACHE_TTL_MS configures the TTL');
     process.env[CACHE_ENV.ttlMs] = 'not-a-number';
     assert.equal(createMetadataSource({ store: stub, websiteId: 'x' }).stats().ttlMs, DEFAULT_TTL_MS,
       'a garbage env value falls back to the documented default');
     if (saved === undefined) delete process.env[CACHE_ENV.ttlMs]; else process.env[CACHE_ENV.ttlMs] = saved;
 
     // A live server started with a short TTL, and the default one, reported by the servers.
-    FAST = await startExpress({ YOUST_WEBSITE: siteA, YOUST_BASE: 'https://a.test', YOUST_CACHE_TTL_MS: '400', YOUST_CACHE_MAX_STALE_MS: '900' });
-    assert.equal((await FAST.stats()).cache.ttlMs, 400, 'the running server honours YOUST_CACHE_TTL_MS');
-    assert.equal((await FAST.stats()).cache.maxStaleMs, 900, 'and YOUST_CACHE_MAX_STALE_MS');
+    FAST = await startExpress({ RANKMADAR_WEBSITE: siteA, RANKMADAR_BASE: 'https://a.test', RANKMADAR_CACHE_TTL_MS: '400', RANKMADAR_CACHE_MAX_STALE_MS: '900' });
+    assert.equal((await FAST.stats()).cache.ttlMs, 400, 'the running server honours RANKMADAR_CACHE_TTL_MS');
+    assert.equal((await FAST.stats()).cache.maxStaleMs, 900, 'and RANKMADAR_CACHE_MAX_STALE_MS');
     assert.equal((await A.stats()).cache.ttlMs, DEFAULT_TTL_MS, 'a server without the env var reports the default');
     assert.equal((await A.stats()).cache.maxStaleMs, DEFAULT_MAX_STALE_MS, 'including the documented maximum stale age');
 
@@ -777,19 +777,19 @@ try {
    * The Next adapter, against `next build` + `next start`
    * ======================================================================================== */
   if (!HAS_NEXT) {
-    skip('Next adapter cases', 'next is not installed in this workspace (YOUST_SKIP_NEXT)');
+    skip('Next adapter cases', 'next is not installed in this workspace (RANKMADAR_SKIP_NEXT)');
   } else {
     const buildEnv = Object.assign({}, process.env, { NEXT_TELEMETRY_DISABLED: '1' });
     await ok('setup: a real next build of the fixture app', async () => {
-      fs.writeFileSync(path.join(NEXT_APP, 'youst-live-store.mjs'), LIVE_STORE_SRC);
-      fs.writeFileSync(path.join(NEXT_APP, 'youst.mjs'), NEXT_YOUST_SRC);
+      fs.writeFileSync(path.join(NEXT_APP, 'rankmadar-live-store.mjs'), LIVE_STORE_SRC);
+      fs.writeFileSync(path.join(NEXT_APP, 'rankmadar.mjs'), NEXT_YOUST_SRC);
       fs.writeFileSync(path.join(NEXT_APP, 'next.config.mjs'), NEXT_CONFIG);
       fs.mkdirSync(path.join(NEXT_APP, 'app', 'product', '[slug]'), { recursive: true });
       fs.mkdirSync(path.join(NEXT_APP, 'app', 'api', 'yt'), { recursive: true });
       fs.writeFileSync(path.join(NEXT_APP, 'app', 'layout.jsx'), NEXT_LAYOUT);
       fs.writeFileSync(path.join(NEXT_APP, 'app', 'product', '[slug]', 'page.jsx'), NEXT_PAGE);
       fs.writeFileSync(path.join(NEXT_APP, 'app', 'api', 'yt', 'route.js'), NEXT_ROUTE);
-      fs.writeFileSync(path.join(NEXT_APP, 'package.json'), JSON.stringify({ name: 'youst-cache-live-next', private: true }, null, 2));
+      fs.writeFileSync(path.join(NEXT_APP, 'package.json'), JSON.stringify({ name: 'rankmadar-cache-live-next', private: true }, null, 2));
       try { fs.symlinkSync(path.join(root, 'node_modules'), path.join(NEXT_APP, 'node_modules'), 'junction'); }
       catch (e) { if (e.code !== 'EEXIST') throw e; }
       const r = spawnSync(process.execPath, [nextBin, 'build', '.'], { cwd: NEXT_APP, env: buildEnv, encoding: 'utf8' });
@@ -801,7 +801,7 @@ try {
       assert.equal(r.status, 0, 'next build failed');
       assert.match(r.stdout, /Compiled successfully|✓ Compiled/);
       fs.writeFileSync(STAMP, 'boot');
-      N1 = await startNext({ YOUST_WEBSITE: siteC, YOUST_BASE: 'https://c.test' });
+      N1 = await startNext({ RANKMADAR_WEBSITE: siteC, RANKMADAR_BASE: 'https://c.test' });
       const ready = await N1.waitTitle('/product/red/', 'Product red ~ Site C', 30);
       assert.equal(ready.title, 'Product red ~ Site C', 'the Next app serves resolved metadata: ' + ready.title);
     });
@@ -869,9 +869,9 @@ try {
 
     await ok('[4] next: a short TTL from the environment refetches without any invalidation', async () => {
       N1.stop();
-      N2 = await startNext({ YOUST_WEBSITE: siteC, YOUST_BASE: 'https://c.test', YOUST_CACHE_TTL_MS: '800' });
+      N2 = await startNext({ RANKMADAR_WEBSITE: siteC, RANKMADAR_BASE: 'https://c.test', RANKMADAR_CACHE_TTL_MS: '800' });
       const stats = JSON.parse(await N2.stats());
-      assert.equal(stats.cache.ttlMs, 800, 'the Next server honours YOUST_CACHE_TTL_MS');
+      assert.equal(stats.cache.ttlMs, 800, 'the Next server honours RANKMADAR_CACHE_TTL_MS');
       const warm = await N2.waitTitle('/product/green/', 'Product green - Site C v2', 20);
       assert.equal(warm.title, 'Product green - Site C v2');
       const put = await apiCall('websites/' + siteC + '/pages/p_c_green', { method: 'PUT', body: { title: 'Green v2' } });
@@ -935,7 +935,7 @@ try {
 } finally {
   for (const s of [A, A2, A3, B, FAST, N1, N2]) if (s) s.stop();
   await stopApi();
-  if (process.env.YOUST_KEEP_W === '1') console.error('kept workspace: ' + W);
+  if (process.env.RANKMADAR_KEEP_W === '1') console.error('kept workspace: ' + W);
   else fs.rmSync(W, { recursive: true, force: true });
 }
 console.log('\nALL ' + n + ' LIVE CACHE CHECKS PASSED');

@@ -1,0 +1,36 @@
+{
+  "name": "@rankmadar/installer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Universal RankMadar installer: detect the project, plan additive steps, apply them idempotently",
+  "license": "GPL-3.0-or-later",
+  "bin": {
+    "rankmadar-install": "./bin/rankmadar-install.mjs",
+    "youst-install": "./bin/rankmadar-install.mjs"
+  },
+  "main": "./src/index.mjs",
+  "files": [
+    "src",
+    "bin"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/rankmadar-installer"
+  },
+  "keywords": [
+    "seo",
+    "installer",
+    "wordpress",
+    "next",
+    "static-site"
+  ],
+  "dependencies": {
+    "@rankmadar/editor": "^1.0.0",
+    "@rankmadar/brand": "^1.0.0"
+  }
+}

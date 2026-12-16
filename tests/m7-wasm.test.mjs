@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const wasmPath = path.join(root, 'rust/keyphrase-distribution-rs/target/wasm32-unknown-unknown/release/youst_keyphrase_distribution.wasm');
+const wasmPath = path.join(root, 'rust/rankmadar-keyphrase-distribution/target/wasm32-unknown-unknown/release/rankmadar_keyphrase_distribution.wasm');
 if (!fs.existsSync(wasmPath)) {
   console.error('SKIPPED — the wasm artifact is not built (cargo build --release --target wasm32-unknown-unknown)');
   process.exit(3);

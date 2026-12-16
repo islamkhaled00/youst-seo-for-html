@@ -124,7 +124,7 @@ const PROOF_ANALYZE = String.raw`
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@youst/core';
+import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@rankmadar/core';
 
 const FILLER = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the audit record travelling with the goods.';
 const body = Array.from({ length: 9 }, (_, i) => '<p>' + (i < 6 ? 'PET bottles ' : '') + 'Line ' + i + ' — ' + FILLER + '</p>').join('\n');
@@ -141,7 +141,7 @@ const options = {
 };
 const a = await analyzeIndependent(options);
 const b = await analyzeIndependent(options);
-const wasm = path.resolve('node_modules/@youst/core/wasm/youst_keyphrase_distribution.wasm');
+const wasm = path.resolve('node_modules/@rankmadar/core/wasm/rankmadar_keyphrase_distribution.wasm');
 const buf = fs.readFileSync(wasm);
 process.stdout.write(JSON.stringify({
   engine: a.engine,
@@ -163,7 +163,7 @@ const out = {};
 const fail = (name, e) => { out[name] = { ok: false, error: (e && (e.code || e.message)) || String(e) }; };
 
 try {
-  const { openStore } = await import('@youst/store');
+  const { openStore } = await import('@rankmadar/store');
   const store = await openStore(path.join(process.cwd(), 'verify-store'));
   await store.setSite({ name: 'Client', baseUrl: 'https://client.test' });
   await store.put({ url: '/pet-bottles/', slug: 'pet-bottles', title: 'PET bottles' });
@@ -173,19 +173,19 @@ try {
 } catch (e) { fail('store', e); }
 
 try {
-  const auth = await import('@youst/auth');
+  const auth = await import('@rankmadar/auth');
   out.auth = { ok: true, roles: Object.keys(auth.ROLES).length, ownerEdits: auth.can('platform_owner', 'metadata.edit'), viewerEdits: auth.can('viewer', 'metadata.edit') };
 } catch (e) { fail('auth', e); }
 
 try {
-  const integ = await import('@youst/integrations');
+  const integ = await import('@rankmadar/integrations');
   const robots = integ.buildRobotsTxt({
     settings: { groups: [{ userAgent: ['*'], rules: [{ type: 'disallow', path: '/admin' }] }], sitemaps: ['https://client.test/sitemap.xml'] },
     baseUrl: 'https://client.test',
   });
-  // The vault is the surface that broke first (it imports @youst/auth/mfa): prove the crypto really
+  // The vault is the surface that broke first (it imports @rankmadar/auth/mfa): prove the crypto really
   // round-trips from the installed copies, not just that the module loaded.
-  const vaultModule = await import('@youst/integrations/vault');
+  const vaultModule = await import('@rankmadar/integrations/vault');
   const vault = vaultModule.createVault({ port: vaultModule.memoryPort(), key: crypto.randomBytes(32) });
   await vault.put({ tenantId: 't1', websiteId: 'w1', kind: 'psi_api_key', value: 'secret-123' });
   const fetched = await vault.get({ tenantId: 't1', websiteId: 'w1', kind: 'psi_api_key' });
@@ -199,23 +199,23 @@ try {
 } catch (e) { fail('integrations', e); }
 
 try {
-  const next = await import('@youst/next');
+  const next = await import('@rankmadar/next');
   const page = next.processPage('<html><head><title>Hi</title></head><body><h1>Pet bottles</h1><p>A sentence about bottles.</p></body></html>', { url: '/', base: 'https://client.test' });
   out.next = { ok: true, htmlBytes: page.html.length, changed: Array.isArray(page.changed) ? page.changed.length : -1 };
 } catch (e) { fail('next', e); }
 
 try {
-  const adapters = await import('@youst/adapters');
+  const adapters = await import('@rankmadar/adapters');
   out.adapters = { ok: true, contract: adapters.CONTRACT_VERSION, names: adapters.ADAPTER_NAMES.length, factory: typeof adapters.createMetadataSource };
 } catch (e) { fail('adapters', e); }
 
 try {
-  const github = await import('@youst/github');
-  const cfg = await import('@youst/github/config');
-  // metadata.mjs is the module that imports @youst/core/engine/patch.js: a real proposal proves the
+  const github = await import('@rankmadar/github');
+  const cfg = await import('@rankmadar/github/config');
+  // metadata.mjs is the module that imports @rankmadar/core/engine/patch.js: a real proposal proves the
   // patch helper is reachable through the package specifier from an installed copy, not just that
   // the import statement parsed.
-  const md = await import('@youst/github/metadata');
+  const md = await import('@rankmadar/github/metadata');
   const longTitle = 'x'.repeat(80);
   const proposal = md.proposeMetadata({ source: '<html><head><title>' + longTitle + '</title></head><body><h1>PET bottles for export</h1><p>Food-grade bottles with traceability.</p></body></html>' });
   out.github = {
@@ -227,20 +227,20 @@ try {
 } catch (e) { fail('github', e); }
 
 try {
-  const cli = await import('@youst/cli');
+  const cli = await import('@rankmadar/cli');
   out.cli = { ok: true, main: typeof cli.main, analyze: typeof cli.analyze, scan: typeof cli.scan };
 } catch (e) { fail('cli', e); }
 
 try {
-  const editor = await import('@youst/editor');
+  const editor = await import('@rankmadar/editor');
   const page = editor.editorHtml({ lang: 'en' });
   const js = editor.editorAsset('editor.js');
   const css = editor.editorAsset('editor.css');
-  out.editor = { ok: true, version: editor.EDITOR_VERSION, assets: editor.EDITOR_ASSETS.length, pageBytes: page.length, jsBytes: js.length, cssBytes: css.length, pageHasMount: /youst|editor/i.test(page) };
+  out.editor = { ok: true, version: editor.EDITOR_VERSION, assets: editor.EDITOR_ASSETS.length, pageBytes: page.length, jsBytes: js.length, cssBytes: css.length, pageHasMount: /rankmadar|editor/i.test(page) };
 } catch (e) { fail('editor', e); }
 
 try {
-  const sdk = await import('@youst/plugin-sdk');
+  const sdk = await import('@rankmadar/plugin-sdk');
   const registry = sdk.createRegistry({ allowedPermissions: ['metadata.read'] });
   registry.register({
     name: 'seo-notes', version: '1.0.0', main: 'index.mjs',
@@ -255,7 +255,7 @@ process.stdout.write(JSON.stringify(out));
 `;
 
 const PROOF_NO_WASM = String.raw`
-import { analyzeIndependent } from '@youst/core';
+import { analyzeIndependent } from '@rankmadar/core';
 try {
   await analyzeIndependent({ content: 'PET bottles shipped weekly. '.repeat(40), title: 'PET bottles', description: 'x', keyphrase: 'PET bottles', slug: 'x', lang: 'en', permalink: 'https://x.test/' });
   process.stdout.write(JSON.stringify({ threw: false, code: null }));
@@ -276,7 +276,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   const tarballs = path.resolve(tarballsDir || path.join(REPO, 'release', 'dist'));
   if (!fs.existsSync(tarballs)) throw Object.assign(new Error('no tarball directory: ' + tarballs + ' (run node tools/release/build.mjs first)'), { code: 'ENOTARBALLS' });
 
-  const workDir = path.resolve(work || path.join(os.tmpdir(), 'youst-rc-verify-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex')));
+  const workDir = path.resolve(work || path.join(os.tmpdir(), 'rankmadar-rc-verify-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex')));
   if (insideRepo(workDir)) throw Object.assign(new Error('the verification project must live OUTSIDE the repository: ' + workDir), { code: 'EINSIDEREPO' });
   fs.rmSync(workDir, { recursive: true, force: true });
   fs.mkdirSync(workDir, { recursive: true });
@@ -312,7 +312,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
 
   /* ---- customer project: workspace tarballs, no workspace field ---- */
   const customer = path.join(workDir, 'customer');
-  writeFile(path.join(customer, 'package.json'), JSON.stringify({ name: 'youst-rc-customer', version: '0.0.0', private: true, description: 'throwaway project outside the Youst repository' }, null, 2) + '\n');
+  writeFile(path.join(customer, 'package.json'), JSON.stringify({ name: 'rankmadar-rc-customer', version: '0.0.0', private: true, description: 'throwaway project outside the RankMadar repository' }, null, 2) + '\n');
 
   const installArgs = ['install', '--no-audit', '--no-fund', ...workspaceArtifacts.map((a) => a.path)];
   const install = npmTry(installArgs, { cwd: customer });
@@ -320,10 +320,10 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   if (install.status !== 0) return finish({ checks, workDir, artifacts, customer, manifestPath });
 
   const nodeModules = path.join(customer, 'node_modules');
-  const scoped = fs.existsSync(path.join(nodeModules, '@youst')) ? fs.readdirSync(path.join(nodeModules, '@youst')).sort() : [];
+  const scoped = fs.existsSync(path.join(nodeModules, '@rankmadar')) ? fs.readdirSync(path.join(nodeModules, '@rankmadar')).sort() : [];
   add('all workspace packages are installed', scoped.length === workspaceArtifacts.length, scoped);
 
-  const installedCore = path.join(nodeModules, '@youst', 'core');
+  const installedCore = path.join(nodeModules, '@rankmadar', 'core');
   const realCore = fs.realpathSync(installedCore);
   add('the installed copy is a real directory, not a link into the repository', !insideRepo(realCore) && realCore.startsWith(workDir), native(realCore));
 
@@ -336,11 +336,11 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   add('package-lock.json does not mention yoastseo', !lockHasYoast, lockHasYoast ? 'lockfile mentions it' : null);
 
   // 2. the WASM artifact is on disk with the committed digest
-  const wasmPath = path.join(installedCore, 'wasm', 'youst_keyphrase_distribution.wasm');
+  const wasmPath = path.join(installedCore, 'wasm', 'rankmadar_keyphrase_distribution.wasm');
   const wasmBuf = fs.existsSync(wasmPath) ? fs.readFileSync(wasmPath) : null;
   const expectedWasm = manifest && manifest.verification && manifest.verification.tarballs && manifest.verification.tarballs.wasm
     ? manifest.verification.tarballs.wasm.sha256.replace(/^sha256:/, '') : null;
-  add('the WASM artifact is installed at @youst/core/wasm', !!wasmBuf && wasmBuf.length > 100000, wasmBuf ? wasmBuf.length + ' bytes' : 'missing');
+  add('the WASM artifact is installed at @rankmadar/core/wasm', !!wasmBuf && wasmBuf.length > 100000, wasmBuf ? wasmBuf.length + ' bytes' : 'missing');
   if (wasmBuf && expectedWasm) add('installed WASM sha256 matches the committed artifact', sha256(wasmBuf) === expectedWasm, { got: sha256(wasmBuf), want: expectedWasm });
 
   // 3. nothing in the tree needs the Rust toolchain at install time
@@ -395,11 +395,11 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
       + '<body><main><h1>' + kp + '</h1>' + paras + '</main></body></html>');
   }
 
-  const cliBin = path.join(nodeModules, '@youst', 'cli', 'bin', 'youst.mjs');
+  const cliBin = path.join(nodeModules, '@rankmadar', 'cli', 'bin', 'rankmadar.mjs');
   const dataDir = path.join(workDir, 'data');
   const init = runNode([cliBin, 'init', '--site', site, '--store', dataDir, '--base', 'https://client.test', '--locale', 'en'], { cwd: customer, env: stripped.env });
   add('CLI `init` exits 0 from the installed copy', init.status === 0, init.status === 0 ? null : (init.stderr || '').slice(-600));
-  add('CLI `init` wrote a store', fs.existsSync(path.join(dataDir, 'youst-seo.json')));
+  add('CLI `init` wrote a store', fs.existsSync(path.join(dataDir, 'rankmadar-seo.json')));
   const analyzeCli = runNode([cliBin, 'analyze', '--site', site, '--store', dataDir], { cwd: customer, env: stripped.env });
   add('CLI `analyze` exits 0 with the WASM engine', analyzeCli.status === 0 && /analyzed 2/.test(analyzeCli.stdout), analyzeCli.stdout.trim().split('\n')[0] || analyzeCli.stderr.slice(-400));
   const exportFile = path.join(workDir, 'backup', 'seo.json');
@@ -411,17 +411,17 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
     const recs = Object.values(dump.pages || {});
     add('the backup holds both seeded pages with a stored analysis', Object.keys(dump.pages || {}).length === 2 && recs.every((r) => r.analysis && r.analysis.engine === 'rust-wasm'), Object.keys(dump.pages || {}).length);
   }
-  add('npm created CLI shims in node_modules/.bin', fs.existsSync(path.join(nodeModules, '.bin', WIN ? 'youst.cmd' : 'youst')));
+  add('npm created CLI shims in node_modules/.bin', fs.existsSync(path.join(nodeModules, '.bin', WIN ? 'rankmadar.cmd' : 'rankmadar')));
 
   // 6. installer from the installed copy, on a throwaway static site
   const app = path.join(workDir, 'app');
   writeFile(path.join(app, 'package.json'), JSON.stringify({ name: 'customer-site', version: '1.0.0', private: true }, null, 2) + '\n');
   writeFile(path.join(app, 'out', 'index.html'), '<!doctype html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>\n');
-  const installerBin = path.join(nodeModules, '@youst', 'installer', 'bin', 'youst-install.mjs');
+  const installerBin = path.join(nodeModules, '@rankmadar', 'installer', 'bin', 'rankmadar-install.mjs');
   const inst = runNode([installerBin, '--root', app, '--base', 'https://client.test', '--apply', '--json'], { cwd: customer, env: stripped.env });
-  add('the installer applies from the installed copy', inst.status === 0 && fs.existsSync(path.join(app, '.youst', 'manifest.json')), inst.status === 0 ? null : (inst.stderr || '').slice(-600));
-  if (fs.existsSync(path.join(app, '.youst', 'manifest.json'))) {
-    const m = JSON.parse(fs.readFileSync(path.join(app, '.youst', 'manifest.json'), 'utf8'));
+  add('the installer applies from the installed copy', inst.status === 0 && fs.existsSync(path.join(app, '.rankmadar', 'manifest.json')), inst.status === 0 ? null : (inst.stderr || '').slice(-600));
+  if (fs.existsSync(path.join(app, '.rankmadar', 'manifest.json'))) {
+    const m = JSON.parse(fs.readFileSync(path.join(app, '.rankmadar', 'manifest.json'), 'utf8'));
     add('the installer recorded what it wrote', Object.keys(m.files || {}).length >= 6, Object.keys(m.files || {}).length);
   }
   add('the installer left the customer package.json byte-identical', fs.readFileSync(path.join(app, 'package.json'), 'utf8') === JSON.stringify({ name: 'customer-site', version: '1.0.0', private: true }, null, 2) + '\n');
@@ -434,7 +434,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   try { mods = JSON.parse(modules.stdout.trim()); } catch { mods = null; }
   if (mods) {
     // Packages the release candidate actually supports installing. Every one of them is required:
-    // @youst/integrations and @youst/github used to be excused here as a "defect", which is exactly
+    // @rankmadar/integrations and @rankmadar/github used to be excused here as a "defect", which is exactly
     // how two unusable packages reached a release candidate. They import their siblings through
     // bare package specifiers now, so a failure here is a blocker, not a footnote.
     const REQUIRED = ['store', 'auth', 'next', 'adapters', 'cli', 'editor', 'sdk', 'integrations', 'github'];
@@ -454,7 +454,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
     }
     add('the store round-trips a page from the installed copy', mods.store && mods.store.ok === true && mods.store.pages === 1 && mods.store.title === 'PET bottles', mods.store);
     add('the integrations vault encrypts and decrypts a secret from the installed copy', !!mods.integrations && mods.integrations.vaultRoundTrip === true && mods.integrations.encrypted === true, mods.integrations);
-    add('the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @youst/core)', !!mods.github && mods.github.proposalChanged > 0, mods.github);
+    add('the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @rankmadar/core)', !!mods.github && mods.github.proposalChanged > 0, mods.github);
     add('the SDK registers a plugin and runs its hook', mods.sdk && mods.sdk.registered === 1 && mods.sdk.ranOk === true, mods.sdk);
     add('the editor serves its page and assets from the installed copy', mods.editor && mods.editor.pageBytes > 300 && mods.editor.jsBytes > 1000 && mods.editor.cssBytes > 100, mods.editor);
   } else {
@@ -464,9 +464,9 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   // 8. a tarball without the wasm artifact must be refused by the analyzer, not silently scored
   const brokenPkg = path.join(workDir, 'broken', 'core-no-wasm');
   fs.mkdirSync(brokenPkg, { recursive: true });
-  const coreTar = readTarball(workspaceArtifacts.find((a) => a.name === '@youst/core').path);
+  const coreTar = readTarball(workspaceArtifacts.find((a) => a.name === '@rankmadar/core').path);
   for (const entry of coreTar.entries) {
-    if (entry.type !== 'file' || /youst_keyphrase_distribution\.wasm$/.test(entry.path)) continue;
+    if (entry.type !== 'file' || /rankmadar_keyphrase_distribution\.wasm$/.test(entry.path)) continue;
     // package.json is copied verbatim: the probe must differ from a good install ONLY by the
     // missing artifact, otherwise it proves nothing about the artifact.
     writeFile(path.join(brokenPkg, entry.path.replace(/^package\//, '')), coreTar.read(entry.path));
@@ -485,7 +485,7 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
   add('an installed package without the wasm artifact is rejected by the analyzer with ENOWASM', noWasmInstall.status === 0 && !!probeOut && probeOut.threw === true && probeOut.code === 'ENOWASM', probeOut || probe.stderr.slice(-300));
   // The verifier used by the build must also refuse that tarball, before any install happens.
   if (brokenFile) {
-    const check = verifyTarball(brokenFile, { expectWasm: 'package/wasm/youst_keyphrase_distribution.wasm' });
+    const check = verifyTarball(brokenFile, { expectWasm: 'package/wasm/rankmadar_keyphrase_distribution.wasm' });
     add('the release verifier refuses a tarball with the wasm loader and no artifact', check.ok === false && check.problems.some((p) => /wasm/i.test(p)), check.problems);
   }
 
@@ -495,9 +495,9 @@ export function verifyInstall({ tarballsDir, work, manifestPath = null, env = pr
     writeFile(path.join(rootProject, 'package.json'), JSON.stringify({ name: 'root-probe', version: '0.0.0', private: true }, null, 2) + '\n');
     const r = npmTry(['install', '--no-audit', '--no-fund', rootArtifacts[0].path], { cwd: rootProject });
     add('the root tarball installs in a clean project', r.status === 0, r.status === 0 ? null : r.stderr.slice(-800));
-    const rootWasm = path.join(rootProject, 'node_modules', 'youst-seo-for-html', 'packages', 'youst-core', 'wasm', 'youst_keyphrase_distribution.wasm');
-    add('the root tarball carries the same wasm artifact', fs.existsSync(rootWasm) && sha256(fs.readFileSync(rootWasm)) === sha256(fs.readFileSync(path.join(REPO, 'packages/youst-core/wasm/youst_keyphrase_distribution.wasm'))));
-    add('the root tarball has no yoastseo in its tree', !fs.existsSync(path.join(rootProject, 'node_modules', 'yoastseo')) && !fs.existsSync(path.join(rootProject, 'node_modules', 'youst-seo-for-html', 'node_modules', 'yoastseo')));
+    const rootWasm = path.join(rootProject, 'node_modules', 'rankmadar', 'packages', 'rankmadar-core', 'wasm', 'rankmadar_keyphrase_distribution.wasm');
+    add('the root tarball carries the same wasm artifact', fs.existsSync(rootWasm) && sha256(fs.readFileSync(rootWasm)) === sha256(fs.readFileSync(path.join(REPO, 'packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm'))));
+    add('the root tarball has no yoastseo in its tree', !fs.existsSync(path.join(rootProject, 'node_modules', 'yoastseo')) && !fs.existsSync(path.join(rootProject, 'node_modules', 'rankmadar', 'node_modules', 'yoastseo')));
   }
 
   return finish({ checks, workDir, artifacts, customer, manifestPath, analysis, defects });

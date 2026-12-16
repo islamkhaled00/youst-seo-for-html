@@ -127,7 +127,7 @@ ok('the accepted-advisory table is not stale (a fixed advisory must be removed f
 });
 
 ok('the SBOM covers every registry package the lockfile installs, with no stubs', () => {
-  const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8'));
+  const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/rankmadar-sbom.cdx.json'), 'utf8'));
   const registry = bom.components.filter((c) => !c.properties.some((p) => p.name === 'youst:workspace'));
   // The SBOM is generated FROM package-lock.json, so the expectation must come from the same file:
   // npm's own counts differ between npm 10 and npm 11 (it resolves a different dev tree), and a
@@ -166,7 +166,7 @@ ok('the tracked tree contains no private key, provider token or .env file', () =
 });
 
 ok('the secret scanner actually detects a planted private key and a planted token (not a vacuous pass)', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-secrets-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-secrets-'));
   try {
     // Assembled from parts on purpose: a literal PEM header committed in this file would (correctly)
     // be a finding in its own right when the scanner runs over the tracked tree.
@@ -202,14 +202,14 @@ ok('the committed SBOM is byte-identical to a fresh generation from package-lock
   assert.match(res.stdout, /sbom consistent/);
 });
 
-const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8'));
+const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/rankmadar-sbom.cdx.json'), 'utf8'));
 
 ok('the SBOM generator reads no node_modules: it regenerates identically in a tree without one', () => {
   // Platform-optional packages exist in node_modules on exactly one OS, so a generator that peeked
   // there produced a file that was only valid on the machine that made it. This copies only the
   // inputs the generator is allowed to read — lockfile, root manifest, first-party manifests — and
   // demands the same bytes.
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-sbom-portable-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-sbom-portable-'));
   try {
     fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
     for (const f of ['scripts/sbom.mjs', 'package.json', 'package-lock.json']) {
@@ -225,7 +225,7 @@ ok('the SBOM generator reads no node_modules: it regenerates identically in a tr
     const out = path.join(dir, 'out', 'sbom.json');
     const res = spawnSync(node, [path.join(dir, 'scripts', 'sbom.mjs'), '--out', out], { cwd: dir, encoding: 'utf8' });
     assert.equal(res.status, 0, res.stderr || res.stdout);
-    const committed = fs.readFileSync(path.join(root, 'sbom/youst-sbom.cdx.json'), 'utf8');
+    const committed = fs.readFileSync(path.join(root, 'sbom/rankmadar-sbom.cdx.json'), 'utf8');
     assert.equal(fs.readFileSync(out, 'utf8'), committed, 'the SBOM bytes depend on the installed tree — they must not');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -250,7 +250,7 @@ ok('the SBOM is a valid CycloneDX 1.5 document with a deterministic serial', () 
   assert.equal(bom.bomFormat, 'CycloneDX');
   assert.equal(bom.specVersion, '1.5');
   assert.match(bom.serialNumber, /^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  assert.equal(bom.metadata.component.name, 'youst-seo-for-html');
+  assert.equal(bom.metadata.component.name, 'rankmadar');
   assert.ok(!JSON.stringify(bom).includes('"timestamp"'), 'a timestamp would make the file churn every run');
   assert.ok(bom.components.length > 100, `only ${bom.components.length} components`);
 });
@@ -276,16 +276,16 @@ ok('SBOM versions are the installed ones, not placeholders', () => {
     assert.equal(component.version, installed.version, `${name}: SBOM ${component.version} ≠ installed ${installed.version}`);
     assert.ok(component.hashes?.[0]?.content?.length === 128, `${name} has no SHA-512 hash from the lockfile`);
   }
-  assert.ok(bom.components.some((c) => c.name === '@youst/core' && c.properties.some((p) => p.name === 'youst:workspace')));
+  assert.ok(bom.components.some((c) => c.name === '@rankmadar/core' && c.properties.some((p) => p.name === 'youst:workspace')));
 });
 
 /* =============================================================== 4. checksums ==== */
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-checksums-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-checksums-'));
 try {
   const art = path.join(tmp, 'artifacts');
   fs.mkdirSync(path.join(art, 'nested'), { recursive: true });
-  fs.writeFileSync(path.join(art, 'youst-seo.zip'), crypto.randomBytes(2048));
+  fs.writeFileSync(path.join(art, 'rankmadar.zip'), crypto.randomBytes(2048));
   fs.writeFileSync(path.join(art, 'nested', 'readme.txt'), 'release note\n');
   fs.writeFileSync(path.join(art, 'empty.txt'), '');
   const manifest = path.join(tmp, 'SHA256SUMS');
@@ -299,7 +299,7 @@ try {
     for (const line of lines) assert.match(line, /^[0-9a-f]{64} {2}\S/, `bad manifest line: ${line}`);
     assert.deepEqual(
       lines.map((l) => l.slice(66)),
-      ['empty.txt', 'nested/readme.txt', 'youst-seo.zip'],
+      ['empty.txt', 'nested/readme.txt', 'rankmadar.zip'],
       'manifest is not sorted by path or uses backslashes',
     );
   });
@@ -319,13 +319,13 @@ try {
   });
 
   ok('a tampered artifact is detected and the run fails', () => {
-    const target = path.join(art, 'youst-seo.zip');
+    const target = path.join(art, 'rankmadar.zip');
     const original = fs.readFileSync(target);
     fs.appendFileSync(target, Buffer.from([0x00]));
     try {
       const res = run(['scripts/checksums.mjs', art, '--verify', manifest]);
       assert.equal(res.status, 1, 'tampering was not detected');
-      assert.match(res.stderr, /MISMATCH {2}youst-seo\.zip/);
+      assert.match(res.stderr, /MISMATCH {2}rankmadar\.zip/);
     } finally {
       fs.writeFileSync(target, original);
     }

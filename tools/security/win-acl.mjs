@@ -9,8 +9,8 @@
  * it with `icacls` and then *reads the DACL back* to decide whether it worked. Mode bits are never
  * consulted on Windows: they do not mean anything there.
  *
- *   node tools/security/win-acl.mjs --file E:/youst-demo/ADMIN-CREDENTIALS.txt
- *   node tools/security/win-acl.mjs --verify --file E:/youst-demo/ADMIN-CREDENTIALS.txt   # exit 0 = restricted
+ *   node tools/security/win-acl.mjs --file E:/rankmadar-demo/ADMIN-CREDENTIALS.txt
+ *   node tools/security/win-acl.mjs --verify --file E:/rankmadar-demo/ADMIN-CREDENTIALS.txt   # exit 0 = restricted
  *   node tools/security/win-acl.mjs --json --file …                                       # machine-readable
  *
  * As a module:

@@ -4,7 +4,7 @@ A repo-level GitHub App that analyses a repository with the **existing independe
 proposes SEO metadata changes as a **pull request**. It never writes to a default or protected
 branch, never stores a credential, and refuses cleanly when it has not been granted what it needs.
 
-Package: `packages/youst-github` · API surface: `/api/v1/github/*` · Tests:
+Package: `packages/rankmadar-github` · API surface: `/api/v1/github/*` · Tests:
 `tests/m8-github-app.test.mjs` · CI job: `github-app`
 
 ---
@@ -55,7 +55,7 @@ never put in an error message (the `EAUTH` error is asserted not to contain it) 
 `metadata: read`, `contents: write`, `pull_requests: write`. No `administration`, `secrets`,
 `actions`, `members`, `emails`, `workflows`. `contents:write` cannot be narrowed further on GitHub's
 side, which is exactly why the workflow is pull-request-only: the only branch it ever creates is
-`refs/heads/youst/seo-<UTC stamp>`, and a computed branch equal to the default branch is refused
+`refs/heads/rankmadar/seo-<UTC stamp>`, and a computed branch equal to the default branch is refused
 (`EProtected`) before any write.
 
 **Webhook authentication — raw bytes, constant time.**
@@ -88,17 +88,17 @@ The collection rides the adapter the SEO store already uses:
 
 | Store | Where the records live | Migration |
 | --- | --- | --- |
-| `JsonStore` | `youst-github.json` in the store's data directory (atomic tmp+rename, like `youst-seo.json`) | none |
+| `JsonStore` | `rankmadar-github.json` in the store's data directory (atomic tmp+rename, like `rankmadar-seo.json`) | none |
 | `SqliteStore` | `youst_github_installations` + `youst_github_deliveries` tables in the store's own `.db`, on the same open handle | created on first use |
 | `PostgresStore` | same two tables, read/written through `store.withTenant()` so RLS applies | `src/migrations.mjs` |
 
 ```bash
-node packages/youst-github/bin/migrate.mjs --url "$DATABASE_URL"           # apply (idempotent)
-node packages/youst-github/bin/migrate.mjs --url "$DATABASE_URL" --dry-run # print the SQL
+node packages/rankmadar-github/bin/migrate.mjs --url "$DATABASE_URL"           # apply (idempotent)
+node packages/rankmadar-github/bin/migrate.mjs --url "$DATABASE_URL" --dry-run # print the SQL
 ```
 
 The PostgreSQL migration is additive and idempotent: `CREATE TABLE IF NOT EXISTS`, `GRANT`s, a
-`tenant_isolation` policy mirroring `youst-auth/migrations/003_rls.sql`, and — because a webhook has
+`tenant_isolation` policy mirroring `rankmadar-auth/migrations/003_rls.sql`, and — because a webhook has
 no tenant context — a narrow `SECURITY DEFINER` boundary of six functions (read one by installation
 id, pending list, upsert, delete, claim, note-delivery). `claim()` refuses to move a claimed row.
 No statement touches an existing table.
@@ -158,12 +158,12 @@ Non-2xx makes GitHub retry, so an unrecognised event must look like success.
    **skipped**, not committed.
 6. No proposal anywhere → `status: "no-change"`, no branch, no commit.
 7. Otherwise: blobs → one tree whose `base_tree` is the default branch head and which contains
-   **only** the proposed paths → one commit (parent = head) → `refs/heads/youst/seo-<stamp>` →
+   **only** the proposed paths → one commit (parent = head) → `refs/heads/rankmadar/seo-<stamp>` →
    pull request against the default branch, with a before/after table and the analyser's scores in
    the body.
 8. Every path is re-checked with `isEligiblePath()` immediately before a blob is created.
 
-Branch name: `youst/seo-YYYYMMDD-HHMMSS` (UTC, from the injected clock) — asserted exactly in tests.
+Branch name: `rankmadar/seo-YYYYMMDD-HHMMSS` (UTC, from the injected clock) — asserted exactly in tests.
 
 ---
 
@@ -210,7 +210,7 @@ npm run test:all                      # whole suite, includes the above
 The suite generates an RSA keypair, signs its own App JWTs, computes real HMACs, starts a real HTTP
 server for the webhook route and injects a fixture transport for the GitHub API. No credential, no
 network. It asserts values, not just statuses: the JWT's `iss`/`iat`/`exp`, the exact branch name
-`youst/seo-20261215-101500`, the single path in the commit tree, the decoded blob content, and the
+`rankmadar/seo-20261215-101500`, the single path in the commit tree, the decoded blob content, and the
 pull request's before/after table.
 
 ---

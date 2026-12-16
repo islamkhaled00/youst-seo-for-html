@@ -8,16 +8,16 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { openStore, resolveMetadata } from '@youst/store';
+import { openStore, resolveMetadata } from '@rankmadar/store';
 import {
   ADAPTER_NAMES, CONTRACT_VERSION, createMetadataSource, assertAdapter,
   appMetadata, pagesProps, expressMetadata, injectResolved, nextAdapter, expressAdapter,
   serializeJsonLd, jsonLdScript, jsonLdText,
-} from '@youst/adapters';
+} from '@rankmadar/adapters';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m6-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m6-'));
 const store = await openStore(path.join(W, 'data'));
 
 const HTML = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>old</title></head><body><h1>Product</h1><p>Body copy for the product page, long enough to matter.</p></body></html>';
@@ -119,8 +119,8 @@ try {
   await ok('Pages Router: props carry the resolved metadata, ISR carries revalidate', async () => {
     const source = createMetadataSource({ store, websiteId: 'web_m6' });
     const ssr = await pagesProps({ source })({ asPath: '/manual/' });
-    assert.equal(ssr.props.youst.title, 'Written by a human');
-    assert.equal(ssr.props.youst.provenance.title.state, 'override');
+    assert.equal(ssr.props.rankmadar.title, 'Written by a human');
+    assert.equal(ssr.props.rankmadar.provenance.title.state, 'override');
     const isr = await pagesProps({ source, revalidate: 30 })({ asPath: '/manual/' });
     assert.equal(isr.revalidate, 30);
     const missing = await pagesProps({ source })({ asPath: '/nope/' });

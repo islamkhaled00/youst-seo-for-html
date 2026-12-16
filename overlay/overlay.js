@@ -1,12 +1,12 @@
-/* Youst SEO overlay — injected by server/serve.mjs. Shadow DOM so site CSS never leaks in or out.
+/* RankMadar SEO overlay — injected by server/serve.mjs. Shadow DOM so site CSS never leaks in or out.
  * Layout follows the familiar SEO-metabox pattern (tabs, collapsible sections, traffic lights, Google preview).
  * No third-party logos or assets are used. */
 (function () {
   'use strict';
-  if (window.__youstOverlay || window.top !== window) return;
-  window.__youstOverlay = true;
-  var TOKEN = '__YOUST_TOKEN__';
-  var API = '/__youst/api/';
+  if (window.__rankmadarOverlay || window.top !== window) return;
+  window.__rankmadarOverlay = true;
+  var TOKEN = '__RANKMADAR_TOKEN__';
+  var API = '/__rankmadar/api/';
   var PATH = location.pathname;
 
   var S = {
@@ -21,14 +21,14 @@
   function $(id) { return root.getElementById(id); }
   function get(u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r.json(); }); }
   function post(u, b) {
-    return fetch(API + u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Youst-Token': TOKEN }, body: JSON.stringify(b) })
+    return fetch(API + u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RankMadar-Token': TOKEN }, body: JSON.stringify(b) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || r.status); return j; }); });
   }
   function toast(t) { var el = $('toast'); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('on'); }, 3200); } }
   var debounce = function (fn, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, a); }, ms); }; };
 
-  /* Inline mode: ?youst=1 renders the metabox INSIDE the page flow (like WordPress), not as a drawer. */
-  var INLINE = window.__YOUST_INLINE === true || /(?:^|[?&])youst=1(?:&|$)/.test(location.search) || location.hash === '#youst';
+  /* Inline mode: ?rankmadar=1 renders the metabox INSIDE the page flow (like WordPress), not as a drawer. */
+  var INLINE = window.__RANKMADAR_INLINE === true || window.__YOUST_INLINE === true || /(?:^|[?&])rankmadar=1(?:&|$)/.test(location.search) || location.hash === '#rankmadar';
   var INLINE_CSS =
     '.panel{position:static;width:auto;max-width:1120px;height:auto;margin:26px auto;display:block;box-shadow:0 1px 4px rgba(0,0,0,.12);border:1px solid #dcdcde;border-radius:10px;overflow:hidden}' +
     '.body{flex:none;overflow:visible;max-height:none}' +
@@ -48,7 +48,7 @@
 
   /* ---------------------------------------------------------- shell */
   var host = document.createElement('div');
-  host.id = 'youst-host';
+  host.id = 'rankmadar-host';
   host.style.cssText = INLINE
     ? 'all:initial;display:block;position:relative;z-index:auto'
     : 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
@@ -93,10 +93,10 @@
     '.chk{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13.5px}.chk input{width:auto}' +
     '</style>' +
     (INLINE ? '<style>' + INLINE_CSS + '</style>' : '') +
-    '<button class="fab" id="fab" title="Youst SEO">Y<span class="dot" id="dot"></span></button>' +
+    '<button class="fab" id="fab" title="RankMadar SEO">Y<span class="dot" id="dot"></span></button>' +
     '<div class="panel" id="panel">' +
     (INLINE ? '<div class="inenote">وضع التحرير داخل الصفحة — التعديلات لا تُكتب في الملف حتى تضغط «حفظ في الملف».</div>' : '') +
-    '<div class="hd"><b>Youst SEO</b><span class="sc" id="hdsc"></span><button id="lang">English</button><button id="close">✕</button></div>' +
+    '<div class="hd"><b>RankMadar SEO</b><span class="sc" id="hdsc"></span><button id="lang">English</button><button id="close">✕</button></div>' +
     '<div class="tabs" id="tabs"><button data-t="seo"><i class="d3 feedback" id="tl-seo" style="margin:0"></i>SEO</button><button data-t="read"><i class="d3 feedback" id="tl-read" style="margin:0"></i>القراءة</button><button data-t="schema">Schema</button><button data-t="social">Social</button></div>' +
     '<div class="tabs tools" id="tools"><button data-t="content">✎ المحتوى</button><button data-t="authors">☺ المؤلفون</button><button data-t="bulk">⚙ دفعي</button><button data-t="site">▤ الموقع</button></div>' +
     '<div class="body" id="body"></div>' +
@@ -156,7 +156,7 @@
   var analyzeSoon = debounce(analyze, 350);
 
   /* ---------------------------------------------------------- editor helpers */
-  function editEl() { return document.querySelector('[data-youst-editing]'); }
+  function editEl() { return document.querySelector('[data-rankmadar-editing]'); }
   function regionEl() {
     var a = document.querySelectorAll('article');
     if (a.length === 1) return a[0];
@@ -165,24 +165,24 @@
   }
   function cleanRegion(el) {
     var c = el.cloneNode(true);
-    var h = c.querySelector && c.querySelector('#youst-host'); if (h) h.remove();
-    c.querySelectorAll('script[src*="__youst"]').forEach(function (n) { n.remove(); });
+    var h = c.querySelector && c.querySelector('#rankmadar-host'); if (h) h.remove();
+    c.querySelectorAll('script[src*="__rankmadar"]').forEach(function (n) { n.remove(); });
     [c].concat([].slice.call(c.querySelectorAll('*'))).forEach(function (n) {
-      n.removeAttribute('contenteditable'); n.removeAttribute('data-youst-editing'); n.removeAttribute('spellcheck');
+      n.removeAttribute('contenteditable'); n.removeAttribute('data-rankmadar-editing'); n.removeAttribute('spellcheck');
       if (n.style && !n.getAttribute('style')) n.removeAttribute('style');
     });
     return c.innerHTML;
   }
   function startEdit() {
     var el = regionEl(); if (!el) return toast('لا توجد منطقة تحرير');
-    el.setAttribute('data-youst-editing', '1'); el.setAttribute('contenteditable', 'true'); el.setAttribute('spellcheck', 'false');
+    el.setAttribute('data-rankmadar-editing', '1'); el.setAttribute('contenteditable', 'true'); el.setAttribute('spellcheck', 'false');
     el.style.outline = '2px dashed #a4286a'; el.style.outlineOffset = '4px';
     el.addEventListener('input', onEdit);
     S.editing = true; render();
   }
   function stopEdit(discard) {
     var el = editEl(); if (!el) return;
-    el.removeAttribute('contenteditable'); el.removeAttribute('data-youst-editing'); el.style.outline = ''; el.style.outlineOffset = '';
+    el.removeAttribute('contenteditable'); el.removeAttribute('data-rankmadar-editing'); el.style.outline = ''; el.style.outlineOffset = '';
     el.removeEventListener('input', onEdit);
     if (discard && S.page.region) el.innerHTML = S.page.region.html;
     S.editing = false; render();
@@ -203,7 +203,7 @@
   function authorBox(a) {
     var links = (a.links || []).map(function (l) { return '<a href="' + esc(l.url) + '" rel="noopener" style="margin-inline-end:10px">' + esc(l.label || l.url) + '</a>'; }).join('');
     var img = a.image ? '<img src="' + esc(a.image) + '" alt="' + esc(a.name) + '" width="72" height="72" loading="lazy" style="width:72px;height:72px;border-radius:50%;object-fit:cover;flex:0 0 72px">' : '';
-    return '<aside class="youst-author" data-youst-author="' + esc(a.id) + '" itemscope itemtype="https://schema.org/Person" contenteditable="false" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
+    return '<aside class="rankmadar-author" data-rankmadar-author="' + esc(a.id) + '" itemscope itemtype="https://schema.org/Person" contenteditable="false" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
       img + '<div><strong itemprop="name" style="font-size:1.05em">' + esc(a.name) + '</strong>' +
       (a.role ? '<div itemprop="jobTitle" style="color:#666;font-size:.9em">' + esc(a.role) + '</div>' : '') +
       (a.bio ? '<p itemprop="description" style="margin:.5em 0">' + esc(a.bio) + '</p>' : '') +
@@ -212,7 +212,7 @@
   function placeAuthor(id) {
     var a = S.authors.filter(function (x) { return x.id === id; })[0]; var el = editEl();
     if (!a || !el) return toast('فعّل وضع التحرير أولاً');
-    el.querySelectorAll('[data-youst-author="' + id + '"]').forEach(function (n) { n.remove(); });
+    el.querySelectorAll('[data-rankmadar-author="' + id + '"]').forEach(function (n) { n.remove(); });
     el.insertAdjacentHTML('beforeend', authorBox(a)); onEdit(); toast('أُضيف صندوق المؤلف في آخر المقال');
   }
   function readFile(file) {
@@ -497,7 +497,7 @@
 
   function saveAuthors() { return post('authors', { authors: S.authors }).then(function (r) { S.authors = r.authors; toast('حُفظ ملف المؤلفين'); }); }
   function renderAuthors() {
-    $('body').innerHTML = '<p class="small">البروفايلات تُحفظ في <code>youst-data/authors.json</code> والصور في <code>assets/youst/</code>.</p>' +
+    $('body').innerHTML = '<p class="small">البروفايلات تُحفظ في <code>rankmadar-data/authors.json</code> والصور في <code>assets/rankmadar/</code>.</p>' +
       S.authors.map(function (a, i) {
         return '<div class="al">' + (a.image ? '<img class="av" src="' + esc(a.image) + '">' : '<div class="av"></div>') + '<div><b>' + esc(a.name) + '</b><div class="small">' + esc(a.role) + '</div></div><button class="btn" data-e="' + i + '">تعديل</button></div>';
       }).join('') + '<button class="btn pri" id="newA">+ مؤلف جديد</button><div id="form"></div>';
@@ -539,7 +539,7 @@
     var avg = scanned.length ? Math.round(scanned.reduce(function (s, p) { return s + S.scan[p.url].seo; }, 0) / scanned.length) : 0;
 
     $('body').innerHTML = '<div class="card"><h4>تحسينات كل صفحة</h4>' +
-      '<p class="small">كل صفحة تُحلَّل بعبارتها من <code>meta keywords</code>. اضغط رقم الصفحة لفتحها في وضع التحرير داخل الصفحة (<code>?youst=1</code>).</p>' +
+      '<p class="small">كل صفحة تُحلَّل بعبارتها من <code>meta keywords</code>. اضغط رقم الصفحة لفتحها في وضع التحرير داخل الصفحة (<code>?rankmadar=1</code>).</p>' +
       '<div class="filters" id="flt">' + SCOPES.map(function (s) {
         var n = S.pages.filter(function (p) { return s.test(p.url); }).length;
         return '<button data-f="' + s.k + '" class="' + (S.siteFilter === s.k ? 'on' : '') + '">' + s.label + ' (' + n + ')</button>';
@@ -567,7 +567,7 @@
     el.innerHTML = items.slice(0, 400).map(function (p) {
       var r = S.scan[p.url];
       var c = !r ? '#bbb' : r.seo >= 80 ? '#7ad03a' : r.seo >= 50 ? '#ee7c1b' : '#dc3232';
-      var link = p.url + (p.url.indexOf('?') === -1 ? '?youst=1' : '&youst=1');
+      var link = p.url + (p.url.indexOf('?') === -1 ? '?rankmadar=1' : '&rankmadar=1');
       return '<div class="pg"><span class="s" style="background:' + c + '">' + (r ? r.seo : '…') + '</span>' +
         '<a href="' + esc(link) + '" title="فتح في وضع التحرير">' + esc(p.url) + '</a>' +
         '<span class="small">' + (r ? r.bad + ' ⚠ · قراءة ' + r.read : '') + '</span></div>';

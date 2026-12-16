@@ -7,9 +7,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openStore, resolveMetadata } from '@youst/store';
-import { analyzeIndependent } from '@youst/core';
-import { walkSite, urlOf, apply, verify, scan } from '@youst/cli/src/index.mjs';
+import { openStore, resolveMetadata } from '@rankmadar/store';
+import { analyzeIndependent } from '@rankmadar/core';
+import { walkSite, urlOf, apply, verify, scan } from '@rankmadar/cli/src/index.mjs';
 
 const SIZES = (process.argv[2] || '100,1000,10000').split(',').map(Number);
 const out = [];
@@ -37,7 +37,7 @@ function makeSite(n, dir) {
 }
 
 for (const n of SIZES) {
-  const base = path.join(os.tmpdir(), 'youst-bench-' + n);
+  const base = path.join(os.tmpdir(), 'rankmadar-bench-' + n);
   const site = path.join(base, 'out');
   const storeDir = path.join(base, 'data');
   fs.rmSync(base, { recursive: true, force: true });
@@ -57,11 +57,11 @@ for (const n of SIZES) {
     const rec = store.byUrl(urlOf(f, site));
     // One analyser: the independent Rust/WASM component, measured as the product runs it.
     const res = await analyzeIndependent({ content: fs.readFileSync(f, 'utf8'), lang: 'ar' });
-    await store.put(Object.assign({}, rec, { analysis: { engineVersion: 'youst-core@1.0.0', seo: res.seo, readability: res.readability, scores: res.scores, contentHash: rec.contentHash, at: new Date().toISOString() }, analysisStale: false }), { source: 'bench' });
+    await store.put(Object.assign({}, rec, { analysis: { engineVersion: 'rankmadar-core@1.0.0', seo: res.seo, readability: res.readability, scores: res.scores, contentHash: rec.contentHash, at: new Date().toISOString() }, analysisStale: false }), { source: 'bench' });
   }
   const analyzeMs = ms(t);
 
-  const storeBytes = fs.existsSync(path.join(storeDir, 'youst-seo.json')) ? dirSize(storeDir) : 0;
+  const storeBytes = fs.existsSync(path.join(storeDir, 'rankmadar-seo.json')) ? dirSize(storeDir) : 0;
 
   t = process.hrtime.bigint();
   const applyRep = await apply({ site, store });

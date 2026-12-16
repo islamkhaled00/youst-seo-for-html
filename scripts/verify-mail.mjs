@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
  * SMTP acceptance against Mailpit (WP-C).
- *   YOUST_SMTP_URL=smtp://127.0.0.1:1025 YOUST_MAIL_FROM=… YOUST_PUBLIC_URL=https://app.example.com \
+ *   RANKMADAR_SMTP_URL=smtp://127.0.0.1:1025 RANKMADAR_MAIL_FROM=… RANKMADAR_PUBLIC_URL=https://app.example.com \
  *   MAILPIT_URL=http://127.0.0.1:8025 node scripts/verify-mail.mjs
  * Exit 0 pass · 1 fail · 3 not configured.
  */
 import assert from 'node:assert/strict';
 
 const mailpit = process.env.MAILPIT_URL || 'http://127.0.0.1:8025';
-if (!process.env.YOUST_SMTP_URL) { console.log('SKIPPED — no YOUST_SMTP_URL'); process.exit(3); }
-process.env.YOUST_PUBLIC_URL = process.env.YOUST_PUBLIC_URL || 'https://app.example.com';
+if (!process.env.RANKMADAR_SMTP_URL) { console.log('SKIPPED — no RANKMADAR_SMTP_URL'); process.exit(3); }
+process.env.RANKMADAR_PUBLIC_URL = process.env.RANKMADAR_PUBLIC_URL || 'https://app.example.com';
 
-const { sendMail, link, smtpConfigured, closeMailer } = await import('../packages/youst-auth/src/mailer.mjs');
+const { sendMail, link, smtpConfigured, closeMailer } = await import('../packages/rankmadar-auth/src/mailer.mjs');
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
@@ -25,7 +25,7 @@ const inviteUrl = link('/accept-invite', 'tok_inv_123');
 const resetUrl = link('/reset-password', 'tok_rst_456');
 
 await ok('an Arabic invitation is delivered to the right recipient', async () => {
-  const r = await sendMail({ to: 'invitee@example.test', kind: 'invite', lang: 'ar', vars: { app: 'Youst SEO', role: 'editor', url: inviteUrl } });
+  const r = await sendMail({ to: 'invitee@example.test', kind: 'invite', lang: 'ar', vars: { app: 'RankMadar SEO', role: 'editor', url: inviteUrl } });
   assert.equal(r.ok, true, JSON.stringify(r));
   const msgs = await list();
   const m = msgs.find((x) => x.To.some((t) => t.Address === 'invitee@example.test'));
@@ -34,7 +34,7 @@ await ok('an Arabic invitation is delivered to the right recipient', async () =>
 });
 
 await ok('an English invitation is delivered with an app link (not the request Host)', async () => {
-  await sendMail({ to: 'invitee-en@example.test', kind: 'invite', lang: 'en', vars: { app: 'Youst SEO', role: 'editor', url: inviteUrl } });
+  await sendMail({ to: 'invitee-en@example.test', kind: 'invite', lang: 'en', vars: { app: 'RankMadar SEO', role: 'editor', url: inviteUrl } });
   const m = (await list()).find((x) => x.To.some((t) => t.Address === 'invitee-en@example.test'));
   assert.ok(m && /invited/i.test(m.Subject));
   const full = await (await fetch(mailpit + '/api/v1/message/' + m.ID)).json();
@@ -63,23 +63,23 @@ await ok('header injection through the recipient is refused', async () => {
 });
 
 await ok('a dead SMTP endpoint reports failure without throwing', async () => {
-  const saved = process.env.YOUST_SMTP_URL;
-  process.env.YOUST_SMTP_URL = 'smtp://127.0.0.1:1';
-  const { sendMail: fresh } = await import('../packages/youst-auth/src/mailer.mjs?v=2');
+  const saved = process.env.RANKMADAR_SMTP_URL;
+  process.env.RANKMADAR_SMTP_URL = 'smtp://127.0.0.1:1';
+  const { sendMail: fresh } = await import('../packages/rankmadar-auth/src/mailer.mjs?v=2');
   const r = await fresh({ to: 'x@example.test', kind: 'reset', vars: { url: resetUrl } });
   assert.equal(r.ok, false);
   assert.equal(r.configured, true);
   assert.equal(typeof r.error, 'string');
-  process.env.YOUST_SMTP_URL = saved;
+  process.env.RANKMADAR_SMTP_URL = saved;
 });
 
 await ok('with SMTP disabled nothing pretends to be sent', async () => {
-  const saved = process.env.YOUST_SMTP_URL;
-  delete process.env.YOUST_SMTP_URL;
-  const { sendMail: off } = await import('../packages/youst-auth/src/mailer.mjs?v=3');
+  const saved = process.env.RANKMADAR_SMTP_URL;
+  delete process.env.RANKMADAR_SMTP_URL;
+  const { sendMail: off } = await import('../packages/rankmadar-auth/src/mailer.mjs?v=3');
   const r = await off({ to: 'x@example.test', kind: 'reset', vars: { url: resetUrl } });
   assert.deepEqual({ ok: r.ok, configured: r.configured }, { ok: false, configured: false });
-  process.env.YOUST_SMTP_URL = saved;
+  process.env.RANKMADAR_SMTP_URL = saved;
 });
 
 await closeMailer();

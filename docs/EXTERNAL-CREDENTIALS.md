@@ -1,7 +1,7 @@
 # EXTERNAL CREDENTIALS — exactly what unblocks each blocked acceptance
 
-> One list, four providers, no secrets. Every name here is read from the code (`packages/youst-github/src/config.mjs`,
-> `packages/youst-integrations/src/{gsc,psi,indexnow,vault}.mjs`), not from memory. Values are **never**
+> One list, four providers, no secrets. Every name here is read from the code (`packages/rankmadar-github/src/config.mjs`,
+> `packages/rankmadar-integrations/src/{gsc,psi,indexnow,vault}.mjs`), not from memory. Values are **never**
 > written here: this file names variables, files and permissions, and describes how to obtain them.
 >
 > Everything below is **PENDING**. No live call to github.com, Google or IndexNow has been made from this
@@ -60,9 +60,9 @@ github.com, the installation token exchange succeeds, or GitHub actually opens t
 
 | Item | Value / how to obtain |
 |---|---|
-| `YOUST_GSC_SERVICE_ACCOUNT` | Path to the service-account JSON **or** the JSON itself. Google Cloud console → *APIs & Services → Enable APIs → **Google Search Console API*** → *Credentials → Create credentials → Service account* → *Keys → Add key → JSON*. |
+| `RANKMADAR_GSC_SERVICE_ACCOUNT` | Path to the service-account JSON **or** the JSON itself. Google Cloud console → *APIs & Services → Enable APIs → **Google Search Console API*** → *Credentials → Create credentials → Service account* → *Keys → Add key → JSON*. |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Fallback path to the same JSON (standard Google variable). |
-| `YOUST_GSC_CLIENT_EMAIL` + `YOUST_GSC_PRIVATE_KEY` | The two fields of that JSON, if you cannot mount a file. `\n` escapes in the PEM are accepted. |
+| `RANKMADAR_GSC_CLIENT_EMAIL` + `RANKMADAR_GSC_PRIVATE_KEY` | The two fields of that JSON, if you cannot mount a file. `\n` escapes in the PEM are accepted. |
 | Search Console **property** | Not guessed. Either select the property with `POST /api/v1/integrations/search-console/property` or the API answers `needs_credentials` with `missing:["gsc_property"]`. Accepted forms: `sc-domain:example.com`, or `https://example.com/` (trailing slash required when the path is empty). |
 | Google-side permission | Add the service-account e-mail as a user of the property in Search Console → *Settings → Users and permissions* (**Restricted** is enough for reads). |
 
@@ -72,7 +72,7 @@ Blocked acceptance: a real 28-day query/page report ending 3 days before the clo
 
 | Item | Value / how to obtain |
 |---|---|
-| `YOUST_PSI_API_KEY` | A Google Cloud **API key** with *PageSpeed Insights API* **and** *Chrome UX Report API* enabled (Credentials → *Create credentials → API key*). |
+| `RANKMADAR_PSI_API_KEY` | A Google Cloud **API key** with *PageSpeed Insights API* **and** *Chrome UX Report API* enabled (Credentials → *Create credentials → API key*). |
 | `PSI_API_KEY` / `GOOGLE_API_KEY` | Accepted fallbacks for the same value. |
 | Quota | Both APIs share the key's quota. The code caches results and honours `Retry-After`; the daily limit is the provider's, not ours. |
 
@@ -83,7 +83,7 @@ enough traffic to appear in the CrUX dataset.
 
 | Item | Value / how to obtain |
 |---|---|
-| `YOUST_INDEXNOW_KEY` | 8–128 characters of `[A-Za-z0-9-]`. Generate with `node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"` or `POST /api/v1/integrations/indexnow/key`. |
+| `RANKMADAR_INDEXNOW_KEY` | 8–128 characters of `[A-Za-z0-9-]`. Generate with `node -e "console.log(require('crypto').randomBytes(16).toString('hex'))"` or `POST /api/v1/integrations/indexnow/key`. |
 | Public key file | Must be served at `https://<host>/<key>.txt` containing only the key. `server/integrations.mjs` serves it at `GET /<key>.txt` **only** when it matches the configured key (404 otherwise). |
 | Participation | IndexNow covers Bing, Yandex, Seznam, Naver. **Google does not participate.** A `200` means the URL list was accepted, not that the URL was indexed. |
 | Host eligibility | The host must be verified by the search engine for IndexNow to accept submissions; that verification is external and cannot be automated from here. |
@@ -95,7 +95,7 @@ fetchable from that host.
 
 | Variable | Value / how to obtain |
 |---|---|
-| `YOUST_INTEGRATIONS_KEY` | base64, **32 bytes**: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Encrypts the vault entries (`gsc_service_account`, `psi_api_key`, `indexnow_key`). |
+| `RANKMADAR_INTEGRATIONS_KEY` | base64, **32 bytes**: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Encrypts the vault entries (`gsc_service_account`, `psi_api_key`, `indexnow_key`). |
 
 Without it the vault is unavailable and only process-wide env credentials work. Rotating it makes existing vault
 entries unreadable by design (they are re-entered, not recovered).

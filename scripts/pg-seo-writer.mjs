@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** SEO writer worker — one independent OS process for the concurrency test. */
-import { openStore } from '../packages/youst-store/src/index.mjs';
+import { openStore } from '../packages/rankmadar-store/src/index.mjs';
 
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i >= 0 ? process.argv[i + 1] : d; };
 const url = arg('url');

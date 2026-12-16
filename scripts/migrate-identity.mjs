@@ -2,7 +2,7 @@
 /**
  * Identity migration into the normalized PostgreSQL tables.
  *
- *   node scripts/migrate-identity.mjs --from-json <path/to/youst-identity.json> [--dry-run]
+ *   node scripts/migrate-identity.mjs --from-json <path/to/rankmadar-identity.json> [--dry-run]
  *   node scripts/migrate-identity.mjs --from-pg-blob [--dry-run]
  *
  * Rules:

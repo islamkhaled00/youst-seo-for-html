@@ -3,7 +3,7 @@
 Status of every assessment against the independent engine, corrected against the code at `4d52476`.
 Nothing here is upgraded because a Rust function exists: a row is "independent" only where the product
 actually shows the Rust result, and the score column only says `rust-score` where the assessment carries a
-documented weight in `rust/keyphrase-distribution-rs/src/score.rs`.
+documented weight in `rust/rankmadar-keyphrase-distribution/src/score.rs`.
 
 Columns: **API** = returned by the analysis endpoint · **Editor** = rendered · **Score** = contributes to
 the aggregate · **Evidence** = the suite and the command that exercises it · **Legacy runtime** = the
@@ -27,7 +27,7 @@ third-party engine still computes it on that path.
 ## Scoring
 
 The aggregate is **`rust-score`**, not the engine's transitional `aggregate()`. Weights live in
-`rust/keyphrase-distribution-rs/src/score.rs` and are relative: the result is a weighted mean over the
+`rust/rankmadar-keyphrase-distribution/src/score.rs` and are relative: the result is a weighted mean over the
 *applicable* assessments, so it stays inside 0–100. `not_applicable`, `needs_site`, `unsupported` and
 `unavailable` leave both numerator and denominator; a category with nothing applicable reports
 `unavailable` instead of a perfect score. A duplicate identifier is counted once, which is how a replaced
@@ -44,10 +44,10 @@ corrected here.
 
 | consumer | legacy engine? | evidence |
 |---|---|---|
-| API analysis (`POST /websites/:wid/pages/:pid/analysis`) | no by default; `YOUST_LEGACY_ENGINE=1` opt-in for comparison | `m7-independent-runtime` 9/9 (yoastseo blocked and renamed), `m7-distribution-http` 6/6 |
+| API analysis (`POST /websites/:wid/pages/:pid/analysis`) | no by default; `RANKMADAR_LEGACY_ENGINE=1` opt-in for comparison | `m7-independent-runtime` 9/9 (yoastseo blocked and renamed), `m7-distribution-http` 6/6 |
 | Editor | no — it renders the API result | browser suite 18/18 |
-| CLI `youst analyze` | no — stores `engine: rust-wasm` | `m7-independent-runtime` 9/9 |
-| `analyzePage` / `analyzePageAsync` exports | **yes** — documented deprecated entry point | `packages/youst-core/src/index.mjs` |
+| CLI `rankmadar analyze` | no — stores `engine: rust-wasm` | `m7-independent-runtime` 9/9 |
+| `analyzePage` / `analyzePageAsync` exports | **yes** — documented deprecated entry point | `packages/rankmadar-core/src/index.mjs` |
 | `cli/scan.mjs` (`npm run scan`) | **yes** — `require('../engine/entry.js')` | `cli/scan.mjs:23` |
 | `cli/collect-strings.mjs`, `cli/premium-probe*.mjs`, `cli/profile*.mjs` | yes — developer tooling | repository source |
 
@@ -57,7 +57,7 @@ this audit removes or re-licenses it.
 ## What "legacy removed" would require now
 
 1. Move `cli/scan.mjs` (and the developer probes) to `analyzeIndependent`, or delete them.
-2. Remove the deprecated `analyzePage` export and the `YOUST_LEGACY_ENGINE=1` branch, then run
+2. Remove the deprecated `analyzePage` export and the `RANKMADAR_LEGACY_ENGINE=1` branch, then run
    `tests/m7-independent-runtime.test.mjs` with the blocking hook in every consumer, including the batch scan.
 3. Drop `yoastseo` from `package.json` and the bundle, and update `NOTICE`/licensing text.
 

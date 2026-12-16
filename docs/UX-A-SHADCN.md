@@ -2,8 +2,8 @@
 
 Branch `hermes/uxa-shadcn` (off the frozen RC `d02af6a`), worktree `E:/tmp/wt-uxa`.
 Scope of this session: `dashboard/**` (new), the additive SPA route in `server/admin.mjs`, and this
-document. Nothing under `packages/youst-core`, `rust/**`, scoring, storage,
-`packages/youst-editor/assets/editor.js` or `m7-parity` was touched.
+document. Nothing under `packages/rankmadar-core`, `rust/**`, scoring, storage,
+`packages/rankmadar-editor/assets/editor.js` or `m7-parity` was touched.
 
 ## 1. What was vendored
 
@@ -36,7 +36,7 @@ GET /admin/app/brand/*.png  → 200 image/png
 ```
 
 The path is `/admin/app` rather than `/app` because `server/m2.mjs` — which owns top-level routing
-and is outside this session's write scope — only delegates `/admin*`, `/__youst/*` and `/api/*` to
+and is outside this session's write scope — only delegates `/admin*`, `/__rankmadar/*` and `/api/*` to
 the admin/api handlers. Moving the mount to `/app` is a one-line addition to `m2.mjs`
 (`url.pathname === '/app' || url.pathname.startsWith('/app/')`) plus `base`/`basepath` in
 `dashboard/vite.config.ts` and `src/main.tsx`; nothing else depends on the prefix. The legacy vanilla
@@ -50,7 +50,7 @@ inventory). No client-side environment variable, no second origin, no proxy.
 | Step | Call | Notes |
 |---|---|---|
 | Session check | `GET /api/v1/auth/me` | returns `{user, permissions, websites, csrf}` or `{user:null}`; the route guard calls it before rendering the shell |
-| Sign in | `POST /api/v1/auth/login` `{email,password}` | sets `yse_sid`, `HttpOnly`, `SameSite=Lax`, 12 h |
+| Sign in | `POST /api/v1/auth/login` `{email,password}` | sets `rm_sid`, `HttpOnly`, `SameSite=Lax`, 12 h |
 | Sign out | `POST /api/v1/auth/logout` | revokes the session server-side, then clears the cookie |
 | Mutations | any non-GET | sends `x-csrf-token` from the session the server returned |
 
@@ -102,7 +102,7 @@ as the site's page count.
   `تطوير المهندس إسلام خالد` in the Arabic interface, `Founder & Lead Developer: Eng. Islam Khaled` and
   `رانك مدار` on About, and the founder line is not duplicated beside the lockup that already
   contains it.
-- Not renamed, on purpose: `@youst/*` packages, the `youst` CLI, routes, cookie names (`yse_sid`,
+- Not renamed, on purpose: `@rankmadar/*` packages, the `rankmadar` CLI, routes, cookie names (`rm_sid`,
   `dir`, `lang`, `rankmadar.site`, `sidebar_state`), env vars, storage ids. `RankMadar` is a display
   identity only.
 
@@ -153,8 +153,8 @@ Router shape).
 ## 8. Evidence
 
 Everything below is committed under `docs/ui-evidence/uxa/` and was produced against a copy of
-`E:/youst-demo/data` on port 4391, from this worktree, with the demo administrator's real account
-(read from `E:/youst-demo/ADMIN-CREDENTIALS.txt` at run time — the file was never copied into the
+`E:/rankmadar-demo/data` on port 4391, from this worktree, with the demo administrator's real account
+(read from `E:/rankmadar-demo/ADMIN-CREDENTIALS.txt` at run time — the file was never copied into the
 repository).
 
 | Screenshot | Proves |
@@ -200,11 +200,11 @@ Every screenshot came from the built `dist/` served by `server/admin.mjs`, not f
 ## 10. Reproduce
 
 ```bash
-cd "E:/youst seo plugin/youst plugin for html"
+cd "E:/rankmadar seo plugin/rankmadar plugin for html"
 git worktree add E:/tmp/wt-uxa -b hermes/uxa-shadcn origin/youst-product-ux
 cd E:/tmp/wt-uxa/dashboard && npm ci && npm run build
 
-cd .. && YOUST_PORT=4391 YOUST_DATA=<copy-of-E:/youst-demo/data> node server/m2.mjs
+cd .. && RANKMADAR_PORT=4391 RANKMADAR_DATA=<copy-of-E:/rankmadar-demo/data> node server/m2.mjs
 cd dashboard
 node scripts/capture-api-evidence.mjs http://127.0.0.1:4391 <credsFile> ../docs/ui-evidence/uxa/api
 node scripts/ui-evidence.mjs        http://127.0.0.1:4391 <credsFile> ../docs/ui-evidence/uxa

@@ -25,12 +25,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m7-locale-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m7-locale-'));
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(W, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(W, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 const PASS = 'Quartz-Orbit-9n!v';
-const EMAIL = 'locale@youst.test';
+const EMAIL = 'locale@rankmadar.test';
 let cookie = '', csrf = '', wid = '';
 
 const call = async (p, { method = 'GET', body } = {}) => {
@@ -40,7 +40,7 @@ const call = async (p, { method = 'GET', body } = {}) => {
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };

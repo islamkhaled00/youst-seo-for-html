@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Youst SEO — batch scanner for a folder of static HTML pages.
+ * RankMadar SEO — batch scanner for a folder of static HTML pages.
  *
  *   node cli/scan.mjs <folder> [--out reports] [--match "/factories/"] [--every N] [--limit N]
  *                     [--keyword "عبارة"] [--locale ar] [--workers 6] [--fail-on bad] [--verbose]
@@ -18,7 +18,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent, pickMeta, htmlToText, headingOutline, headingLines, headingText } from '@youst/core';
+import { analyzeIndependent, pickMeta, htmlToText, headingOutline, headingLines, headingText } from '@rankmadar/core';
 
 const SELF = fileURLToPath(import.meta.url);
 const args = process.argv.slice(2);
@@ -95,7 +95,7 @@ async function scanOne(absPath) {
     // tags never inflate the word count. Everything else (scores, ratings, states) comes from the
     // Rust component — there is no vendor assessor to fall back to.
     //
-    // The text comes from `htmlToText`, the same extraction `youst analyze` and the analysis
+    // The text comes from `htmlToText`, the same extraction `rankmadar analyze` and the analysis
     // endpoint use, so the two shipped commands cannot disagree about the same page. In particular
     // it keeps one line per block element: the keyphrase distribution verdict counts *regions*, and
     // a flattened page is a single region, which makes the verdict `not_applicable` and silently
@@ -104,7 +104,7 @@ async function scanOne(absPath) {
     const lang = langFor(html);
     // The page's own outline. `htmlToText` flattens `<h1>Title</h1>` into a line, so without this
     // the structure assessment reports a missing H1 on a page that has one — and this scanner then
-    // disagrees with `youst analyze` about the same file (they must agree: it is the same engine).
+    // disagrees with `rankmadar analyze` about the same file (they must agree: it is the same engine).
     const outline = headingOutline(html);
     const res = await analyzeIndependent({
       content: htmlToText(html),

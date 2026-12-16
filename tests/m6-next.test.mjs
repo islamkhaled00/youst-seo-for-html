@@ -13,11 +13,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openStore } from '@youst/store';
+import { openStore } from '@rankmadar/store';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
-if (!fs.existsSync(nextBin) || process.env.YOUST_SKIP_NEXT === '1') {
+if (!fs.existsSync(nextBin) || process.env.RANKMADAR_SKIP_NEXT === '1') {
   console.error('SKIPPED — next is not installed in this workspace');
   process.exit(3);
 }
@@ -27,7 +27,7 @@ const reactVersion = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-next-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-next-'));
 const APP = path.join(W, 'app');
 const DATA = path.join(W, 'data');
 fs.cpSync(path.join(root, 'tests/fixtures/next-m6'), APP, { recursive: true });
@@ -37,7 +37,7 @@ try { fs.symlinkSync(path.join(root, 'node_modules'), link, 'junction'); }
 catch { fs.symlinkSync(path.join(root, 'node_modules'), link); }
 
 const env = Object.assign({}, process.env, {
-  YOUST_STORE: DATA, YOUST_WEBSITE: 'web_m6', YOUST_BASE: 'https://m6.test',
+  RANKMADAR_STORE: DATA, RANKMADAR_WEBSITE: 'web_m6', RANKMADAR_BASE: 'https://m6.test',
   NEXT_TELEMETRY_DISABLED: '1',
 });
 

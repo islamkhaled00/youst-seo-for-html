@@ -46,11 +46,11 @@ tenant row the writer cannot read). Reviewed by `tests/m2-audit-head.test.mjs`, 
 
 | Property | Assertion |
 |---|---|
-| Trusted ownership | `prosecdef = true`; owner is the migrator, **never** `youst_runtime`; the owner is superuser or `rolbypassrls` (otherwise the head would not be global) |
+| Trusted ownership | `prosecdef = true`; owner is the migrator, **never** `rankmadar_runtime`; the owner is superuser or `rolbypassrls` (otherwise the head would not be global) |
 | Fixed `search_path` | `proconfig` pins `search_path`; body references `public.audit_logs`, schema-qualified |
 | No dynamic SQL | body has no `EXECUTE`, no `format(`, and is `LANGUAGE sql` (no plpgsql escape hatch) |
 | PUBLIC revoked | an unrelated role (`youst_probe`) is refused with `42501` |
-| Minimum grant | `youst_runtime` holds `EXECUTE` and nothing else on it |
+| Minimum grant | `rankmadar_runtime` holds `EXECUTE` and nothing else on it |
 | No record disclosure | returns **one hash**; with no tenant context the runtime role sees 1 of 2 audit rows while the function returns the true global head |
 | No writes | 25 calls leave the row count and the digest of every `(seq, hash)` unchanged; the body contains no `INSERT/UPDATE/DELETE/TRUNCATE/GRANT/CREATE` |
 | Chain integrity | a system write after a hidden tenant row chains onto the hidden row's hash; `verifyAuditChain` stays `ok` and `anchored` |
@@ -64,8 +64,8 @@ No additional privileged helper was introduced.
 identical row counts · identical digest over every `(seq, prev_hash, hash)` · chain verifies and is
 anchored · tenant ownership of the restored SEO rows is intact · memberships/sessions/API keys
 survive · `totp_step` and the **encrypted** TOTP secret survive (they decrypt only with the same
-`YOUST_MFA_KEY`, so "restore + same key" is proven by a successful second-factor login on the
-restored database) · RLS is still enabled **and forced**, and `youst_runtime` keeps its grants.
+`RANKMADAR_MFA_KEY`, so "restore + same key" is proven by a successful second-factor login on the
+restored database) · RLS is still enabled **and forced**, and `rankmadar_runtime` keeps its grants.
 
 ## Matrix
 
@@ -85,7 +85,7 @@ restored database) · RLS is still enabled **and forced**, and `youst_runtime` k
 | 12 | CSRF on cookie mutations | `x-csrf-token` | `m2-security` (403 → 201) | PASS |
 | 13 | CORS allow-list | `_cors` | `m2-security` | PASS |
 | 14 | Tenant isolation returns 404 for real foreign resources | `websiteScope` + RLS | `m2-tenant-http` 8/8 on existing rows: read page/revisions 404, modify 404, rollback 404, list scoped | PASS |
-| 15 | Postgres RLS under restricted role | migrations 003/004/006 | `verify-rls` 9/9 as `youst_runtime` | PASS |
+| 15 | Postgres RLS under restricted role | migrations 003/004/006 | `verify-rls` 9/9 as `rankmadar_runtime` | PASS |
 | 16 | Runtime role not superuser/BYPASSRLS | startup check + CI probe | `verify-rls`, `m2-postgres-http`, two-server | PASS |
 | 17 | Tenant context cannot leak across pooled connections | `set_config(..., true)` | `verify-rls` reuse + rollback checks | PASS |
 | 18 | Deny by default without tenant context | RLS policies | `verify-rls` "no context → 0 rows", "context does not leak on reuse" | PARTIAL — proven at the database layer; there is no exhaustive request-by-request matrix over every tenant-scoped route |
@@ -97,7 +97,7 @@ restored database) · RLS is still enabled **and forced**, and `youst_runtime` k
 | 24 | TOTP enrollment + provisioning URI | `mfa.mjs` | `verify-mfa` 11/11, MFA-HTTP 10/10 | PASS |
 | 25 | TOTP replay protection (single and concurrent, across servers) | `users.totp_step` atomic advance inside the verification transaction | `verify-mfa`; MFA-HTTP; **two-server: 200/400 with `EBADTOTP`, exactly one session, replay rejected on both servers, still rejected after restart** | PASS |
 | 26 | Encrypted MFA secrets at rest | AES-256-GCM `v1:` | `verify-mfa` (DB asserted) | PASS |
-| 27 | MFA key required to enroll | `YOUST_MFA_KEY` check | `verify-mfa` | PASS |
+| 27 | MFA key required to enroll | `RANKMADAR_MFA_KEY` check | `verify-mfa` | PASS |
 | 28 | Recovery codes hashed + single use | `recovery_codes` | `verify-mfa` (incl. concurrency) | PASS |
 | 29 | No session before second factor | login 202 + no cookie | MFA-HTTP, two-server 202/202 | PASS |
 | 30 | Invitation/reset emails real | `mailer.mjs` + Mailpit | `verify-mail` 8/8, mail-HTTP 8/8 | PASS |
