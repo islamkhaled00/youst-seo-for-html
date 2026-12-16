@@ -48,12 +48,20 @@ const OUTSIDER = { email: 'outsider@uif3.local', password: 'Oth3r!Suite#uif3-acc
 
 /* ------------------------------------------------------------------ http */
 
+// The rebrand issues `rm_sid`; a legacy `yse_sid` is still accepted but revoked on rotation.
+// The name is captured from the login response instead of assumed, so a rename cannot silently
+// turn every authenticated call into a 401 again.
+let SESSION_COOKIE = process.env.UIF3_COOKIE_NAME || 'rm_sid'
+const sidName = () => SESSION_COOKIE
+
+
 const base = () => `http://127.0.0.1:${PORT}`
 
 async function call(method, urlPath, { body, sid, csrf, baseUrl } = {}) {
   const headers = { accept: 'application/json' }
   if (body !== undefined) headers['content-type'] = 'application/json'
-  if (sid) headers.cookie = 'yse_sid=' + sid
+  // cookie renamed in the RankMadar rebrand (rm_sid); send the name the session was issued under
+  if (sid) headers.cookie = `${sidName()}=` + sid
   if (csrf) headers['x-csrf-token'] = csrf
   const res = await fetch((baseUrl || base()) + urlPath, {
     method,
@@ -156,7 +164,7 @@ function copySite(from, to, { marker } = {}) {
   fs.rmSync(to, { recursive: true, force: true })
   fs.cpSync(from, to, { recursive: true })
   // the demo folder ships its own plugin data next to the pages; a disposable copy does not need it
-  fs.rmSync(path.join(to, 'youst-data'), { recursive: true, force: true })
+  fs.rmSync(path.join(to, 'rankmadar-data'), { recursive: true, force: true })
   if (marker) {
     // a page only this tenant has: if a foreign session ever returns it, isolation is broken
     const dir = path.join(to, marker.slug)
@@ -203,13 +211,13 @@ function addNoHeadingPage(siteDir) {
 /* ------------------------------------------------------------------ page import (the CLI's own dump) */
 
 async function buildDump(siteDir, websiteId, siteName, baseUrl, keyphraseFor) {
-  const core = await import(pathToFileURL(path.join(REPO, 'packages/youst-core/src/index.mjs')).href)
-  const store = await import(pathToFileURL(path.join(REPO, 'packages/youst-store/src/index.mjs')).href)
+  const core = await import(pathToFileURL(path.join(REPO, 'packages/rankmadar-core/src/index.mjs')).href)
+  const store = await import(pathToFileURL(path.join(REPO, 'packages/rankmadar-store/src/index.mjs')).href)
   const root = path.resolve(siteDir)
 
   const walk = (dir, out = []) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isDirectory()) { if (!e.name.startsWith('.') && e.name !== 'youst-data') walk(path.join(dir, e.name), out); continue }
+      if (e.isDirectory()) { if (!e.name.startsWith('.') && e.name !== 'rankmadar-data') walk(path.join(dir, e.name), out); continue }
       if (/^index\.html?$/i.test(e.name)) out.push(path.join(dir, e.name))
     }
     return out.sort()
@@ -277,7 +285,7 @@ async function buildDump(siteDir, websiteId, siteName, baseUrl, keyphraseFor) {
 
 async function runCli(args, label) {
   const out = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [path.join(REPO, 'packages/youst-cli/bin/youst.mjs'), ...args], {
+    const child = spawn(process.execPath, [path.join(REPO, 'packages/rankmadar-cli/bin/rankmadar.mjs'), ...args], {
       cwd: REPO, windowsHide: true,
     })
     let buf = ''
@@ -327,8 +335,11 @@ async function login(email, password) {
   const json = await res.json()
   if (res.status !== 200) throw new Error(`login failed for ${email}: ${res.status} ${JSON.stringify(json)}`)
   const setCookie = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')]
-  const raw = (setCookie || []).find((c) => c && c.startsWith('yse_sid='))
+  // The cookie was renamed to `rm_sid` in the RankMadar rebrand; the legacy name is still accepted
+  // for compatibility (and revoked on rotation), so the harness reads whichever the server sets.
+  const raw = (setCookie || []).find((c) => c && (c.startsWith('rm_sid=') || c.startsWith('yse_sid=')))
   if (!raw) throw new Error('login did not set the session cookie')
+  SESSION_COOKIE = raw.split('=')[0]
   const cookie = cookieObject(raw)
   return { cookie, csrf: json.csrf, user: json.user }
 }
@@ -443,7 +454,7 @@ export async function provision({ verbose = true } = {}) {
     fs.writeFileSync(file, JSON.stringify(dump, null, 2))
     const imported = await runCli([
       'import', '--file', file, '--store', path.join(DATA, 'seo'),
-      '--identity', path.join(DATA, 'identity', 'youst-identity.json'), '--website', t.wid,
+      '--identity', path.join(DATA, 'identity', 'rankmadar-identity.json'), '--website', t.wid,
     ], 'youst import (' + t.label + ')')
     log(t.label, imported.trim().split('\n').pop(), '·', summary.length, 'pages')
     pages[t.wid] = summary

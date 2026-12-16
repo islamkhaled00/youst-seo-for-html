@@ -35,14 +35,14 @@ test.describe('authentication', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     const cookies = await page.context().cookies()
-    const sid = cookies.find((c) => c.name === 'yse_sid')
+    const sid = cookies.find((c) => c.name === 'rm_sid')
     expect(sid, 'the product must issue its own session cookie').toBeTruthy()
     expect(sid!.httpOnly, 'the session cookie must be HttpOnly (the bundle never reads it)').toBe(true)
 
     // nothing token-shaped was parked in web storage by the login
     const storage = await page.evaluate(() => ({ local: JSON.stringify(localStorage), session: JSON.stringify(sessionStorage) }))
-    expect(storage.local).not.toMatch(/yse_sid|csrf|bearer/i)
-    expect(storage.session).not.toMatch(/yse_sid|csrf|bearer/i)
+    expect(storage.local).not.toMatch(/rm_sid|csrf|bearer/i)
+    expect(storage.session).not.toMatch(/rm_sid|csrf|bearer/i)
 
     // and the server confirms the session it just issued
     const me = await page.context().request.get('/api/v1/auth/me')

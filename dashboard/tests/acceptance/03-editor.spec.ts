@@ -36,7 +36,7 @@ async function recordOf(page: Page, pageId: string) {
 
 /** What the store holds on disk (the dashboard writes the product's JSON store, not the HTML). */
 function storedOnDisk(pageId: string) {
-  const file = path.join(DATA_DIR, 'seo', 'youst-seo.json')
+  const file = path.join(DATA_DIR, 'seo', 'rankmadar-seo.json')
   const store = JSON.parse(fs.readFileSync(file, 'utf8')) as {
     pages: Record<string, { title: string | null; description: string | null }>
   }
