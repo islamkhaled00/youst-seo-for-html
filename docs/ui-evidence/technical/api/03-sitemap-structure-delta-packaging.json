@@ -1,0 +1,15 @@
+{
+  "websiteId": "web_eWWLhjFZjoij",
+  "baseUrl": "https://deltapack.example",
+  "kind": "urlset",
+  "count": 2,
+  "excluded": [],
+  "parts": [
+    {
+      "filename": null,
+      "loc": null,
+      "count": 2,
+      "lastmod": "2026-12-16T13:29:18.092Z"
+    }
+  ]
+}

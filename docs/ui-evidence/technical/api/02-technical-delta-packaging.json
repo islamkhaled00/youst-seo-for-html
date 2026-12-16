@@ -1,0 +1,398 @@
+{
+  "websiteId": "web_eWWLhjFZjoij",
+  "baseUrl": "https://deltapack.example",
+  "total": 2,
+  "count": 2,
+  "hasMore": false,
+  "summary": {
+    "pages": 2,
+    "withCanonical": 2,
+    "withRobots": 0,
+    "withHreflang": 0,
+    "withJsonLd": 0,
+    "jsonLdWithIssues": 0,
+    "analysed": 2,
+    "stale": 0
+  },
+  "rows": [
+    {
+      "id": "f42c6632401ba1370b26ba6f",
+      "url": "/",
+      "status": "published",
+      "version": 7,
+      "contentType": "page",
+      "locale": "en",
+      "modifiedAt": "2026-12-16T13:29:18.089Z",
+      "analyzedAt": "2026-12-16T13:29:18.088Z",
+      "stale": false,
+      "title": {
+        "value": "Delta Packaging | Corrugated cartons made in Egypt",
+        "length": 50
+      },
+      "description": {
+        "value": "Delta Packaging makes corrugated cartons and die cut inserts for Egyptian exporters, with same week delivery in the Delta region.",
+        "length": 129
+      },
+      "canonical": {
+        "value": "https://deltapack.example/",
+        "state": "source",
+        "from": "page",
+        "stored": "https://deltapack.example/"
+      },
+      "robots": {
+        "value": null,
+        "state": "generated",
+        "from": "none",
+        "noindex": false
+      },
+      "hreflang": {
+        "count": 0,
+        "state": "not_applicable",
+        "ok": true,
+        "problems": [],
+        "entries": [],
+        "findings": [
+          {
+            "id": "hreflang/inventory",
+            "state": "not_applicable",
+            "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+            "count": 0
+          }
+        ]
+      },
+      "jsonLd": {
+        "stored": false
+      },
+      "analysis": {
+        "language": "en",
+        "engine": "rust-wasm",
+        "scores": {
+          "seo": 68,
+          "readability": 70
+        },
+        "scoring": {
+          "source": "rust-score",
+          "seo": {
+            "score": 68,
+            "state": "scored",
+            "counted": [
+              "title",
+              "description",
+              "contentLength",
+              "h1",
+              "emptyHeadings"
+            ],
+            "excluded": [
+              "keyphraseDistribution:not_applicable",
+              "images:needs_site",
+              "links:needs_site",
+              "siteWideChecks:needs_site"
+            ]
+          },
+          "readability": {
+            "score": 70,
+            "state": "scored",
+            "counted": [
+              "readability"
+            ],
+            "excluded": []
+          },
+          "legacyContributions": false,
+          "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+        },
+        "seo": [
+          {
+            "id": "keyphrase:corrugated cartons",
+            "rating": "ok",
+            "score": null,
+            "hasScore": false,
+            "state": "not_applicable",
+            "text": "The text is too short to assess; write more content before judging.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "title",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "The title carries the keyphrase and fits the result width.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "description",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "The description is within the result width and uses the keyphrase.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "contentLength",
+            "rating": "bad",
+            "score": 30,
+            "hasScore": true,
+            "state": "bad",
+            "text": "Thin content: fewer than 150 words.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "h1",
+            "rating": "bad",
+            "score": 40,
+            "hasScore": true,
+            "state": "missing",
+            "text": "No H1 on the page.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "emptyHeadings",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "No empty headings.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "images",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "links",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "siteWideChecks",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+            "source": "rust-wasm"
+          }
+        ],
+        "readability": [
+          {
+            "id": "readability",
+            "rating": "ok",
+            "score": 70,
+            "hasScore": true,
+            "state": "ok",
+            "text": "Some sentences are long; split them.",
+            "source": "rust-wasm"
+          }
+        ]
+      }
+    },
+    {
+      "id": "200c6a9309b91e746da6f089",
+      "url": "/prices/",
+      "status": "published",
+      "version": 5,
+      "contentType": "page",
+      "locale": "en",
+      "modifiedAt": "2026-12-16T13:29:18.092Z",
+      "analyzedAt": "2026-12-16T13:29:18.092Z",
+      "stale": false,
+      "title": {
+        "value": "Carton prices and minimum order quantities | Delta Packaging",
+        "length": 60
+      },
+      "description": {
+        "value": "Carton size chart, board grades and minimum order quantities for corrugated boxes from Delta Packaging in Egypt.",
+        "length": 112
+      },
+      "canonical": {
+        "value": "https://deltapack.example/prices/",
+        "state": "source",
+        "from": "page",
+        "stored": "https://deltapack.example/prices/"
+      },
+      "robots": {
+        "value": null,
+        "state": "generated",
+        "from": "none",
+        "noindex": false
+      },
+      "hreflang": {
+        "count": 0,
+        "state": "not_applicable",
+        "ok": true,
+        "problems": [],
+        "entries": [],
+        "findings": [
+          {
+            "id": "hreflang/inventory",
+            "state": "not_applicable",
+            "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+            "count": 0
+          }
+        ]
+      },
+      "jsonLd": {
+        "stored": false
+      },
+      "analysis": {
+        "language": "en",
+        "engine": "rust-wasm",
+        "scores": {
+          "seo": 68,
+          "readability": 70
+        },
+        "scoring": {
+          "source": "rust-score",
+          "seo": {
+            "score": 68,
+            "state": "scored",
+            "counted": [
+              "title",
+              "description",
+              "contentLength",
+              "h1",
+              "emptyHeadings"
+            ],
+            "excluded": [
+              "keyphraseDistribution:not_applicable",
+              "images:needs_site",
+              "links:needs_site",
+              "siteWideChecks:needs_site"
+            ]
+          },
+          "readability": {
+            "score": 70,
+            "state": "scored",
+            "counted": [
+              "readability"
+            ],
+            "excluded": []
+          },
+          "legacyContributions": false,
+          "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+        },
+        "seo": [
+          {
+            "id": "keyphrase:carton prices",
+            "rating": "ok",
+            "score": null,
+            "hasScore": false,
+            "state": "not_applicable",
+            "text": "The text is too short to assess; write more content before judging.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "title",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "The title carries the keyphrase and fits the result width.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "description",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "The description does not use the keyphrase.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "contentLength",
+            "rating": "bad",
+            "score": 30,
+            "hasScore": true,
+            "state": "bad",
+            "text": "Thin content: fewer than 150 words.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "h1",
+            "rating": "bad",
+            "score": 40,
+            "hasScore": true,
+            "state": "missing",
+            "text": "No H1 on the page.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "emptyHeadings",
+            "rating": "good",
+            "score": 90,
+            "hasScore": true,
+            "state": "good",
+            "text": "No empty headings.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "images",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "links",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "siteWideChecks",
+            "rating": "ok",
+            "score": 0,
+            "hasScore": false,
+            "state": "needs_site",
+            "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+            "source": "rust-wasm"
+          }
+        ],
+        "readability": [
+          {
+            "id": "readability",
+            "rating": "ok",
+            "score": 70,
+            "hasScore": true,
+            "state": "ok",
+            "text": "Several sentences start with the same word.",
+            "source": "rust-wasm"
+          }
+        ]
+      }
+    }
+  ],
+  "time": {
+    "standard": "ISO-8601",
+    "zone": "UTC"
+  },
+  "sources": {
+    "record": "stored page record: url, title, description, canonical, robots, hreflang, schema, analysis",
+    "jsonLd": "packages/youst-core/src/lib/schema-validate.mjs → validateLd()",
+    "hreflang": "packages/youst-core/src/lib/content-intel.mjs → validateHreflang()",
+    "scores": "the stored analysis written by POST /websites/:wid/pages/:pid/analysis"
+  },
+  "limitations": [
+    "nothing is fetched: the stored body is text, so a JSON-LD block that exists only in the site's HTML file is not visible here — only a block stored on the record",
+    "hreflang languages/regions are not matched against an ISO registry: only structure is reported (missing url, duplicate pair, missing self-reference)",
+    "title and description lengths are string lengths, not pixel widths",
+    "breadcrumbs are not a field of the stored record, so no breadcrumb row is produced"
+  ],
+  "generatedAt": "2026-12-16T18:10:18.032Z"
+}

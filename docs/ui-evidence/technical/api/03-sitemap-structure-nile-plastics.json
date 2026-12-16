@@ -1,0 +1,36 @@
+{
+  "websiteId": "web_iNoEzTBVYD3b",
+  "baseUrl": "http://127.0.0.1:4180",
+  "kind": "urlset",
+  "count": 0,
+  "excluded": [
+    {
+      "url": "http://127.0.0.1:4180/",
+      "reason": "canonicalised_elsewhere"
+    },
+    {
+      "url": "http://127.0.0.1:4180/about/",
+      "reason": "canonicalised_elsewhere"
+    },
+    {
+      "url": "http://127.0.0.1:4180/contact/",
+      "reason": "canonicalised_elsewhere"
+    },
+    {
+      "url": "http://127.0.0.1:4180/products/",
+      "reason": "canonicalised_elsewhere"
+    },
+    {
+      "url": "http://127.0.0.1:4180/quality/",
+      "reason": "canonicalised_elsewhere"
+    }
+  ],
+  "parts": [
+    {
+      "filename": null,
+      "loc": null,
+      "count": 0,
+      "lastmod": null
+    }
+  ]
+}

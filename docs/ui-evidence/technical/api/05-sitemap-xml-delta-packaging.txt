@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://deltapack.example/</loc>
+    <lastmod>2026-12-16T13:29:18.089Z</lastmod>
+  </url>
+  <url>
+    <loc>https://deltapack.example/prices/</loc>
+    <lastmod>2026-12-16T13:29:18.092Z</lastmod>
+  </url>
+</urlset>

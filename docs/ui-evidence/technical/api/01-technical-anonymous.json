@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "UNAUTHENTICATED",
+    "message": "login required",
+    "requestId": "9bc825fd-242e-40d4-a6a7-d3edd51e71fc"
+  }
+}

@@ -21,7 +21,10 @@ import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
+import { Route as AuthenticatedSchemaRouteImport } from './routes/_authenticated/schema'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSitemapsRouteImport } from './routes/_authenticated/sitemaps'
+import { Route as AuthenticatedTechnicalRouteImport } from './routes/_authenticated/technical'
 import { Route as AuthenticatedPagesIndexRouteImport } from './routes/_authenticated/pages/index'
 import { Route as AuthenticatedPagesPageIdRouteImport } from './routes/_authenticated/pages/$pageId'
 import { Route as AuthenticatedWebsitesIndexRouteImport } from './routes/_authenticated/websites/index'
@@ -87,9 +90,24 @@ const AuthenticatedRevisionsRoute = AuthenticatedRevisionsRouteImport.update({
   path: '/revisions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSchemaRoute = AuthenticatedSchemaRouteImport.update({
+  id: '/schema',
+  path: '/schema',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSitemapsRoute = AuthenticatedSitemapsRouteImport.update({
+  id: '/sitemaps',
+  path: '/sitemaps',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTechnicalRoute = AuthenticatedTechnicalRouteImport.update({
+  id: '/technical',
+  path: '/technical',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedPagesIndexRoute = AuthenticatedPagesIndexRouteImport.update({
@@ -128,7 +146,10 @@ export interface FileRoutesByFullPath {
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
+  '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/sitemaps': typeof AuthenticatedSitemapsRoute
+  '/technical': typeof AuthenticatedTechnicalRoute
   '/pages/$pageId': typeof AuthenticatedPagesPageIdRoute
   '/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
   '/pages/': typeof AuthenticatedPagesIndexRoute
@@ -145,7 +166,10 @@ export interface FileRoutesByTo {
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
+  '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/sitemaps': typeof AuthenticatedSitemapsRoute
+  '/technical': typeof AuthenticatedTechnicalRoute
   '/': typeof AuthenticatedIndexRoute
   '/pages/$pageId': typeof AuthenticatedPagesPageIdRoute
   '/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
@@ -165,7 +189,10 @@ export interface FileRoutesById {
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
+  '/_authenticated/schema': typeof AuthenticatedSchemaRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/sitemaps': typeof AuthenticatedSitemapsRoute
+  '/_authenticated/technical': typeof AuthenticatedTechnicalRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/pages/$pageId': typeof AuthenticatedPagesPageIdRoute
   '/_authenticated/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
@@ -186,7 +213,10 @@ export interface FileRouteTypes {
     | '/integrations'
     | '/links'
     | '/revisions'
+    | '/schema'
     | '/settings'
+    | '/sitemaps'
+    | '/technical'
     | '/pages/$pageId'
     | '/websites/$siteId'
     | '/pages/'
@@ -203,7 +233,10 @@ export interface FileRouteTypes {
     | '/integrations'
     | '/links'
     | '/revisions'
+    | '/schema'
     | '/settings'
+    | '/sitemaps'
+    | '/technical'
     | '/'
     | '/pages/$pageId'
     | '/websites/$siteId'
@@ -222,7 +255,10 @@ export interface FileRouteTypes {
     | '/_authenticated/integrations'
     | '/_authenticated/links'
     | '/_authenticated/revisions'
+    | '/_authenticated/schema'
     | '/_authenticated/settings'
+    | '/_authenticated/sitemaps'
+    | '/_authenticated/technical'
     | '/_authenticated/'
     | '/_authenticated/pages/$pageId'
     | '/_authenticated/websites/$siteId'
@@ -324,11 +360,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRevisionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/schema': {
+      id: '/_authenticated/schema'
+      path: '/schema'
+      fullPath: '/schema'
+      preLoaderRoute: typeof AuthenticatedSchemaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/sitemaps': {
+      id: '/_authenticated/sitemaps'
+      path: '/sitemaps'
+      fullPath: '/sitemaps'
+      preLoaderRoute: typeof AuthenticatedSitemapsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/technical': {
+      id: '/_authenticated/technical'
+      path: '/technical'
+      fullPath: '/technical'
+      preLoaderRoute: typeof AuthenticatedTechnicalRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/pages/': {
@@ -369,7 +426,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
+  AuthenticatedSchemaRoute: typeof AuthenticatedSchemaRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSitemapsRoute: typeof AuthenticatedSitemapsRoute
+  AuthenticatedTechnicalRoute: typeof AuthenticatedTechnicalRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedPagesPageIdRoute: typeof AuthenticatedPagesPageIdRoute
   AuthenticatedWebsitesSiteIdRoute: typeof AuthenticatedWebsitesSiteIdRoute
@@ -384,7 +444,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
+  AuthenticatedSchemaRoute: AuthenticatedSchemaRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSitemapsRoute: AuthenticatedSitemapsRoute,
+  AuthenticatedTechnicalRoute: AuthenticatedTechnicalRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedPagesPageIdRoute: AuthenticatedPagesPageIdRoute,
   AuthenticatedWebsitesSiteIdRoute: AuthenticatedWebsitesSiteIdRoute,

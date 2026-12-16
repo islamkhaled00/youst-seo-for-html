@@ -1153,6 +1153,58 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     };
   });
 
+  add('GET', 'websites/:wid/technical', 'metadata.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
+    const limit = pageNum(ctx.url.searchParams.get('limit'), 500);
+    const out = selectCapable()
+      ? (tenantCapable()
+        ? await store.selectPagesTenant(orgIdsOf(ctx), p.wid, { limit })
+        : await store.selectPages(p.wid, { limit }))
+      : legacyListPages(p.wid, { limit });
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    // Same precedence as the document builders (`integrations.mjs → baseUrlFor`): the website
+    // record's own baseUrl, then the settings, so this row and /sitemap.xml agree on the origin.
+    const resolveSite = Object.assign({}, settings, {
+      name: settings.name || siteRec.name || '',
+      baseUrl: siteRec.baseUrl || settings.baseUrl || '',
+    });
+    const rows = out.rows.map((rec) => technicalRow(rec, resolveSite));
+    // Counted from the rows that were returned, so a truncated window cannot inflate a total.
+    const summary = {
+      pages: rows.length,
+      withCanonical: rows.filter((r) => !!r.canonical.value).length,
+      withRobots: rows.filter((r) => !!r.robots.value).length,
+      withHreflang: rows.filter((r) => r.hreflang.count > 0).length,
+      withJsonLd: rows.filter((r) => r.jsonLd.stored).length,
+      jsonLdWithIssues: rows.filter((r) => r.jsonLd.stored && !r.jsonLd.valid).length,
+      analysed: rows.filter((r) => !!r.analysis).length,
+      stale: rows.filter((r) => r.stale).length,
+    };
+    return {
+      websiteId: p.wid,
+      baseUrl: resolveSite.baseUrl || null,
+      total: out.total,
+      count: rows.length,
+      hasMore: !!out.hasMore,
+      summary,
+      rows,
+      time: { standard: 'ISO-8601', zone: 'UTC' },
+      sources: {
+        record: 'stored page record: url, title, description, canonical, robots, hreflang, schema, analysis',
+        jsonLd: 'packages/youst-core/src/lib/schema-validate.mjs → validateLd()',
+        hreflang: 'packages/youst-core/src/lib/content-intel.mjs → validateHreflang()',
+        scores: 'the stored analysis written by POST /websites/:wid/pages/:pid/analysis',
+      },
+      limitations: [
+        'nothing is fetched: the stored body is text, so a JSON-LD block that exists only in the site\'s HTML file is not visible here — only a block stored on the record',
+        'hreflang languages/regions are not matched against an ISO registry: only structure is reported (missing url, duplicate pair, missing self-reference)',
+        'title and description lengths are string lengths, not pixel widths',
+        'breadcrumbs are not a field of the stored record, so no breadcrumb row is produced',
+      ],
+      generatedAt: new Date().toISOString(),
+    };
+  });
+
   add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'revision.read');
     const rec = tenantCapable()
