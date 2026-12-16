@@ -2,7 +2,7 @@
 node_modules/
 
 # generated / large artifacts
-reports/
+/reports/
 dist/*.map
 *.log
 tmp/
