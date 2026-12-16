@@ -99,8 +99,7 @@ test.describe('direction, theme, responsiveness', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     const results: string[] = []
     const failed: string[] = []
-    // /about is measured by its own test below: it has a known 232px overflow at this width
-    for (const route of ROUTES.filter((r) => r !== '/about')) {
+    for (const route of ROUTES) {
       await page.goto(app(route))
       // the sidebar is off-canvas at this width by design; the header + heading prove the screen
       await expect(page.locator('header').first()).toBeVisible()
@@ -135,27 +134,6 @@ test.describe('direction, theme, responsiveness', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
     await expect(page.getByTestId('nav-dashboard')).toHaveText(/dashboard/i)
     await shot(page, '10-header-switches', testInfo)
-  })
-
-  /**
-   * KNOWN DEFECT — owner: session UX-A (`hermes/uxa-shadcn`, commit 181f810, the ported shell).
-   *
-   * At 390px the About screen's content column is 610px wide, so the page scrolls sideways by
-   * 232px. The offending element is the availability table (`min-w-[560px]`) inside
-   * `CardContent.overflow-x-auto`: the scroll container does not constrain the card, so the
-   * min-width propagates to the page. The test still runs and measures it; it is marked as an
-   * expected failure so the suite does not claim the layout is clean. Remove `test.fail()` when
-   * the table is contained (or the min-width is dropped below 390px).
-   */
-  test('the About screen does not overflow at 390px (blocked: 560px table)', async ({ page }, testInfo) => {
-    test.fail(true, 'About overflows by 232px at 390px (610px content column) — owner: UX-A')
-    await setCookie(page, 'lang', 'ar')
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(app('/about'))
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    const box = await overflow(page)
-    await shot(page, '09-390-about-overflow', testInfo, { fullPage: false })
-    expect(box.overflow, `about overflows by ${box.overflow}px: ${JSON.stringify(box.offenders.slice(0, 3))}`).toBeLessThanOrEqual(1)
   })
 
   test('the selector lists every website of the organization and switching changes the data', async ({ page }, testInfo) => {
