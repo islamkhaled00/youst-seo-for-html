@@ -27,7 +27,7 @@
 
   var I18N = {
     ar: {
-      brand: 'Youst SEO', loading: 'جارٍ التحميل…',
+      brand: 'RankMadar', loading: 'جارٍ التحميل…',
       login: 'تسجيل الدخول', email: 'البريد الإلكتروني', password: 'كلمة المرور', signIn: 'دخول',
       needLogin: 'سجّل الدخول للمتابعة إلى المحرّر.', mfa: 'هذا الحساب يحتاج العامل الثاني — أكمل الدخول من لوحة الإدارة.',
       choosePage: 'اختيار الصفحة', site: 'الموقع', searchPages: 'ابحث في الصفحات',
@@ -88,7 +88,7 @@
       notApplicable: 'لا ينطبق', shortcuts: 'اختصارات: Ctrl+Enter حفظ · Esc إغلاق'
     },
     en: {
-      brand: 'Youst SEO', loading: 'Loading…',
+      brand: 'RankMadar', loading: 'Loading…',
       login: 'Sign in', email: 'Email', password: 'Password', signIn: 'Sign in',
       needLogin: 'Sign in to continue to the editor.', mfa: 'This account needs the second factor — finish signing in from your admin panel.',
       choosePage: 'Choose page', site: 'Website', searchPages: 'Search pages',

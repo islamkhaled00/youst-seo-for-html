@@ -24,17 +24,19 @@ export function AboutFeature() {
 
       <div className='grid gap-4 lg:grid-cols-[minmax(0,420px)_1fr]'>
         <Card className='overflow-hidden bg-brand-midnight text-brand-starlight'>
-          <CardContent className='flex flex-col items-start gap-3 py-5'>
-            <BrandLockup width={360} className='max-w-full' />
-            <div className='grid gap-0.5'>
+          <CardContent className='flex flex-col gap-3 py-5'>
+            <BrandLockup width={360} className='h-auto max-w-full self-start' />
+            <div className='grid max-w-full gap-0.5'>
               <span className='text-sm font-semibold'>RankMadar · رانك مدار</span>
               <span className='text-xs text-brand-starlight/70'>{t('app.descriptor')}</span>
               <span className='text-xs text-brand-starlight/70' dir='rtl'>
                 {t('app.descriptorAr')}
               </span>
             </div>
-            <p className='text-xs text-brand-teal'>{t('app.tagline')}</p>
-            <p className='text-[11px] leading-relaxed text-brand-starlight/60'>{t('about.logoNote')}</p>
+            <p className='max-w-full text-xs text-brand-teal'>{t('app.tagline')}</p>
+            {/* max-w-full: a fit-content block inside items-start would otherwise take its max-content
+                width and push the whole page wider than a 390 px viewport */}
+            <p className='max-w-full text-[11px] leading-relaxed text-brand-starlight/60'>{t('about.logoNote')}</p>
           </CardContent>
         </Card>
 
@@ -71,12 +73,14 @@ export function AboutFeature() {
         </Card>
       </div>
 
-      <Card>
+      {/* min-w-0 on the card and on the scroll box: a 560 px table inside overflow-x-auto must
+          scroll inside the card, not give the card a 560 px minimum and widen the viewport */}
+      <Card className='min-w-0'>
         <CardHeader>
           <CardTitle className='text-sm'>{t('about.availability')}</CardTitle>
           <p className='text-xs text-muted-foreground'>{t('about.availabilityBody')}</p>
         </CardHeader>
-        <CardContent className='overflow-x-auto'>
+        <CardContent className='min-w-0 overflow-x-auto'>
           <table className='w-full min-w-[560px] text-sm'>
             <thead className='bg-muted/40 text-xs text-muted-foreground'>
               <tr>

@@ -23,7 +23,11 @@ import { Route as AuthenticatedGoogleRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedIndexnowRouteImport } from './routes/_authenticated/indexnow'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
+<<<<<<< HEAD
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
+=======
+import { Route as AuthenticatedRedirectsRouteImport } from './routes/_authenticated/redirects'
+>>>>>>> origin/hermes/uif2-redirects-brand
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
 import { Route as AuthenticatedSchemaRouteImport } from './routes/_authenticated/schema'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -104,9 +108,15 @@ const AuthenticatedLinksRoute = AuthenticatedLinksRouteImport.update({
   path: '/links',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+<<<<<<< HEAD
 const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+=======
+const AuthenticatedRedirectsRoute = AuthenticatedRedirectsRouteImport.update({
+  id: '/redirects',
+  path: '/redirects',
+>>>>>>> origin/hermes/uif2-redirects-brand
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRevisionsRoute = AuthenticatedRevisionsRouteImport.update({
@@ -172,7 +182,11 @@ export interface FileRoutesByFullPath {
   '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+<<<<<<< HEAD
   '/reports': typeof AuthenticatedReportsRoute
+=======
+  '/redirects': typeof AuthenticatedRedirectsRoute
+>>>>>>> origin/hermes/uif2-redirects-brand
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -196,7 +210,11 @@ export interface FileRoutesByTo {
   '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+<<<<<<< HEAD
   '/reports': typeof AuthenticatedReportsRoute
+=======
+  '/redirects': typeof AuthenticatedRedirectsRoute
+>>>>>>> origin/hermes/uif2-redirects-brand
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -223,7 +241,11 @@ export interface FileRoutesById {
   '/_authenticated/indexnow': typeof AuthenticatedIndexnowRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
+<<<<<<< HEAD
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
+=======
+  '/_authenticated/redirects': typeof AuthenticatedRedirectsRoute
+>>>>>>> origin/hermes/uif2-redirects-brand
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
   '/_authenticated/schema': typeof AuthenticatedSchemaRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -251,7 +273,11 @@ export interface FileRouteTypes {
     | '/indexnow'
     | '/integrations'
     | '/links'
+<<<<<<< HEAD
     | '/reports'
+=======
+    | '/redirects'
+>>>>>>> origin/hermes/uif2-redirects-brand
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -275,7 +301,11 @@ export interface FileRouteTypes {
     | '/indexnow'
     | '/integrations'
     | '/links'
+<<<<<<< HEAD
     | '/reports'
+=======
+    | '/redirects'
+>>>>>>> origin/hermes/uif2-redirects-brand
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -301,7 +331,11 @@ export interface FileRouteTypes {
     | '/_authenticated/indexnow'
     | '/_authenticated/integrations'
     | '/_authenticated/links'
+<<<<<<< HEAD
     | '/_authenticated/reports'
+=======
+    | '/_authenticated/redirects'
+>>>>>>> origin/hermes/uif2-redirects-brand
     | '/_authenticated/revisions'
     | '/_authenticated/schema'
     | '/_authenticated/settings'
@@ -422,11 +456,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLinksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+<<<<<<< HEAD
     '/_authenticated/reports': {
       id: '/_authenticated/reports'
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AuthenticatedReportsRouteImport
+=======
+    '/_authenticated/redirects': {
+      id: '/_authenticated/redirects'
+      path: '/redirects'
+      fullPath: '/redirects'
+      preLoaderRoute: typeof AuthenticatedRedirectsRouteImport
+>>>>>>> origin/hermes/uif2-redirects-brand
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/revisions': {
@@ -504,7 +546,11 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedIndexnowRoute: typeof AuthenticatedIndexnowRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
+<<<<<<< HEAD
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
+=======
+  AuthenticatedRedirectsRoute: typeof AuthenticatedRedirectsRoute
+>>>>>>> origin/hermes/uif2-redirects-brand
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
   AuthenticatedSchemaRoute: typeof AuthenticatedSchemaRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -526,7 +572,11 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedIndexnowRoute: AuthenticatedIndexnowRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
+<<<<<<< HEAD
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
+=======
+  AuthenticatedRedirectsRoute: AuthenticatedRedirectsRoute,
+>>>>>>> origin/hermes/uif2-redirects-brand
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
   AuthenticatedSchemaRoute: AuthenticatedSchemaRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
