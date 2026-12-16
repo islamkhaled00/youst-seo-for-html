@@ -1099,7 +1099,7 @@
       '<div class="edframe-wrap" id="edWrap"><iframe id="edFrame" class="edframe" sandbox="allow-same-origin" title="محرر الصفحة"></iframe></div>' +
       '<textarea id="edCode" class="edcode" hidden spellcheck="false"></textarea>' +
       '<div class="edstat" id="edStat"><span></span><span>' + (p.region ? 'تحرير: &lt;' + esc(p.region.tag) + '&gt;' : 'لا توجد منطقة تحرير') + '</span></div></div>' +
-      '<div class="mb"><div class="mbh"><b>Youst SEO</b><span class="small" id="hdsc"></span></div>' +
+      '<div class="mb"><div class="mbh"><b>RankMadar</b><span class="small" id="hdsc"></span></div>' +
       '<div class="tabs" id="tabs"><button data-t="seo"><i class="d3 feedback" id="tl-seo" style="margin:0"></i>SEO</button><button data-t="read"><i class="d3 feedback" id="tl-read" style="margin:0"></i>القراءة</button><button data-t="schema">Schema</button><button data-t="social">Social</button></div>' +
       '<div id="mbbody"></div></div></div>' +
       '<aside class="edside"><div class="pub"><h3>نشر</h3><div class="in"><button class="btn pri big" id="save">حفظ في الملف</button>' +
