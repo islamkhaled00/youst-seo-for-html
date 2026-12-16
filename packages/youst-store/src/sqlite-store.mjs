@@ -28,6 +28,7 @@ export class SqliteStore extends BaseStore {
     this.state = {
       schemaVersion: m.schemaVersion || SCHEMA_VERSION,
       site: Object.assign({ id: 'site', name: '', baseUrl: '', defaults: {}, templates: {} }, m.site || {}),
+      websites: m.websites || {},      // the website registry, stored as one meta row
       pages: {},
       revisions: [],
       urls: {},
@@ -52,11 +53,18 @@ export class SqliteStore extends BaseStore {
     for (const id of [...this._snapshot.keys()]) {
       if (!this.state.pages[id]) { delPage.run(id); this._snapshot.delete(id); }
     }
-    const upRev = this.db.prepare('INSERT INTO revisions (id, page_id, seq, at, json) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING');
+    // A revision is immutable, with one exception: legacy adoption re-keys the page it belongs to,
+    // so the row's page_id (and the snapshot that names it) has to move with the page. Any other
+    // revision keeps its row untouched, which is what DO UPDATE ... WHERE page_id <> excluded gives.
+    const upRev = this.db.prepare(
+      'INSERT INTO revisions (id, page_id, seq, at, json) VALUES (?, ?, ?, ?, ?) ' +
+      'ON CONFLICT(id) DO UPDATE SET page_id = excluded.page_id, json = excluded.json ' +
+      'WHERE revisions.page_id <> excluded.page_id');
     for (const r of this.state.revisions) upRev.run(r.id, r.pageId, r.seq || 0, r.at || '', JSON.stringify(r));
     const upMeta = this.db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
     upMeta.run('schemaVersion', JSON.stringify(SCHEMA_VERSION));
     upMeta.run('site', JSON.stringify(this.state.site));
+    upMeta.run('websites', JSON.stringify(this.state.websites || {}));
   }
 
   async close() {

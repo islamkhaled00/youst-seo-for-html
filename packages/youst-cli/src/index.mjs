@@ -55,37 +55,264 @@ const typeOf = (url) => {
 
 /* ------------------------------------------------------------------ */
 
-export async function scan({ site, store, actor = 'cli' }) {
-  const root = path.resolve(site);
-  const files = walkSite(root);
-  const base = store.getSite().baseUrl.replace(/\/$/, '');
-  const report = { pages: files.length, created: 0, updated: 0, obsolete: [], redirects: [] };
-  const urls = [];
+/* ------------------------------ websites: which id does a scan write? ------------------------- */
 
+/**
+ * Where an installation keeps its identity document, most specific first.
+ *
+ * The page store knows page records; the *website ids* (`web_…`) live in the identity store the
+ * server creates. `youst scan` therefore looks for that document next to its own store — the
+ * documented layout is `<data>/seo/youst-seo.json` beside `<data>/identity/youst-identity.json` —
+ * and only then falls back to the page store's own registry. Nothing is guessed: an identity file
+ * that is found is named in the output, and a scan that cannot name a website says so instead of
+ * writing `websiteId: "site"` for pages no inventory will ever list.
+ */
+export function defaultIdentityPaths(storeTarget, siteTarget = null) {
+  const out = [];
+  const t = String(storeTarget || '');
+  const isFile = /\.(json|db|sqlite3?)$/i.test(t);
+  const dir = isFile ? path.dirname(t) : t;
+  out.push(path.join(dir, 'identity', 'youst-identity.json'));
+  out.push(path.join(dir, 'youst-identity.json'));
+  out.push(path.join(path.dirname(dir), 'identity', 'youst-identity.json'));
+  out.push(path.join(path.dirname(dir), 'youst-identity.json'));
+  const data = process.env.YOUST_DATA && path.join(process.env.YOUST_DATA, 'identity', 'youst-identity.json');
+  if (data) out.push(data);
+  if (siteTarget) out.push(path.join(path.resolve(siteTarget), '..', 'identity', 'youst-identity.json'));
+  return [...new Set(out)];
+}
+
+/** The websites an identity document names — `{id, name, baseUrl, root}`, nothing else. */
+export function readIdentityWebsites(file) {
+  const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!doc || typeof doc !== 'object') throw new Error('invalid identity document: ' + file);
+  const websites = Array.isArray(doc.websites) ? doc.websites : [];
+  return websites
+    .filter((w) => w && typeof w.id === 'string' && w.id)
+    .map((w) => ({ id: w.id, name: w.name || '', baseUrl: w.baseUrl || '', root: w.root || '' }));
+}
+
+/** Copy the identity's websites into the page store's registry (idempotent). */
+export async function syncWebsites(store, websites) {
+  const registered = [];
+  for (const w of websites) {
+    const rec = await store.registerWebsite(Object.assign({ source: 'identity' }, w));
+    registered.push(rec);
+  }
+  return registered;
+}
+
+/**
+ * Decide which website the pages of `site` belong to.
+ *
+ * Order, and why:
+ *   1. `--website <id|url|name|slug|root>` — the operator said it;
+ *   2. the folder the pages live in (`root`) — the identity records the site root, so a scan of
+ *      that folder is unambiguous;
+ *   3. exactly ONE registered website — nothing else it could be;
+ *   … and when none of those hold, legacy single-site mode (`site`), announced on stderr, or a hard
+ *   error with `--require-website`. A store with several websites never silently picks one.
+ */
+export async function resolveScanWebsite({
+  store, site, storePath = null, website = null, identity = null,
+  createWebsite = false, base = null, name = null, requireWebsite = false,
+} = {}) {
+  const root = path.resolve(String(site));
+  const out = { websiteId: null, matchedBy: null, identityFile: null, registered: [], created: false, legacy: false };
+
+  // 1. Load the identity document, if there is one. `identity: false` means "do not look for one"
+  //    (the CLI's `--no-identity`), which is how a single-site install stays single-site on purpose.
+  let identityFile = identity === false ? null : (identity ? path.resolve(String(identity)) : null);
+  if (identityFile && !fs.existsSync(identityFile)) throw new Error('identity document not found: ' + identityFile);
+  if (!identityFile && identity !== false) {
+    identityFile = defaultIdentityPaths(storePath || (store.file || store.dir || process.cwd()), site)
+      .find((p) => fs.existsSync(p)) || null;
+  }
+  if (identityFile) {
+    out.identityFile = identityFile;
+    const sites = readIdentityWebsites(identityFile);
+    out.registered = await syncWebsites(store, sites);
+  } else {
+    out.registered = await store.listWebsites();
+  }
+
+  const known = await store.listWebsites();
+  const explicit = website && website !== true ? String(website) : null;
+
+  // 2. The operator named a website.
+  if (explicit) {
+    try {
+      const r = await store.resolveWebsite({ any: explicit });
+      out.websiteId = r.website.id;
+      out.matchedBy = r.matchedBy;
+      out.website = r.website;
+      return out;
+    } catch (e) {
+      if (e.code === 'EWEBSITEAMBIGUOUS') throw e;
+      if (e.code !== 'EWEBSITENOTFOUND') throw e;
+      if (createWebsite) {
+        const looksLikeId = /^web_/.test(explicit);
+        const r = await store.resolveWebsite({
+          id: looksLikeId ? explicit : null,
+          name: looksLikeId ? null : explicit,
+          baseUrl: base || (looksLikeId ? '' : (/^https?:\/\//.test(explicit) ? explicit : '')),
+        }, { create: true });
+        out.websiteId = r.website.id;
+        out.matchedBy = 'created';
+        out.created = true;
+        out.website = r.website;
+        return out;
+      }
+      // An id nobody registered is still the operator's answer when it cannot be contradicted:
+      // accept it, register it, and say so. Anything else (a name, a URL) must be created.
+      if (/^web_/.test(explicit)) {
+        const rec = await store.registerWebsite({ id: explicit, name: name || '', baseUrl: base || '', root, source: 'cli-flag' });
+        out.websiteId = rec.id;
+        out.matchedBy = 'cli-flag';
+        out.website = rec;
+        return out;
+      }
+      const e2 = new Error(
+        'EWEBSITENOTFOUND: --website ' + JSON.stringify(explicit) + ' matches no registered website'
+        + (known.length ? ' (' + known.map((w) => w.id + ' ' + (w.name || w.baseUrl || '?')).join(', ') + ')' : '')
+        + '. Pass the website id, add --create-website, or point --identity at the installation\'s youst-identity.json.',
+      );
+      e2.code = 'EWEBSITENOTFOUND';
+      throw e2;
+    }
+  }
+
+  // 3. The folder the pages live in.
+  if (known.some((w) => w.root)) {
+    try {
+      const r = await store.resolveWebsite({ root });
+      out.websiteId = r.website.id;
+      out.matchedBy = r.matchedBy;
+      out.website = r.website;
+      return out;
+    } catch (e) {
+      if (e.code !== 'EWEBSITENOTFOUND') throw e;
+    }
+  }
+
+  // 4. Exactly one website, or an explicit creation.
+  if (known.length === 1) {
+    out.websiteId = known[0].id;
+    out.matchedBy = 'only-website';
+    out.website = known[0];
+    return out;
+  }
+  if (known.length > 1 && createWebsite) {
+    const r = await store.registerWebsite({
+      name: name || path.basename(root), baseUrl: base || '', root, source: 'created',
+    });
+    out.websiteId = r.id;
+    out.matchedBy = 'created';
+    out.created = true;
+    out.website = r;
+    return out;
+  }
+  if (known.length > 1) {
+    const e = new Error(
+      'EWEBSITEREQUIRED: this store holds ' + known.length + ' websites ('
+      + known.map((w) => w.id + ' ' + (w.name || w.baseUrl || '?')).join(', ')
+      + ') and none of them claims the folder ' + root
+      + '. Pass --website <id|url|name> (or set the website\'s root) so the scan cannot guess wrong.',
+    );
+    e.code = 'EWEBSITEREQUIRED';
+    e.candidates = known;
+    throw e;
+  }
+
+  // 5. Legacy single-site mode: no website is known at all.
+  if (requireWebsite) {
+    const e = new Error('EWEBSITEREQUIRED: no website is registered for this store. Pass --identity <file>, '
+      + '--website <id|url>, or --create-website so the scanned pages land in an inventory.');
+    e.code = 'EWEBSITEREQUIRED';
+    throw e;
+  }
+  out.websiteId = store.state.site.id;
+  out.matchedBy = 'legacy-single-site';
+  out.legacy = true;
+  return out;
+}
+
+/** Pages whose website id no registered website claims — the rows no inventory can show. */
+export async function legacyPages(store) {
+  return typeof store.orphanPages === 'function' ? store.orphanPages() : [];
+}
+
+export async function scan({ site, store, actor = 'cli', website = null, identity = null, storePath = null,
+  createWebsite = false, base = null, name = null, requireWebsite = false, adoptLegacy = false,
+  from = null, orgIds = null, dryRunAdoption = false } = {}) {
+  const root = path.resolve(site);
+  const resolved = await resolveScanWebsite({
+    store, site: root, storePath, website, identity, createWebsite, base, name, requireWebsite,
+  });
+  const websiteId = resolved.websiteId;
+  const files = walkSite(root);
+  const siteSettings = await store.settingsFor(websiteId);
+  // Canonical base, in order: the website's own settings, then the base the website was registered
+  // with (the identity records it), then the store's single-site base, then --base. Without the
+  // registry step a freshly registered website scanned to `canonical: null` on every page.
+  const baseUrl = String(
+    (siteSettings && siteSettings.baseUrl)
+    || (resolved.website && resolved.website.baseUrl)
+    || store.getSite().baseUrl
+    || base || '',
+  ).replace(/\/$/, '');
+  const report = {
+    pages: files.length, created: 0, updated: 0, obsolete: [], redirects: [],
+    website: { id: websiteId, matchedBy: resolved.matchedBy, created: !!resolved.created, legacy: !!resolved.legacy },
+    identity: resolved.identityFile,
+    legacy: { before: (await legacyPages(store)).length, adoption: null },
+  };
+
+  // Adopt first: re-keying an old row before the scan writes keeps one record per page instead of
+  // leaving the legacy row behind as an orphan the scan cannot see. Adoption is only ever done when
+  // the operator asks for it — the count in `report.legacy` is the signal, not an implicit migration.
+  if (resolved.legacy && adoptLegacy) {
+    throw new Error('cannot adopt legacy pages into the legacy id — name the target website (--website or --identity)');
+  }
+  if (!resolved.legacy && adoptLegacy) {
+    report.legacy.adoption = await store.adoptOrphanPages({ websiteId, from, dryRun: dryRunAdoption, actor, orgIds });
+  }
+  if (resolved.legacy) {
+    process.stderr.write('[youst] single-site mode: no website is registered for this store, so pages are stored under the legacy id '
+      + JSON.stringify(websiteId) + ' — they will not appear in any website inventory.\n'
+      + '[youst] pass --identity <data>/identity/youst-identity.json (or --website <web_…>) to bind the scan to a website.\n');
+  }
+
+  const urls = [];
   await store.batch(async () => {
   for (const file of files) {
     const url = urlOf(file, root);
     urls.push(url);
     const html = fs.readFileSync(file, 'utf8');
     const hash = hashContent(html);
-    const existing = store.byUrl(url);
+    // Scoped lookup: `/about/` exists on every site, so a global lookup could inherit another
+    // website's canonical/sourceId. The page id is derived from websiteId + sourceId anyway.
+    const existing = store.byUrl(url, websiteId);
     const payload = {
+      websiteId,
       url,
       slug: existing ? existing.slug : slugOf(url),
       contentType: existing ? existing.contentType : typeOf(url),
       contentHash: hash,
-      canonical: existing ? existing.canonical : (base ? base + url : null),
+      canonical: existing ? existing.canonical : (baseUrl ? baseUrl + url : null),
       sourceId: existing ? existing.sourceId : url,
     };
     const r = await store.put(payload, { actor, source: 'scan' });
     if (r.created) report.created++;
     else if (r.revision) report.updated++;
   }
-
   });
 
-  report.obsolete = store.obsolete(urls);
-  report.redirects = store.redirectSuggestions(urls);
+  // Scoped to this website too: another website's pages are not "obsolete" just because this scan
+  // did not build them.
+  report.obsolete = store.obsolete(urls, websiteId);
+  report.redirects = store.redirectSuggestions(urls, websiteId);
+  report.legacy.after = (await legacyPages(store)).length;
   await store.setSite({ lastScanAt: new Date().toISOString() });
   return report;
 }
@@ -326,15 +553,76 @@ export async function main(argv = process.argv.slice(2)) {
         const rep = await store.migrateLegacy(legacy, { actor });
         console.log('migrated:', rep.imported, '· ambiguous:', rep.ambiguous.length, '· skipped:', rep.skipped.length);
       }
-      const rep = await scan({ site: sitePath, store, actor });
+      // `init` runs the same scan, so it must be able to name the website too — otherwise a
+      // multi-website store would leave it without a way out of EWEBSITEREQUIRED.
+      let rep;
+      try {
+        rep = await scan({
+          site: sitePath,
+          store,
+          actor,
+          storePath,
+          website: arg('website', null),
+          identity: flag('no-identity') ? false : arg('identity', null),
+          createWebsite: flag('create-website'),
+          base: arg('base', null),
+          name: arg('name', null),
+          requireWebsite: flag('require-website'),
+        });
+      } catch (e) {
+        console.error('youst init: ' + (e.message || e));
+        if (e.candidates) for (const c of e.candidates) console.error('  candidate: ' + (c.id || c) + ' ' + (c.name || c.baseUrl || ''));
+        await store.close();
+        return 2;
+      }
       console.log(JSON.stringify(rep, null, 2));
       await store.close();
       return 0;
     }
     case 'scan': {
-      const rep = await scan({ site: sitePath, store, actor });
+      // Which website the pages belong to. An installation's identity document is discovered next to
+      // the store; `--identity` names it explicitly, `--website` names one website (id, URL, name or
+      // folder), and `--create-website` is the ONLY way a scan invents an id.
+      const scanOpts = {
+        site: sitePath,
+        store,
+        actor,
+        storePath,
+        website: arg('website', null),
+        // `--no-identity` keeps a single-site store single-site on purpose (no discovery).
+        identity: flag('no-identity') ? false : arg('identity', null),
+        createWebsite: flag('create-website'),
+        base: arg('base', null),
+        name: arg('name', null),
+        requireWebsite: flag('require-website'),
+        adoptLegacy: flag('adopt-legacy'),
+        from: arg('from', null) ? String(arg('from')).split(',').map((s) => s.trim()).filter(Boolean) : null,
+        orgIds: arg('org', null) ? [String(arg('org'))] : null,
+        dryRunAdoption: flag('dry-run'),
+      };
+      let rep;
+      try {
+        rep = await scan(scanOpts);
+      } catch (e) {
+        console.error('youst scan: ' + (e.message || e));
+        if (e.candidates) for (const c of e.candidates) console.error('  candidate: ' + (c.id || c) + ' ' + (c.name || c.baseUrl || ''));
+        await store.close();
+        return 2;
+      }
+      console.log('website   : %s (%s)%s', rep.website.id, rep.website.matchedBy, rep.identity ? ' · identity ' + rep.identity : '');
       console.log('pages %d · created %d · updated %d · obsolete %d · redirect suggestions %d',
         rep.pages, rep.created, rep.updated, rep.obsolete.length, rep.redirects.length);
+      if (rep.legacy.before) {
+        const adoption = rep.legacy.adoption;
+        if (adoption) {
+          console.log('legacy    : %d page(s) adopted → %s · merged %d · remaining %d%s',
+            adoption.moved.length, rep.website.id, adoption.merged.length, rep.legacy.after, adoption.dryRun ? ' (DRY-RUN — nothing written)' : '');
+          for (const m of adoption.moved.slice(0, 10)) console.log('  %s → %s  %s%s', m.from, m.to, m.url, m.merged ? '  (merged)' : '');
+        } else {
+          console.log('legacy    : %d page(s) still carry a website id no inventory knows — adopt with: youst scan --site "%s" --store "%s" --website %s --adopt-legacy',
+            rep.legacy.before, sitePath, storePath, rep.website.id);
+        }
+      }
       if (rep.obsolete.length) for (const o of rep.obsolete.slice(0, 20)) console.log('  obsolete', o.url, '→', o.current);
       if (rep.redirects.length) for (const r of rep.redirects.slice(0, 20)) console.log('  suggest ', r.from, '→', r.to);
       await store.close();
@@ -396,11 +684,55 @@ export async function main(argv = process.argv.slice(2)) {
     case 'export':
     case 'import': {
       const file = String(arg('file', cmd === 'export' ? 'youst-export.json' : ''));
-      if (cmd === 'export') { fs.writeFileSync(file, JSON.stringify(store.exportAll(), null, 2)); console.log('exported →', file); }
-      else {
-        if (!file || !fs.existsSync(file)) { console.error('usage: youst import --file dump.json [--mode merge|replace]'); return 2; }
-        const rep = await store.importAll(JSON.parse(fs.readFileSync(file, 'utf8')), { mode: String(arg('mode', 'merge')), actor });
-        console.log('imported', rep.imported, 'records ·', rep.mode);
+      if (cmd === 'export') {
+        fs.writeFileSync(file, JSON.stringify(store.exportAll(), null, 2));
+        console.log('exported →', file);
+        await store.close();
+        return 0;
+      }
+      if (!file || !fs.existsSync(file)) {
+        console.error('usage: youst import --file dump.json [--mode merge|replace] '
+          + '[--identity <youst-identity.json>] [--website <id|url>] [--adopt-legacy]');
+        await store.close();
+        return 2;
+      }
+      // An import lands in a website like a scan does: the dump may not know the id (or may carry the
+      // legacy `site`), and adoption fixes those rows without dropping their revisions.
+      let resolved = null;
+      try {
+        resolved = await resolveScanWebsite({
+          store, site: sitePath, storePath,
+          website: arg('website', null), identity: arg('identity', null),
+          createWebsite: flag('create-website'), base: arg('base', null), name: arg('name', null),
+          requireWebsite: flag('require-website'),
+        });
+      } catch (e) {
+        console.error('youst import: ' + (e.message || e));
+        await store.close();
+        return 2;
+      }
+      const rep = await store.importAll(JSON.parse(fs.readFileSync(file, 'utf8')), { mode: String(arg('mode', 'merge')), actor });
+      console.log('imported %d records · %s · website %s (%s)%s',
+        rep.imported, rep.mode, resolved.websiteId, resolved.matchedBy, resolved.identityFile ? ' · identity ' + resolved.identityFile : '');
+      if (flag('adopt-legacy')) {
+        if (resolved.legacy) {
+          console.error('cannot adopt legacy pages into the legacy id — name the target website (--website or --identity)');
+          await store.close();
+          return 2;
+        }
+        const adopted = await store.adoptOrphanPages({
+          websiteId: resolved.websiteId,
+          from: arg('from', null) ? String(arg('from')).split(',').map((s) => s.trim()).filter(Boolean) : null,
+          dryRun: flag('dry-run'),
+          actor,
+          orgIds: arg('org', null) ? [String(arg('org'))] : null,
+        });
+        console.log('adopted %d page(s) → %s · merged %d · remaining %d%s',
+          adopted.moved.length, resolved.websiteId, adopted.merged.length, (await legacyPages(store)).length, adopted.dryRun ? ' (DRY-RUN — nothing written)' : '');
+        for (const m of adopted.moved.slice(0, 10)) console.log('  %s → %s  %s', m.from, m.to, m.url);
+      } else if ((await legacyPages(store)).length) {
+        console.log('note: %d imported page(s) carry a website id no inventory knows — re-run with --adopt-legacy to adopt them',
+          (await legacyPages(store)).length);
       }
       await store.close();
       return 0;

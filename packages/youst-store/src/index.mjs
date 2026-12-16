@@ -7,11 +7,16 @@ import { JsonStore } from './json-store.mjs';
 import { SqliteStore } from './sqlite-store.mjs';
 import { PostgresStore, PG_DDL } from './postgres-store.mjs';
 import { resolveMetadata, renderTemplate, STATES } from './resolve.mjs';
-import { SCHEMA_VERSION, ENGINE_VERSION, hashContent, emptyRecord, isStale, pageIdFor } from './schema.mjs';
+import { SCHEMA_VERSION, ENGINE_VERSION, hashContent, emptyRecord, isStale, pageIdFor,
+  newWebsiteId, normaliseBaseUrl, websiteSlug, normaliseRoot } from './schema.mjs';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, PAGE_SORTS, clampPageLimit, normalisePageQuery, pageSortSql } from './base-store.mjs';
 
 export { JsonStore, SqliteStore, PostgresStore, PG_DDL };
 export { resolveMetadata, renderTemplate, STATES };
 export { SCHEMA_VERSION, ENGINE_VERSION, hashContent, emptyRecord, isStale, pageIdFor };
+// Website resolution (the id a scan must write) and the page-selection query shared by the API.
+export { newWebsiteId, normaliseBaseUrl, websiteSlug, normaliseRoot };
+export { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT, PAGE_SORTS, clampPageLimit, normalisePageQuery, pageSortSql };
 export { DDL } from './postgres.mjs';
 
 /** Choose an adapter from the target string and open it. */
