@@ -52,3 +52,22 @@ blockers, not as passes:
 | id | advisory | status | reason |
 |---|---|---|---|
 | S1 | `postcss <=8.5.22` (high, transitive via `next@15`, build-time only) | accepted-with-reason | the fix is `next@16.5.1`, a major that would invalidate the verified Next adapter; the package is not part of the shipped runtime. Revisit when the Next adapter is re-verified on 16.x |
+
+## Independent auditor confirmation (session S22, branch `hermes/s22-reaudit` @ `302b42f`)
+
+The auditor worked from its own fresh worktree and confirmed the release candidate independently of the
+integrator's numbers:
+
+- rebuild at `8ce94d9` → **12/12 digests identical**, root bundle `f43ccf61…` (9,068,143 B) equal to the committed digest, `differ: []`
+- `sha256sum -c CHECKSUMS.txt` → **12/12 OK** over both its own rebuild and `release/dist`
+- `npm run test:all` → exit 0, **63 blocks / 915 check lines / 0 failures**
+- CI [49777994303](https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49777994303) → **7/7 jobs**
+- `sbom --check` exit 0 (160 components) · `parity --check` exit 0 (33/18/0/4)
+- root bundle contains the F8 fix (`build.mjs:111 lfCommitTree()`, used `:241`) and its gate (`m11-packaging.test.mjs:196`, assertion `:211`)
+- **0** signature-shaped files; `signing.status = PENDING`
+- installed copy: core 32 / integrations 72 / github 35 exports, wasm `223e0f87…`, 0 `yoastseo`, analyzer runs with cargo/rustc stripped
+
+**Verdict at `8ce94d9`: `clean` for release-candidate readiness.** After that SHA, two documentation-and-metadata
+commits followed (this file lives inside the source bundle), so the root artifact was rebuilt once from the
+final tree; the packable packages are unchanged and re-verified at 12/12. The auditor could not re-measure a
+Linux rebuild of the new packing because Docker was down — recorded as unverified rather than assumed.

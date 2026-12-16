@@ -320,6 +320,14 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
 
   const manifest = {
     schemaVersion: 1,
+    // Three identities, stated so they cannot be conflated: what was packed (sourceSha), what ships this
+    // file (a metadata commit, which cannot name itself), and what a consumer verifies (artifact sha256).
+    commitRoles: {
+      sourceSha: rootBundle ? rootBundle.commit : gitCommit(),
+      sourceShaNote: 'the commit whose tracked tree was packed into these artifacts; it carries the F8 packing fix and its regression gate',
+      deliveryNote: 'release/ is excluded from the source bundle, so the metadata commit that stores these numbers does not change any artifact digest — a file cannot contain the hash of the commit that contains it',
+      artifactDigests: 'see artifacts[].sha256 and CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`',
+    },
     product: repoTarball.name,
     version: repoTarball.version,
     licence: repoTarball.license || null,
