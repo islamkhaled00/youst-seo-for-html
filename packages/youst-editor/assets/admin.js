@@ -38,6 +38,9 @@
       revisionScope: 'الصفحات المفحوصة', revisionWindowOff: 'التواريخ غير متاحة في هذا المخزن — العدد إجمالي',
       pageSample: 'عينة من الصفحات', url: 'الرابط', title: 'العنوان', state: 'الحالة',
       assessment: 'الفحص', good: 'جيد', bad: 'سيئ', notAnalysed: 'غير محللة', analysedShort: 'محللة',
+      unavailable: 'غير متاح', na: 'لا ينطبق', keyphrase: 'عبارة مفتاحية', assessId: 'معرّف الفحص',
+      statesBreakdown: 'توزيع الحالات', calendarNote: 'التواريخ بالتقويم الميلادي',
+      openInEditor: 'افتح في المحرّر', editor: 'المحرّر', coverage: 'الصفحات ذات درجة',
       name: 'الاسم', baseUrl: 'الرابط الأساسي', sep: 'الفاصل', defaults: 'الحقول الافتراضية',
       templates: 'القوالب', none: '—', capabilities: 'الصلاحيات', canAnalyse: 'تحليل', canRead: 'قراءة',
       bulkTitle: 'تحليل دفعي', bulkRun: 'تحليل المحدد', bulkCancel: 'إلغاء',
@@ -69,6 +72,9 @@
       revisionScope: 'Pages scanned', revisionWindowOff: 'This store exposes no timestamps — the count is the total',
       pageSample: 'Page sample', url: 'URL', title: 'Title', state: 'State',
       assessment: 'Assessment', good: 'Good', bad: 'Bad', notAnalysed: 'not analysed', analysedShort: 'analysed',
+      unavailable: 'unavailable', na: 'not applicable', keyphrase: 'keyphrase', assessId: 'assessment id',
+      statesBreakdown: 'States', calendarNote: 'Dates use the Gregorian calendar',
+      openInEditor: 'Open in the editor', editor: 'Editor', coverage: 'Pages with a score',
       name: 'Name', baseUrl: 'Base URL', sep: 'Separator', defaults: 'Default fields',
       templates: 'Templates', none: '—', capabilities: 'Capabilities', canAnalyse: 'analyse', canRead: 'read',
       bulkTitle: 'Bulk analysis', bulkRun: 'Analyse selected', bulkCancel: 'Cancel',
@@ -108,7 +114,8 @@
     q: '', status: '',
     detail: null,
     selection: {},
-    job: null
+    job: null,
+    hint: ''
   };
 
   /* ------------------------------------------------------------------ helpers */
@@ -121,18 +128,55 @@
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
   function ratingOf(score) {
     var n = num(score);
-    if (n === null) return 'none';
+    if (n === null) return 'unavailable';
     return n >= 75 ? 'good' : n >= 50 ? 'ok' : 'bad';
   }
-  function scoreText(score) { var n = num(score); return n === null ? text('none') : String(Math.round(n)); }
+  function scoreText(score) {
+    var n = num(score);
+    return n === null ? text('unavailable') : String(Math.round(n));
+  }
+  /** Gregorian dates with Latin digits in both languages: an Arabic UI must not switch to Hijri. */
   function when(iso) {
     if (!iso) return text('never');
     var d = new Date(iso);
     if (isNaN(d.getTime())) return text('none');
     try {
-      return new Intl.DateTimeFormat(state.lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(d);
-    } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' '); }
+      return new Intl.DateTimeFormat(state.lang === 'ar' ? 'ar-EG' : 'en-GB', {
+        calendar: 'gregory', numberingSystem: 'latn', dateStyle: 'medium', timeStyle: 'short'
+      }).format(d);
+    } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'; }
   }
+  /** The assessment ids the API returns, named for the reader; the raw id stays visible next to it. */
+  var ASSESS_NAMES = {
+    ar: {
+      title: 'عنوان SEO', description: 'وصف الميتا', contentLength: 'طول المحتوى', h1: 'عنوان H1',
+      emptyHeadings: 'عناوين فارغة', images: 'الصور والنصوص البديلة', links: 'الروابط',
+      readability: 'قابلية القراءة', siteWideChecks: 'فحوص مستوى الموقع', keyphraseDistribution: 'توزيع العبارة'
+    },
+    en: {
+      title: 'SEO title', description: 'Meta description', contentLength: 'Content length', h1: 'H1 heading',
+      emptyHeadings: 'Empty headings', images: 'Images and alt text', links: 'Links',
+      readability: 'Readability', siteWideChecks: 'Site-wide checks', keyphraseDistribution: 'Keyphrase distribution'
+    }
+  };
+  function assessName(id) {
+    var table = ASSESS_NAMES[state.lang] || ASSESS_NAMES.en;
+    var base = String(id || '');
+    if (base.indexOf('keyphrase:') === 0) return table.keyphrase || 'keyphrase';
+    return table[base] || base;
+  }
+  function isKeyphraseId(id) { return String(id || '').indexOf('keyphrase:') === 0; }
+  /** Group the API's state counters into the four buckets the UI talks about. */
+  function groupedStates(states) {
+    var s = states || {};
+    return {
+      good: (s.good || 0) + (s.even || 0),
+      ok: (s.ok || 0) + (s.uneven || 0) + (s.concentrated || 0) + (s.duplicate || 0),
+      bad: (s.bad || 0) + (s.missing || 0) + (s.overused || 0),
+      na: (s.needs_site || 0) + (s.not_applicable || 0) + (s.unsupported || 0)
+    };
+  }
+
   function statusPill(status) {
     var key = status === 'ok' || status === 'partial' || status === 'stale' || status === 'empty' ? status : 'empty';
     return '<span class="ya-pill" data-state="' + key + '">' + esc(text(key)) + '</span>';
@@ -188,6 +232,7 @@
       + '<a class="ya-logo" href="/admin"><b>Y</b><span>' + esc(text('brand')) + '<small>' + esc(text('tagline')) + '</small></span></a>'
       + '<span class="ya-grow"></span>'
       + who
+      + '<a class="ya-btn ya-small ya-link" href="/editor?lang=' + esc(state.lang) + '">' + esc(text('editor')) + '</a>'
       + '<div class="ya-lang" role="group" aria-label="' + esc(text('langLabel')) + '">'
       + '<button type="button" data-action="lang" data-lang="ar" aria-pressed="' + (state.lang === 'ar') + '">العربية</button>'
       + '<button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button>'
@@ -268,6 +313,7 @@
       + '<button type="button" class="ya-btn" data-action="reload">' + esc(text('refresh')) + '</button>'
       + '</div>'
       + '<div class="ya-count">' + summary + '</div>'
+      + (state.hint ? '<p class="ya-hint" role="status">' + esc(state.hint) + '</p>' : '')
       + body
       + (state.sites.length ? '<div class="ya-count ya-pager">'
         + '<span>' + esc(from) + '–' + esc(to) + ' ' + esc(text('of')) + ' ' + esc(state.total) + '</span>'
@@ -298,6 +344,7 @@
       + metric('seo', scoreText(site.scores && site.scores.seo), ratingOf(site.scores && site.scores.seo))
       + metric('issues', site.issues ? site.issues.bad : 0, (site.issues && site.issues.bad) ? 'bad' : 'good')
       + '</div>'
+      + statesRow(site.states)
       + '<div class="ya-meta">'
       + '<span>' + esc(text('analysed')) + ': <b>' + esc((site.pages && site.pages.analysed) || 0) + '/' + esc((site.pages && site.pages.total) || 0) + '</b></span>'
       + '<span>' + esc(text('readability')) + ': <b>' + esc(scoreText(site.scores && site.scores.readability)) + '</b></span>'
@@ -313,6 +360,18 @@
   function metric(label, value, rating) {
     return '<div class="ya-metric" data-rating="' + esc(rating || 'none') + '">'
       + '<div class="ya-n">' + esc(value) + '</div><div class="ya-l">' + esc(text(label)) + '</div></div>';
+  }
+
+  /** The site's assessment states, grouped the way the editor groups them (good / ok / bad / N-A). */
+  function statesRow(states) {
+    if (!states) return '';
+    var g = groupedStates(states);
+    return '<div class="ya-states" aria-label="' + esc(text('statesBreakdown')) + '">'
+      + '<span class="ya-state-chip" data-rating="good">' + esc(text('good')) + ' <b>' + esc(g.good) + '</b></span>'
+      + '<span class="ya-state-chip" data-rating="ok">' + esc(text('ok')) + ' <b>' + esc(g.ok) + '</b></span>'
+      + '<span class="ya-state-chip" data-rating="bad">' + esc(text('bad')) + ' <b>' + esc(g.bad) + '</b></span>'
+      + '<span class="ya-state-chip" data-rating="na">' + esc(text('na')) + ' <b>' + esc(g.na) + '</b></span>'
+      + '</div>';
   }
 
   function allSelected() {
@@ -339,19 +398,18 @@
       + '<button type="button" class="ya-btn ya-primary" data-action="run"' + (job && job.running ? ' disabled' : '') + '>'
       + esc(text('bulkRun')) + '</button>'
       + (job && job.running ? '<button type="button" class="ya-btn" data-action="cancel">' + esc(text('bulkCancel')) + '</button>' : '')
-      + '<div class="ya-bar" id="ya-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + percent + '"><span></span></div>'
+      + '<progress class="ya-progress" id="ya-bar" max="100" value="' + percent + '" aria-label="' + esc(text('bulkTitle')) + '"></progress>'
       + '<span class="ya-small" id="ya-progress" aria-live="polite">' + esc(label) + '</span>'
       + '</div>';
   }
 
   function updateProgressNode() {
     var bar = root.querySelector('#ya-bar');
-    var fill = bar && bar.querySelector('span');
     var job = state.job;
-    if (fill && job) {
+    if (bar && job) {
       var percent = job.expected ? Math.min(100, Math.round((job.analysed / job.expected) * 100)) : 0;
-      fill.style.setProperty('inline-size', percent + '%');
-      bar.setAttribute('aria-valuenow', String(percent));
+      bar.value = percent;                                        // native <progress>: no inline styles
+      bar.setAttribute('aria-valuetext', percent + '%');
     }
     var label = root.querySelector('#ya-progress');
     if (label && job) {
@@ -377,12 +435,15 @@
       + metric('analysed', (d.pages ? d.pages.analysed : 0) + '/' + (d.pages ? d.pages.total : 0), 'none')
       + metric('seo', scoreText(d.scores && d.scores.seo), ratingOf(d.scores && d.scores.seo))
       + '</div>'
+      + statesRow(d.states)
       + '<dl class="ya-kv ya-kv-spaced">'
-      + '<dt>' + esc(text('readability')) + '</dt><dd>' + esc(scoreText(d.scores && d.scores.readability)) + '</dd>'
+      + '<dt>' + esc(text('readability')) + '</dt><dd>' + esc(scoreText(d.scores && d.scores.readability))
+      + (d.scores && num(d.scores.readabilityPages) != null ? ' · ' + esc(text('coverage')) + ': ' + esc(d.scores.readabilityPages) + '/' + esc(d.pages ? d.pages.total : 0) : '') + '</dd>'
       + '<dt>' + esc(text('issues')) + '</dt><dd>' + esc((d.issues && d.issues.bad) || 0) + ' ' + esc(text('bad'))
       + ' · ' + esc((d.issues && d.issues.ok) || 0) + ' ' + esc(text('ok'))
       + ' · ' + esc((d.issues && d.issues.good) || 0) + ' ' + esc(text('good')) + '</dd>'
       + '<dt>' + esc(text('lastAnalysed')) + '</dt><dd>' + esc(when(d.lastAnalysedAt)) + '</dd>'
+      + '<dt>' + esc(text('calendarNote')) + '</dt><dd class="ya-muted ya-small">' + esc(when(d.generatedAt)) + '</dd>'
       + '<dt>' + esc(text('capabilities')) + '</dt><dd>' + esc(text('canRead')) + ': ' + (caps.read ? '✓' : '✗')
       + ' · ' + esc(text('canAnalyse')) + ': ' + (caps.analyse ? '✓' : '✗') + '</dd>'
       + '</dl></div></section>';
@@ -406,7 +467,10 @@
       + '</div></section>';
 
     var healthRows = (health.assessments || []).slice(0, 40).map(function (row) {
-      return '<tr><td class="ya-id">' + esc(row.id) + '</td>'
+      return '<tr><td class="ya-id-cell"><span class="ya-assess-name">' + esc(assessName(row.id)) + '</span>'
+        + '<code class="ya-assess-id">' + esc(isKeyphraseId(row.id) ? text('keyphrase') : row.id) + '</code>'
+        + (isKeyphraseId(row.id) ? '<span class="ya-assess-kp">' + esc(String(row.id).replace(/^keyphrase:/, '')) + '</span>' : '')
+        + '</td>'
         + '<td class="ya-num ya-bad">' + esc(row.bad) + '</td>'
         + '<td class="ya-num ya-ok">' + esc(row.ok) + '</td>'
         + '<td class="ya-num ya-good">' + esc(row.good) + '</td>'
@@ -424,11 +488,16 @@
       + '</div></section>';
 
     var pageRows = (d.pageRows || []).map(function (p) {
-      return '<tr><td class="ya-url">' + esc(p.url || text('none')) + '</td>'
-        + '<td>' + esc(p.title || text('none')) + '</td>'
-        + '<td class="ya-num">' + esc(scoreText(p.seo)) + '</td>'
-        + '<td class="ya-num">' + esc(scoreText(p.readability)) + '</td>'
-        + '<td>' + (p.stale ? '<span class="ya-pill" data-state="stale">' + esc(text('stale')) + '</span>'
+      var editorHref = '/editor?lang=' + encodeURIComponent(state.lang)
+        + (d.site && d.site.id ? '&site=' + encodeURIComponent(d.site.id) : '')
+        + (p.id ? '&page=' + encodeURIComponent(p.id) : '');
+      return '<tr>'
+        + '<td data-label="' + esc(text('url')) + '" class="ya-url">' + esc(p.url || text('none'))
+        + ' <a class="ya-link ya-small" href="' + esc(editorHref) + '">' + esc(text('openInEditor')) + '</a></td>'
+        + '<td data-label="' + esc(text('title')) + '">' + esc(p.title || text('none')) + '</td>'
+        + '<td data-label="' + esc(text('seo')) + '" class="ya-num">' + esc(scoreText(p.seo !== undefined ? p.seo : null)) + '</td>'
+        + '<td data-label="' + esc(text('readability')) + '" class="ya-num">' + esc(scoreText(p.readability !== undefined ? p.readability : null)) + '</td>'
+        + '<td data-label="' + esc(text('state')) + '">' + (p.stale ? '<span class="ya-pill" data-state="stale">' + esc(text('stale')) + '</span>'
           : p.analysed ? '<span class="ya-pill" data-state="ok">' + esc(text('analysedShort')) + '</span>'
             : '<span class="ya-pill" data-state="empty">' + esc(text('notAnalysed')) + '</span>') + '</td></tr>';
     }).join('');
@@ -437,7 +506,7 @@
       + '<span class="ya-small ya-muted">' + esc(d.pageRowCount || 0) + ' / ' + esc(d.pages ? d.pages.total : 0) + '</span></header>'
       + '<div class="ya-body">'
       + (pageRows
-        ? '<div class="ya-scroll"><table class="ya-table"><thead><tr>'
+        ? '<div class="ya-scroll"><table class="ya-table ya-table-cards"><thead><tr>'
           + '<th>' + esc(text('url')) + '</th><th>' + esc(text('title')) + '</th><th>' + esc(text('seo')) + '</th><th>' + esc(text('readability')) + '</th><th>' + esc(text('state')) + '</th>'
           + '</tr></thead><tbody>' + pageRows + '</tbody></table></div>'
         : '<p class="ya-note">' + esc(text('emptySiteHint')) + '</p>')
@@ -447,6 +516,7 @@
       + '<button type="button" class="ya-btn ya-small" data-action="back">← ' + esc(text('back')) + '</button>'
       + '<div><h1>' + esc((d.site && d.site.name) || text('none')) + '</h1><div class="ya-url">' + esc((d.site && d.site.baseUrl) || '') + '</div></div>'
       + '<span class="ya-grow"></span>'
+      + (d.site && d.site.id ? '<a class="ya-btn ya-small ya-link" href="/editor?lang=' + esc(state.lang) + '&site=' + esc(d.site.id) + '">' + esc(text('openInEditor')) + '</a>' : '')
       + (caps.analyse ? '<button type="button" class="ya-btn ya-primary" data-action="analyse" data-id="' + esc(d.site && d.site.id) + '">' + esc(text('analyse')) + '</button>' : '')
       + '</div>'
       + '<div class="ya-panels">' + overview + settingsPanel + revisionsPanel + healthPanel + pagesPanel + '</div>'
@@ -606,7 +676,8 @@
     if (action === 'analyse') { analyse([id]); return; }
     if (action === 'run') {
       var ids = selectedIds();
-      if (!ids.length) { alert(text('selectHint')); return; }
+      if (!ids.length) { state.hint = text('selectHint'); render(); return; }
+      state.hint = '';
       analyse(ids);
       return;
     }
