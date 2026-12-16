@@ -18,8 +18,12 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAboutRouteImport } from './routes/_authenticated/about'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated/content'
 import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated/editor'
+import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
+import { Route as AuthenticatedGoogleRouteImport } from './routes/_authenticated/google'
+import { Route as AuthenticatedIndexnowRouteImport } from './routes/_authenticated/indexnow'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
+import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
 import { Route as AuthenticatedSchemaRouteImport } from './routes/_authenticated/schema'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -74,6 +78,21 @@ const AuthenticatedEditorRoute = AuthenticatedEditorRouteImport.update({
   path: '/editor',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedGithubRoute = AuthenticatedGithubRouteImport.update({
+  id: '/github',
+  path: '/github',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedGoogleRoute = AuthenticatedGoogleRouteImport.update({
+  id: '/google',
+  path: '/google',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedIndexnowRoute = AuthenticatedIndexnowRouteImport.update({
+  id: '/indexnow',
+  path: '/indexnow',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedIntegrationsRoute =
   AuthenticatedIntegrationsRouteImport.update({
     id: '/integrations',
@@ -83,6 +102,11 @@ const AuthenticatedIntegrationsRoute =
 const AuthenticatedLinksRoute = AuthenticatedLinksRouteImport.update({
   id: '/links',
   path: '/links',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRevisionsRoute = AuthenticatedRevisionsRouteImport.update({
@@ -143,8 +167,12 @@ export interface FileRoutesByFullPath {
   '/about': typeof AuthenticatedAboutRoute
   '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
+  '/github': typeof AuthenticatedGithubRoute
+  '/google': typeof AuthenticatedGoogleRoute
+  '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -163,8 +191,12 @@ export interface FileRoutesByTo {
   '/about': typeof AuthenticatedAboutRoute
   '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
+  '/github': typeof AuthenticatedGithubRoute
+  '/google': typeof AuthenticatedGoogleRoute
+  '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+  '/reports': typeof AuthenticatedReportsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -186,8 +218,12 @@ export interface FileRoutesById {
   '/_authenticated/about': typeof AuthenticatedAboutRoute
   '/_authenticated/content': typeof AuthenticatedContentRoute
   '/_authenticated/editor': typeof AuthenticatedEditorRoute
+  '/_authenticated/github': typeof AuthenticatedGithubRoute
+  '/_authenticated/google': typeof AuthenticatedGoogleRoute
+  '/_authenticated/indexnow': typeof AuthenticatedIndexnowRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
+  '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
   '/_authenticated/schema': typeof AuthenticatedSchemaRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -210,8 +246,12 @@ export interface FileRouteTypes {
     | '/about'
     | '/content'
     | '/editor'
+    | '/github'
+    | '/google'
+    | '/indexnow'
     | '/integrations'
     | '/links'
+    | '/reports'
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -230,8 +270,12 @@ export interface FileRouteTypes {
     | '/about'
     | '/content'
     | '/editor'
+    | '/github'
+    | '/google'
+    | '/indexnow'
     | '/integrations'
     | '/links'
+    | '/reports'
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -252,8 +296,12 @@ export interface FileRouteTypes {
     | '/_authenticated/about'
     | '/_authenticated/content'
     | '/_authenticated/editor'
+    | '/_authenticated/github'
+    | '/_authenticated/google'
+    | '/_authenticated/indexnow'
     | '/_authenticated/integrations'
     | '/_authenticated/links'
+    | '/_authenticated/reports'
     | '/_authenticated/revisions'
     | '/_authenticated/schema'
     | '/_authenticated/settings'
@@ -339,6 +387,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEditorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/github': {
+      id: '/_authenticated/github'
+      path: '/github'
+      fullPath: '/github'
+      preLoaderRoute: typeof AuthenticatedGithubRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/google': {
+      id: '/_authenticated/google'
+      path: '/google'
+      fullPath: '/google'
+      preLoaderRoute: typeof AuthenticatedGoogleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/indexnow': {
+      id: '/_authenticated/indexnow'
+      path: '/indexnow'
+      fullPath: '/indexnow'
+      preLoaderRoute: typeof AuthenticatedIndexnowRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/integrations': {
       id: '/_authenticated/integrations'
       path: '/integrations'
@@ -351,6 +420,13 @@ declare module '@tanstack/react-router' {
       path: '/links'
       fullPath: '/links'
       preLoaderRoute: typeof AuthenticatedLinksRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reports': {
+      id: '/_authenticated/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AuthenticatedReportsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/revisions': {
@@ -423,8 +499,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAboutRoute: typeof AuthenticatedAboutRoute
   AuthenticatedContentRoute: typeof AuthenticatedContentRoute
   AuthenticatedEditorRoute: typeof AuthenticatedEditorRoute
+  AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
+  AuthenticatedGoogleRoute: typeof AuthenticatedGoogleRoute
+  AuthenticatedIndexnowRoute: typeof AuthenticatedIndexnowRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
+  AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
   AuthenticatedSchemaRoute: typeof AuthenticatedSchemaRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -441,8 +521,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAboutRoute: AuthenticatedAboutRoute,
   AuthenticatedContentRoute: AuthenticatedContentRoute,
   AuthenticatedEditorRoute: AuthenticatedEditorRoute,
+  AuthenticatedGithubRoute: AuthenticatedGithubRoute,
+  AuthenticatedGoogleRoute: AuthenticatedGoogleRoute,
+  AuthenticatedIndexnowRoute: AuthenticatedIndexnowRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
+  AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
   AuthenticatedSchemaRoute: AuthenticatedSchemaRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
