@@ -7,6 +7,7 @@ A real-browser acceptance suite for the RankMadar dashboard and the product's ed
 ```bash
 cd dashboard
 npm ci                                   # once
+npx playwright install chromium          # once per machine (the version npm resolves)
 npx playwright test                      # or: npm run test:acceptance
 ```
 
