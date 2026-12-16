@@ -1,0 +1,84 @@
+{
+  "baseUrl": "http://127.0.0.1:4395",
+  "capturedAt": "2026-12-16T18:10:19.320Z",
+  "files": [
+    {
+      "name": "00-login",
+      "status": 200,
+      "bytes": 320,
+      "file": "docs\\ui-evidence\\technical\\api\\00-login.json"
+    },
+    {
+      "name": "01-technical-anonymous",
+      "status": 401,
+      "bytes": 140,
+      "file": "docs\\ui-evidence\\technical\\api\\01-technical-anonymous.json"
+    },
+    {
+      "name": "02-technical-nile-plastics",
+      "status": 200,
+      "bytes": 29344,
+      "file": "docs\\ui-evidence\\technical\\api\\02-technical-nile-plastics.json"
+    },
+    {
+      "name": "02-technical-delta-packaging",
+      "status": 200,
+      "bytes": 12002,
+      "file": "docs\\ui-evidence\\technical\\api\\02-technical-delta-packaging.json"
+    },
+    {
+      "name": "03-sitemap-structure-nile-plastics",
+      "status": 200,
+      "bytes": 743,
+      "file": "docs\\ui-evidence\\technical\\api\\03-sitemap-structure-nile-plastics.json"
+    },
+    {
+      "name": "04-robots-settings-nile-plastics",
+      "status": 200,
+      "bytes": 504,
+      "file": "docs\\ui-evidence\\technical\\api\\04-robots-settings-nile-plastics.json"
+    },
+    {
+      "name": "03-sitemap-structure-delta-packaging",
+      "status": 200,
+      "bytes": 266,
+      "file": "docs\\ui-evidence\\technical\\api\\03-sitemap-structure-delta-packaging.json"
+    },
+    {
+      "name": "04-robots-settings-delta-packaging",
+      "status": 200,
+      "bytes": 512,
+      "file": "docs\\ui-evidence\\technical\\api\\04-robots-settings-delta-packaging.json"
+    },
+    {
+      "name": "05-sitemap-xml-nile-plastics",
+      "status": 200,
+      "bytes": 110,
+      "file": "docs\\ui-evidence\\technical\\api\\05-sitemap-xml-nile-plastics.txt"
+    },
+    {
+      "name": "06-robots-txt-nile-plastics",
+      "status": 200,
+      "bytes": 157,
+      "file": "docs\\ui-evidence\\technical\\api\\06-robots-txt-nile-plastics.txt"
+    },
+    {
+      "name": "05-sitemap-xml-delta-packaging",
+      "status": 200,
+      "bytes": 331,
+      "file": "docs\\ui-evidence\\technical\\api\\05-sitemap-xml-delta-packaging.txt"
+    },
+    {
+      "name": "06-robots-txt-delta-packaging",
+      "status": 200,
+      "bytes": 161,
+      "file": "docs\\ui-evidence\\technical\\api\\06-robots-txt-delta-packaging.txt"
+    },
+    {
+      "name": "07-sitemap-no-base-url",
+      "status": 200,
+      "bytes": 110,
+      "file": "docs\\ui-evidence\\technical\\api\\07-sitemap-no-base-url.txt"
+    }
+  ]
+}

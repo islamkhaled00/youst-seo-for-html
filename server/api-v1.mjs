@@ -11,6 +11,9 @@
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/youst-auth/src/mailer.mjs';
 import { resolveMetadata } from '@youst/store';
+import { validateLd } from '../packages/youst-core/src/lib/schema-validate.mjs';
+import { validateHreflang } from '../packages/youst-core/src/lib/content-intel.mjs';
+import { isNoindex } from '../packages/youst-integrations/src/sitemaps.mjs';
 // Pure localisation hint (no assessment code): the editor's own wording for a check id.
 import i18n from '../packages/youst-core/src/engine/i18n.js';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
@@ -879,6 +882,71 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     };
   });
 
+  /**
+   * GET /websites/:wid/technical — one technical row per STORED page.
+   *
+   * Read-only adapter (session UI-1). It is not a second analyser: every value is read from the
+   * stored page record. The only three things added here are
+   *   • the length of the stored title/description strings (a measurement, not a verdict),
+   *   • the engine's own JSON-LD validator over the block stored on the record,
+   *   • the engine's own hreflang validator over the list stored on the record.
+   * Nothing is fetched and nothing is scored. A field the record does not carry is answered as
+   * `null`/`stored: false` with the reason in `limitations` — never as a zero.
+   *
+   * Documented in docs/UI-TECHNICAL.md §3.
+   */
+  add('GET', 'websites/:wid/technical', 'metadata.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
+    const limit = pageNum(ctx.url.searchParams.get('limit'), 500);
+    const out = selectCapable()
+      ? (tenantCapable()
+        ? await store.selectPagesTenant(orgIdsOf(ctx), p.wid, { limit })
+        : await store.selectPages(p.wid, { limit }))
+      : legacyListPages(p.wid, { limit });
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    // Same precedence as the document builders (`integrations.mjs → baseUrlFor`): the website
+    // record's own baseUrl, then the settings, so this row and /sitemap.xml agree on the origin.
+    const resolveSite = Object.assign({}, settings, {
+      name: settings.name || siteRec.name || '',
+      baseUrl: siteRec.baseUrl || settings.baseUrl || '',
+    });
+    const rows = out.rows.map((rec) => technicalRow(rec, resolveSite));
+    // Counted from the rows that were returned, so a truncated window cannot inflate a total.
+    const summary = {
+      pages: rows.length,
+      withCanonical: rows.filter((r) => !!r.canonical.value).length,
+      withRobots: rows.filter((r) => !!r.robots.value).length,
+      withHreflang: rows.filter((r) => r.hreflang.count > 0).length,
+      withJsonLd: rows.filter((r) => r.jsonLd.stored).length,
+      jsonLdWithIssues: rows.filter((r) => r.jsonLd.stored && !r.jsonLd.valid).length,
+      analysed: rows.filter((r) => !!r.analysis).length,
+      stale: rows.filter((r) => r.stale).length,
+    };
+    return {
+      websiteId: p.wid,
+      baseUrl: resolveSite.baseUrl || null,
+      total: out.total,
+      count: rows.length,
+      hasMore: !!out.hasMore,
+      summary,
+      rows,
+      time: { standard: 'ISO-8601', zone: 'UTC' },
+      sources: {
+        record: 'stored page record: url, title, description, canonical, robots, hreflang, schema, analysis',
+        jsonLd: 'packages/youst-core/src/lib/schema-validate.mjs → validateLd()',
+        hreflang: 'packages/youst-core/src/lib/content-intel.mjs → validateHreflang()',
+        scores: 'the stored analysis written by POST /websites/:wid/pages/:pid/analysis',
+      },
+      limitations: [
+        'nothing is fetched: the stored body is text, so a JSON-LD block that exists only in the site\'s HTML file is not visible here — only a block stored on the record',
+        'hreflang languages/regions are not matched against an ISO registry: only structure is reported (missing url, duplicate pair, missing self-reference)',
+        'title and description lengths are string lengths, not pixel widths',
+        'breadcrumbs are not a field of the stored record, so no breadcrumb row is produced',
+      ],
+      generatedAt: new Date().toISOString(),
+    };
+  });
+
   add('GET', 'websites/:wid/pages/:pid/revisions', 'revision.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'revision.read');
     const rec = tenantCapable()
@@ -1135,6 +1203,75 @@ function summary(r) {
     createdAt: isoUtc(r.createdAt),
     modifiedAt: isoUtc(r.modifiedAt),
     analyzedAt: isoUtc(r.analysis && r.analysis.at),
+  };
+}
+
+/**
+ * One technical row per stored page, for GET /websites/:wid/technical.
+ *
+ * `resolved` is the product's own resolver (`resolveMetadata`), so the canonical/robots values and
+ * their provenance are the same ones the adapters emit — the row never re-derives precedence.
+ */
+function technicalRow(rec, resolveSite) {
+  const resolved = resolveMetadata(rec, resolveSite, {});
+  const title = typeof rec.title === 'string' ? rec.title : '';
+  const description = typeof rec.description === 'string' ? rec.description : '';
+  const schemaBlock = rec.schema && typeof rec.schema === 'object' ? rec.schema : null;
+  // The engine's validator wants the <script> element it would have seen. Serialising the stored
+  // block into that element runs the SAME REQUIRED-property table — no second rulebook here.
+  const jsonLd = schemaBlock
+    ? validateLd('<script type="application/ld+json">' + JSON.stringify(schemaBlock) + '</script>')
+    : null;
+  const hreflangEntries = Array.isArray(rec.hreflang) ? rec.hreflang : [];
+  const hreflang = validateHreflang(hreflangEntries, { selfUrl: rec.url || '', pageLang: rec.locale || '' });
+  const analysis = rec.analysis && typeof rec.analysis === 'object' ? rec.analysis : null;
+  const packChecks = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({
+    id: r.id,
+    rating: r.rating || null,
+    score: typeof r.score === 'number' ? r.score : null,
+    hasScore: r.hasScore !== false,
+    state: r.state || null,
+    text: typeof r.text === 'string' ? r.text : null,
+    source: r.source || null,
+  }));
+  return {
+    id: rec.id,
+    url: rec.url || null,
+    status: rec.status || null,
+    version: rec.version == null ? null : rec.version,
+    contentType: rec.contentType || 'page',
+    locale: rec.locale || null,
+    modifiedAt: isoUtc(rec.modifiedAt),
+    analyzedAt: isoUtc(analysis && analysis.at),
+    stale: rec.analysisStale === true || !analysis,
+    title: { value: rec.title == null ? null : String(rec.title), length: title.length },
+    description: { value: rec.description == null ? null : String(rec.description), length: description.length },
+    canonical: { value: resolved.canonical.value, state: resolved.canonical.state, from: resolved.canonical.from, stored: rec.canonical == null ? null : String(rec.canonical) },
+    robots: { value: resolved.robots.value, state: resolved.robots.state, from: resolved.robots.from, noindex: isNoindex(rec) },
+    hreflang: {
+      count: hreflang.entries.length,
+      state: hreflang.state,
+      ok: hreflang.ok,
+      problems: hreflang.problems,
+      entries: hreflang.entries,
+      findings: hreflang.findings.map((f) => ({ id: f.id, state: f.state, detail: f.detail, count: f.count })),
+    },
+    jsonLd: jsonLd
+      ? { stored: true, blocks: jsonLd.blocks, nodes: jsonLd.nodes, types: jsonLd.types, issues: jsonLd.issues, valid: jsonLd.valid }
+      : { stored: false },
+    analysis: analysis
+      ? {
+        language: analysis.language || null,
+        engine: analysis.engine || null,
+        scores: {
+          seo: analysis.scores && typeof analysis.scores.seo === 'number' ? analysis.scores.seo : null,
+          readability: analysis.scores && typeof analysis.scores.readability === 'number' ? analysis.scores.readability : null,
+        },
+        scoring: analysis.scoring || null,
+        seo: packChecks(analysis.seo),
+        readability: packChecks(analysis.readability),
+      }
+      : null,
   };
 }
 
