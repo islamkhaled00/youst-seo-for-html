@@ -1,0 +1,3 @@
+# Playwright's per-test output (traces, failure screenshots). The committed evidence lives in
+# docs/ui-evidence/acceptance/ instead.
+.artifacts/
