@@ -10,8 +10,8 @@
  *
  * If `pg` is missing, `open()` fails with ENODEP — it never pretends to work.
  */
-import { BaseStore } from './base-store.mjs';
-import { SCHEMA_VERSION } from './schema.mjs';
+import { BaseStore, normalisePageQuery, pageSortSql } from './base-store.mjs';
+import { SCHEMA_VERSION, pageIdFor } from './schema.mjs';
 
 export const PG_DDL = `
 CREATE TABLE IF NOT EXISTS youst_meta (
@@ -126,6 +126,10 @@ export class PostgresStore extends BaseStore {
     this.state = {
       schemaVersion: (m.schemaVersion && m.schemaVersion.v) || SCHEMA_VERSION,
       site: Object.assign({ id: 'site', name: '', baseUrl: '', defaults: {}, templates: {} }, m.site || {}),
+      // The website registry lives in `youst_meta` on purpose: the table already exists, is granted
+      // to the runtime role and carries no tenant column, so registering a website needs no DDL and
+      // no migration that this adapter would have to run with elevated rights.
+      websites: (m.websites && m.websites.v) || {},
       pages: {}, revisions: [], urls: {},
     };
     const pages = await pool.query('SELECT id, record FROM youst_pages');
@@ -269,6 +273,129 @@ export class PostgresStore extends BaseStore {
     });
   }
 
+  /* ---- page selection: search + pagination (the query behind GET /websites/:wid/pages) ---- */
+
+  /** WHERE clause + params for a page query. Built once, used by the count and the page read. */
+  _pageQuerySql(q, websiteId, startIndex = 1) {
+    const where = [];
+    const params = [];
+    let i = startIndex;
+    if (websiteId) { where.push('website_id = $' + i++); params.push(websiteId); }
+    if (q.contentType) { where.push("coalesce(record->>'contentType','page') = $" + i++); params.push(q.contentType); }
+    if (q.wantStatus && q.wantStatus !== 'all') { where.push("lower(coalesce(record->>'status','')) = $" + i++); params.push(q.wantStatus); }
+    if (q.wantStale !== null) {
+      where.push("(coalesce(record->>'analysisStale','false') = 'true') = $" + i++);
+      params.push(q.wantStale);
+    }
+    if (q.needle) {
+      // One parameter, five columns: a page matches the search box if any of its identifying fields
+      // contains the needle — the same fields (and the same case-insensitivity) as the JSON store.
+      const like = '%' + q.needle.replace(/[\\%_]/g, (m) => '\\' + m) + '%';
+      where.push('(' + ['url', 'title', 'description', 'keyphrase', 'slug']
+        .map((f) => "coalesce(record->>'" + f + "','') ILIKE $" + i).join(' OR ') + ')');
+      params.push(like);
+      i++;
+    }
+    return { clause: where.length ? 'WHERE ' + where.join(' AND ') : '', params, next: i };
+  }
+
+  async _selectPages(client, websiteId, opts = {}) {
+    const q = normalisePageQuery(opts);
+    const { clause, params, next } = this._pageQuerySql(q, websiteId);
+    const sort = pageSortSql(q.sort);
+    const count = await client.query('SELECT count(*)::int AS n FROM youst_pages ' + clause, params);
+    const rows = await client.query(
+      'SELECT id, website_id, record FROM youst_pages ' + clause
+      + ' ORDER BY ' + sort.expr + ' ' + sort.dir + ', id ASC LIMIT $' + next + ' OFFSET $' + (next + 1),
+      params.concat([q.lim, q.off]));
+    const total = Number(count.rows[0].n);
+    return {
+      rows: rows.rows.map((x) => Object.assign({}, x.record, { id: x.id, websiteId: x.website_id })),
+      total, limit: q.lim, offset: q.off,
+      hasMore: q.off + rows.rows.length < total,
+      websiteId, search: q.needle, sort: q.sort,
+    };
+  }
+
+  /** Unscoped read: for CLI/ops use. The API always takes the tenant-scoped entry point below. */
+  async selectPages(websiteId, opts = {}) {
+    return this._selectPages(await this._pg(), websiteId, opts);
+  }
+
+  /** Tenant-scoped read: RLS filters every row by the caller's organization set. */
+  async selectPagesTenant(orgIds, websiteId, opts = {}) {
+    return this.withTenant(orgIds, (c) => this._selectPages(c, websiteId, opts));
+  }
+
+  /**
+   * Legacy adoption on PostgreSQL.
+   *
+   * An unscoped UPDATE would match nothing under row-level security and look like success, so an
+   * organization scope is REQUIRED: the caller passes `orgIds` (the CLI: `--org <orgId>`). The whole
+   * move runs in one tenant transaction, and the in-memory cache is reloaded only after COMMIT so it
+   * cannot keep the old ids alive.
+   */
+  async adoptOrphanPages({ websiteId, from = null, dryRun = false, actor = 'adoption', orgIds = null } = {}) {
+    const ids = (orgIds || []).filter((x) => typeof x === 'string' && x);
+    if (!ids.length) {
+      throw Object.assign(
+        new Error('ENOTENANT: PostgreSQL adoption must name an organization (pass --org <orgId>). '
+          + 'youst_pages and youst_revisions are protected by row-level security, so an unscoped '
+          + 'update would silently match nothing.'),
+        { code: 'ENOTENANT' },
+      );
+    }
+    const target = await this.getWebsite(websiteId);
+    if (!target) throw Object.assign(new Error('EWEBSITENOTFOUND: cannot adopt into unregistered website ' + JSON.stringify(websiteId)), { code: 'EWEBSITENOTFOUND' });
+
+    const known = Object.keys(this.state.websites || {});
+    const fromIds = Array.isArray(from) && from.length ? from.map(String) : null;
+    const report = await this.withTenant(ids, async (c) => {
+      const sel = await c.query('SELECT id, website_id, record, version FROM youst_pages WHERE website_id <> $1', [websiteId]);
+      const candidates = sel.rows.filter((r) => (fromIds ? fromIds.includes(r.website_id) : !known.includes(r.website_id)));
+      const moved = [], merged = [], skipped = [];
+      for (const row of candidates) {
+        const rec = row.record || {};
+        const newId = pageIdFor(websiteId, rec.sourceId || rec.url);
+        if (newId === row.id) { skipped.push({ id: row.id, url: rec.url, reason: 'already-adopted' }); continue; }
+        const existing = await c.query('SELECT record, version FROM youst_pages WHERE id = $1 FOR UPDATE', [newId]);
+        const prev = existing.rows[0] || null;
+        moved.push({ from: row.id, to: newId, url: rec.url, fromWebsiteId: row.website_id, merged: !!prev });
+        if (dryRun) continue;
+        let next;
+        if (prev) {
+          next = Object.assign({}, prev.record);
+          for (const [k, v] of Object.entries(rec)) {
+            if (next[k] === null || next[k] === undefined || next[k] === '') next[k] = v;
+          }
+          next.id = newId;
+          next.websiteId = websiteId;
+          next.sourceId = (prev.record && prev.record.sourceId) || rec.sourceId || rec.url;
+          next.version = Math.max(Number(prev.version) || 0, Number(row.version) || 0) + 1;
+          next.modifiedAt = new Date().toISOString();
+          await c.query(
+            'UPDATE youst_pages SET record = $1::jsonb, version = $2, website_id = $3, url = $4, modified_at = now() WHERE id = $5',
+            [JSON.stringify(next), next.version, websiteId, next.url || '', newId]);
+          merged.push({ from: row.id, to: newId, url: rec.url });
+        } else {
+          next = Object.assign({}, rec, { id: newId, websiteId, modifiedAt: new Date().toISOString() });
+          await c.query(
+            'UPDATE youst_pages SET id = $1, website_id = $2, record = $3::jsonb, url = $4, modified_at = now() WHERE id = $5',
+            [newId, websiteId, JSON.stringify(next), next.url || '', row.id]);
+        }
+        // The history follows the page it belongs to; no revision is deleted.
+        await c.query('UPDATE youst_revisions SET page_id = $1, website_id = $2 WHERE page_id = $3', [newId, websiteId, row.id]);
+        await c.query(
+          `INSERT INTO youst_revisions (id, page_id, website_id, seq, op, actor, source, at, record)
+           VALUES ($1,$2,$3, coalesce((SELECT max(seq) + 1 FROM youst_revisions WHERE page_id = $2), 1), 'adopt',$4,'adopt', now(), $5::jsonb)`,
+          ['r_' + Math.random().toString(36).slice(2, 12), newId, websiteId, actor, JSON.stringify(next)]);
+      }
+      return { websiteId, moved, merged, skipped, dryRun: !!dryRun, from: fromIds };
+    });
+    if (!dryRun && report.moved.length) await this.refresh();   // only after COMMIT
+    return report;
+  }
+
   /** Reload authoritative state from the database (no stale process-local view). */
   async refresh() {
     this._snapshot = new Map();
@@ -325,6 +452,7 @@ export class PostgresStore extends BaseStore {
         this._revSnapshot.add(r.id);
       }
       await client.query("INSERT INTO youst_meta (key, value) VALUES ('site', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [JSON.stringify(this.state.site)]);
+      await client.query("INSERT INTO youst_meta (key, value) VALUES ('websites', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [JSON.stringify({ v: this.state.websites || {} })]);
       await client.query("INSERT INTO youst_meta (key, value) VALUES ('schemaVersion', $1) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value", [JSON.stringify({ v: SCHEMA_VERSION })]);
       await client.query('COMMIT');
     } catch (e) {

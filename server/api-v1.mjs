@@ -654,23 +654,74 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   };
   const orgIdsOf = (ctx) => [...new Set((ctx.memberships || []).map((m) => m.orgId))];
   const tenantCapable = () => typeof store.putTenant === 'function' && typeof store.listTenant === 'function';
+  const selectCapable = () => typeof store.selectPages === 'function';
 
+  /**
+   * GET /websites/:wid/pages — the page-selection query the editor shell uses.
+   *
+   *   ?q= / ?search=   case-insensitive substring over url, title, description, keyphrase, slug
+   *   ?limit= ?offset=  window over the matches (default 50, hard ceiling 500; `offset` past the end
+   *                     is an empty page, never an error)
+   *   ?sort=            url | -url | title | -title | modified | -modified | version | -version
+   *   ?status= ?stale=  published/draft/… and analysis staleness (true|false)
+   *   ?contentType=     page | product | factory | …
+   *
+   * Every row carries ISO-8601 UTC timestamps and nothing date-like that assumes a calendar: the
+   * response names its own standard (`time`), so a UI can render Gregorian (or anything else) from
+   * the same bytes. `total` is the match count BEFORE the window, `hasMore` says whether another
+   * page exists, and `legacy` counts pages that no inventory can show.
+   */
   add('GET', 'websites/:wid/pages', 'metadata.read', async (ctx, p) => {
     await api.websiteScope(ctx, p.wid, 'metadata.read');
-    if (tenantCapable()) {
-      const lim = Number(ctx.url.searchParams.get('limit'));
-      const off = Number(ctx.url.searchParams.get('offset'));
-      const out = await store.listTenant(orgIdsOf(ctx), {
-        limit: Number.isFinite(lim) && lim > 0 ? Math.min(lim, 500) : 50,
-        offset: Number.isFinite(off) && off > 0 ? off : 0,
-        websiteId: p.wid,
-      });
-      return { rows: out.rows.map(summary), total: out.total, websiteId: p.wid };
-    }
-    const { rows, total } = store.list({ limit: pageNum(ctx.url.searchParams.get('limit'), 50), offset: pageNum(ctx.url.searchParams.get('offset'), 0, 1000000) });
-    const mine = rows.filter((r) => (r.websiteId || 'site') === p.wid);
-    return { rows: mine.map(summary), total, websiteId: p.wid };
+    const params = ctx.url.searchParams;
+    const query = {
+      q: params.get('q') != null ? params.get('q') : params.get('search'),
+      limit: params.get('limit'),
+      offset: params.get('offset'),
+      sort: params.get('sort') || 'url',
+      status: params.get('status') || '',
+      stale: params.get('stale'),
+      contentType: params.get('contentType') || '',
+    };
+    const out = selectCapable()
+      ? (tenantCapable()
+        ? await store.selectPagesTenant(orgIdsOf(ctx), p.wid, query)
+        : await store.selectPages(p.wid, query))
+      : legacyListPages(p.wid, query);
+    return {
+      rows: out.rows.map(summary),
+      total: out.total,
+      limit: out.limit,
+      offset: out.offset,
+      hasMore: out.hasMore,
+      q: out.search || '',
+      sort: out.sort || 'url',
+      websiteId: p.wid,
+      // Pages that are stored but belong to no registered website (the legacy `site` id): they are
+      // invisible to every inventory by definition, so say how many there are instead of hiding them.
+      legacy: await countLegacyPages(),
+      // ISO-8601 UTC only: the calendar is the client's choice (the demo's Hijri dates came from a
+      // UI formatting a date without one). No server-side date formatting exists, by design.
+      time: { standard: 'ISO-8601', zone: 'UTC' },
+    };
   });
+
+  /** The pre-`selectPages` fallback (a store object injected by a plugin or a test). */
+  function legacyListPages(wid, query) {
+    const { rows, total } = store.list({ limit: pageNum(query.limit, 50), offset: pageNum(query.offset, 0, 1000000) });
+    const needle = String(query.q || '').trim().toLowerCase();
+    const mine = rows.filter((r) => r.websiteId === wid);
+    return {
+      rows: needle ? mine.filter((r) => String(r.url || '').toLowerCase().includes(needle)) : mine,
+      total, limit: pageNum(query.limit, 50), offset: pageNum(query.offset, 0), hasMore: false, search: needle, sort: 'url',
+    };
+  }
+
+  /** How many stored pages no registered website claims (always 0 on a well-installed store). */
+  async function countLegacyPages() {
+    if (typeof store.orphanPages === 'function') return (await store.orphanPages()).length;
+    return 0;
+  }
 
   add('GET', 'websites/:wid/pages/:pid', 'metadata.read', async (ctx, p) => {
     const siteRec = await api.websiteScope(ctx, p.wid, 'metadata.read');
@@ -684,7 +735,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       name: settings.name || siteRec.name || '',
       baseUrl: settings.baseUrl || siteRec.baseUrl || '',
     });
-    return { record: rec, resolved: resolveMetadata(rec, resolveSite, {}) };
+    return { record: isoRecord(rec), resolved: resolveMetadata(rec, resolveSite, {}) };
   });
 
   add('PUT', 'websites/:wid/pages/:pid', 'metadata.edit', async (ctx, p) => {
@@ -834,7 +885,9 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
       : (store.get(p.pid) || store.byUrl(p.pid));
     if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
-    return { rows: tenantCapable() ? await store.historyTenant(orgIdsOf(ctx), rec.id) : store.history(rec.id) };
+    const rows = tenantCapable() ? await store.historyTenant(orgIdsOf(ctx), rec.id) : store.history(rec.id);
+    // Revision timestamps are ISO too (and normalised to UTC), so a history view cannot mix calendars.
+    return { rows: rows.map((r) => Object.assign({}, r, { at: isoUtc(r.at) })) };
   });
 
   add('POST', 'websites/:wid/pages/:pid/rollback', 'revision.rollback', async (ctx, p) => {
@@ -1045,7 +1098,45 @@ function timingSafe(a, b) {
 
 function num(v, dflt) { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, 500) : dflt; }
 function pick(obj, keys) { const out = {}; for (const k of keys) if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') out[k] = obj[k]; return out; }
-function summary(r) { return { id: r.id, url: r.url, title: r.title, description: r.description, version: r.version, stale: r.analysisStale, websiteId: r.websiteId || 'site' }; }
+/**
+ * ISO-8601 in UTC, or null. The API never formats a date for a human: an Arabic UI that received a
+ * pre-formatted string had to guess the calendar, and the demo rendered Hijri. A client that gets
+ * `2026-12-16T12:13:43.795Z` can render Gregorian with `calendar: 'gregory'` — or anything else.
+ */
+function isoUtc(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/** A page record with its timestamps normalised to ISO-8601 UTC (imports may carry an offset). */
+function isoRecord(r) {
+  if (!r || typeof r !== 'object') return r;
+  const out = Object.assign({}, r, { createdAt: isoUtc(r.createdAt), modifiedAt: isoUtc(r.modifiedAt) });
+  if (r.analysis && typeof r.analysis === 'object') out.analysis = Object.assign({}, r.analysis, { at: isoUtc(r.analysis.at) });
+  return out;
+}
+
+/** One row of the page inventory: what the list needs, and the timestamps the UI formats itself. */
+function summary(r) {
+  return {
+    id: r.id,
+    url: r.url,
+    title: r.title,
+    description: r.description,
+    keyphrase: r.keyphrase || '',
+    contentType: r.contentType || 'page',
+    status: r.status || 'published',
+    version: r.version,
+    stale: r.analysisStale,
+    // The real website id, or null for a legacy row — never the string `'site'`, which made a page
+    // look like it belonged to a website whose id is literally `site` (no identity ever mints one).
+    websiteId: r.websiteId || null,
+    createdAt: isoUtc(r.createdAt),
+    modifiedAt: isoUtc(r.modifiedAt),
+    analyzedAt: isoUtc(r.analysis && r.analysis.at),
+  };
+}
 
 /** Raw bytes of a request (webhook signatures are computed over exactly these bytes). */
 function readRaw(req, limit = 1024 * 1024) {

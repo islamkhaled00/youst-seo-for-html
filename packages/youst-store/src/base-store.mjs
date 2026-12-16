@@ -11,7 +11,13 @@
  * Adapters only implement `_load()` and `_persist()`. Keep this class boring:
  * that is what makes JSON, SQLite and Postgres interchangeable.
  */
-import { SCHEMA_VERSION, ENGINE_VERSION, emptyRecord, pageIdFor, newRevisionId, changedFields, WRITABLE } from './schema.mjs';
+import { SCHEMA_VERSION, ENGINE_VERSION, emptyRecord, pageIdFor, newRevisionId, changedFields, WRITABLE,
+  newWebsiteId, normaliseBaseUrl, websiteSlug, normaliseRoot } from './schema.mjs';
+
+/** Pagination defaults for `selectPages`, shared by the API and the CLI. */
+export const DEFAULT_PAGE_LIMIT = 50;
+export const MAX_PAGE_LIMIT = 500;
+export const PAGE_SORTS = Object.freeze(['url', '-url', 'title', '-title', 'modified', '-modified', 'version', '-version']);
 
 export class BaseStore {
   constructor(options = {}) {
@@ -19,6 +25,7 @@ export class BaseStore {
     this.state = {
       schemaVersion: SCHEMA_VERSION,
       site: { id: 'site', name: '', baseUrl: '', defaults: {}, templates: {} },
+      websites: {},       // registered websites: id → {id, name, baseUrl, root, source, createdAt}
       pages: {},
       revisions: [],
       urls: {},           // current url → page id
@@ -58,12 +65,23 @@ export class BaseStore {
   }
 
   _reindex() {
+    // Two indexes: `siteUrls` is the correct one (a URL is only unique INSIDE a website — `/about/`
+    // exists on every site), `urls` is the historical single-site index kept so older callers keep
+    // working. First writer wins in the global index, so it never flips between two websites.
     this.state.urls = {};
-    for (const [id, p] of Object.entries(this.state.pages)) {
-      if (p.url) this.state.urls[p.url] = id;
-      for (const h of p.historicalUrls || []) this.state.urls[h] = this.state.urls[h] || id;
-    }
+    this.state.siteUrls = {};
+    for (const [id, p] of Object.entries(this.state.pages)) this._index(p, id);
     this.state.revisions.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.seq - b.seq));
+  }
+
+  /** Point the URL indexes at `id` (current URL and every historical URL). */
+  _index(rec, id = rec.id) {
+    this.state.siteUrls = this.state.siteUrls || {};
+    for (const url of [rec.url, ...(rec.historicalUrls || [])]) {
+      if (!url) continue;
+      this.state.siteUrls[(rec.websiteId || '') + '|' + url] = id;
+      if (!this.state.urls[url]) this.state.urls[url] = id;
+    }
   }
 
   /* ---------------- site ---------------- */
@@ -123,10 +141,286 @@ export class BaseStore {
     await this._maybePersist();
   }
 
+  /* ---------------- websites ---------------- */
+  /**
+   * The page store's own website registry.
+   *
+   * A page record carries `websiteId`, and the admin/editor read pages through
+   * `GET /websites/:wid/pages`. The two can only agree when the writer knows the website's *real*
+   * id (`web_…`, minted by the identity store). The registry is how the page store learns it:
+   * `youst scan --identity <file>` registers every website the identity knows, `--website <id>`
+   * registers one an operator named, and `--create-website` mints a new one. Nothing is guessed
+   * from the legacy `site.id` — that fallback is exactly the defect (`websiteId: "site"` on every
+   * scanned page, invisible in every website inventory).
+   */
+  async listWebsites() {
+    return Object.values(this.state.websites || {})
+      .map((w) => Object.assign({ source: 'registry' }, w))
+      .sort((a, b) => (String(a.name || a.id) < String(b.name || b.id) ? -1 : 1));
+  }
+
+  async getWebsite(id) {
+    if (!id) return null;
+    return (this.state.websites || {})[id] || null;
+  }
+
+  /** Create or update one website. The id is preserved; an unknown id must be supplied explicitly. */
+  async registerWebsite({ id = null, name = '', baseUrl = '', root = '', source = 'manual' } = {}) {
+    this.state.websites = this.state.websites || {};
+    const key = id || newWebsiteId();
+    const prev = this.state.websites[key] || null;
+    const rec = {
+      id: key,
+      name: name || (prev && prev.name) || '',
+      baseUrl: baseUrl || (prev && prev.baseUrl) || '',
+      root: root || (prev && prev.root) || '',
+      source: source || (prev && prev.source) || 'manual',
+      createdAt: (prev && prev.createdAt) || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    this.state.websites[key] = rec;
+    await this._maybePersist();
+    return rec;
+  }
+
+  /**
+   * Resolve ONE website, or say why it cannot be resolved.
+   *
+   * Query fields, tried in this order: `id`, `url`/`baseUrl`, `host`, `name`, `slug`, `root`.
+   * Within a field an exact match wins; two matches at the same level are an error
+   * (`EWEBSITEAMBIGUOUS`) rather than a coin flip. With `create: true` and nothing matching, a
+   * website is registered from the query's own name/baseUrl — never silently, and never with an
+   * id invented on the caller's behalf when `query.id` was given.
+   *
+   * @returns {{website, matchedBy, created:boolean}}
+   */
+  async resolveWebsite(query = {}, { create = false } = {}) {
+    const sites = Object.values(this.state.websites || {});
+    const q = query || {};
+    const wantUrl = normaliseBaseUrl(q.url || q.baseUrl || '');
+    const tiers = [];
+    if (q.id) tiers.push(['id', (w) => w.id === String(q.id)]);
+    if (wantUrl) tiers.push(['url', (w) => normaliseBaseUrl(w.baseUrl) === wantUrl]);
+    if (q.host) {
+      const host = String(q.host).toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+      tiers.push(['host', (w) => normaliseBaseUrl(w.baseUrl).split('/')[0] === host]);
+    }
+    if (q.name) {
+      const name = String(q.name).trim().toLowerCase();
+      tiers.push(['name', (w) => String(w.name || '').trim().toLowerCase() === name]);
+    }
+    if (q.slug) {
+      const slug = String(q.slug).replace(/^\/|\/$/g, '').toLowerCase();
+      tiers.push(['slug', (w) => websiteSlug(w.baseUrl) === slug || String(w.name || '').toLowerCase().replace(/\s+/g, '-') === slug]);
+    }
+    if (q.root) {
+      const root = normaliseRoot(q.root);
+      tiers.push(['root', (w) => normaliseRoot(w.root) === root]);
+    }
+    if (q.any) {
+      const any = String(q.any).trim();
+      tiers.push(['any:id', (w) => w.id === any]);
+      tiers.push(['any:url', (w) => normaliseBaseUrl(w.baseUrl) === normaliseBaseUrl(any)]);
+      tiers.push(['any:name', (w) => String(w.name || '').trim().toLowerCase() === any.toLowerCase()]);
+      tiers.push(['any:slug', (w) => websiteSlug(w.baseUrl) === any.replace(/^\/|\/$/g, '').toLowerCase()]);
+      tiers.push(['any:root', (w) => normaliseRoot(w.root) === normaliseRoot(any)]);
+    }
+
+    for (const [matchedBy, test] of tiers) {
+      const hits = sites.filter(test);
+      if (hits.length === 1) return { website: hits[0], matchedBy, created: false };
+      if (hits.length > 1) {
+        const e = new Error('EWEBSITEAMBIGUOUS: ' + hits.length + ' websites match ' + JSON.stringify(matchedBy)
+          + ' — ' + hits.map((h) => h.id + ' (' + (h.name || h.baseUrl || '?') + ')').join(', '));
+        e.code = 'EWEBSITEAMBIGUOUS';
+        e.candidates = hits.map((h) => ({ id: h.id, name: h.name, baseUrl: h.baseUrl, root: h.root }));
+        throw e;
+      }
+    }
+
+    if (!create) {
+      const e = new Error('EWEBSITENOTFOUND: no registered website matches ' + JSON.stringify(q)
+        + (sites.length ? ' — registered: ' + sites.map((w) => w.id + ' (' + (w.name || w.baseUrl || '?') + ')').join(', ') : ' — none registered'));
+      e.code = 'EWEBSITENOTFOUND';
+      e.registered = sites.map((w) => ({ id: w.id, name: w.name, baseUrl: w.baseUrl, root: w.root }));
+      throw e;
+    }
+
+    const created = await this.registerWebsite({
+      id: q.id || null,
+      name: q.name || q.any || '',
+      baseUrl: q.baseUrl || q.url || '',
+      root: q.root || '',
+      source: 'created',
+    });
+    return { website: created, matchedBy: 'created', created: true };
+  }
+
+  /**
+   * The `websiteId` a write belongs to.
+   *
+   * Explicit wins. With no explicit id: a store with exactly one registered website uses it, a
+   * store with several refuses to guess (`EWEBSITEREQUIRED`), and a store with no registry at all
+   * stays in legacy single-site mode (`site`), which the CLI announces on stderr. The old code did
+   * the last of these for every store, which is why scanned pages never reached an inventory.
+   */
+  async _websiteIdForWrite(input) {
+    if (input && input.websiteId) {
+      // A record being updated keeps the website it already belongs to, even when its id is not in
+      // the registry yet (a legacy row): refusing there would block every edit of legacy data.
+      return input.websiteId;
+    }
+    const sites = Object.values(this.state.websites || {});
+    if (sites.length === 1) return sites[0].id;
+    if (sites.length > 1) {
+      const e = new Error('EWEBSITEREQUIRED: this store holds ' + sites.length + ' websites ('
+        + sites.map((w) => w.id).join(', ') + '); pass an explicit websiteId');
+      e.code = 'EWEBSITEREQUIRED';
+      e.candidates = sites.map((w) => ({ id: w.id, name: w.name }));
+      throw e;
+    }
+    return this.state.site.id;
+  }
+
+  /**
+   * Adopt pages stored under the wrong website id — the legacy-adoption path.
+   *
+   * The page id is derived from `websiteId|sourceId`, so adopting a page re-keys it. Nothing is
+   * thrown away: the record moves, its revisions follow it (`history(pageId)` keeps working), and
+   * an `adopt` revision records the move. When the same page is already stored under the target id,
+   * the two are merged — the target keeps its newer fields, missing values are filled from the
+   * legacy row, versions do not go backwards, and both revision sets survive under the new id.
+   *
+   * @param {object} opts
+   * @param {string} opts.websiteId   the website that should own these pages
+   * @param {string[]|null} opts.from website ids to adopt from; default = every id that is not
+   *                                  registered (`site` and any other unknown id)
+   * @param {boolean} opts.dryRun     report the plan, change nothing
+   * @returns {{websiteId, moved, merged, skipped, dryRun}} with the real ids in `moved`
+   */
+  async adoptOrphanPages({ websiteId, from = null, dryRun = false, actor = 'adoption' } = {}) {
+    const target = await this.getWebsite(websiteId);
+    if (!target) {
+      const e = new Error('EWEBSITENOTFOUND: cannot adopt into unregistered website ' + JSON.stringify(websiteId));
+      e.code = 'EWEBSITENOTFOUND';
+      throw e;
+    }
+    const known = new Set(Object.keys(this.state.websites || {}));
+    const fromSet = Array.isArray(from) && from.length ? new Set(from.map(String)) : null;
+    const candidates = Object.values(this.state.pages).filter((p) => {
+      if (!p.websiteId) return true;                                     // never assigned
+      if (p.websiteId === websiteId) return false;
+      return fromSet ? fromSet.has(p.websiteId) : !known.has(p.websiteId); // legacy/unknown ids only
+    });
+
+    const moved = [], merged = [], skipped = [];
+    for (const p of candidates) {
+      const sourceId = p.sourceId || p.url;
+      const newId = pageIdFor(websiteId, sourceId);
+      if (newId === p.id) { skipped.push({ id: p.id, url: p.url, reason: 'already-adopted' }); continue; }
+      const existing = this.state.pages[newId] || null;
+      moved.push({ from: p.id, to: newId, url: p.url, fromWebsiteId: p.websiteId || null, merged: !!existing });
+      if (dryRun) continue;
+
+      if (existing) {
+        // Same page stored twice: keep the target's values, fill only what it is missing.
+        const filled = Object.assign({}, existing);
+        for (const [k, v] of Object.entries(p)) {
+          if (filled[k] === null || filled[k] === undefined || filled[k] === '') filled[k] = v;
+        }
+        filled.id = newId;
+        filled.websiteId = websiteId;
+        filled.sourceId = existing.sourceId || sourceId;
+        filled.version = Math.max(existing.version || 0, p.version || 0) + 1;
+        filled.createdAt = existing.createdAt || p.createdAt;
+        filled.modifiedAt = new Date().toISOString();
+        this.state.pages[newId] = filled;
+        delete this.state.pages[p.id];
+        await this._repointRevisions(p.id, newId, websiteId);
+        this._addRevision(filled, existing, { actor, source: 'adopt', op: 'adopt', diff: changedFields(existing, filled) });
+        merged.push({ from: p.id, to: newId, url: p.url });
+      } else {
+        const rec = Object.assign({}, p, { id: newId, websiteId, modifiedAt: new Date().toISOString() });
+        delete this.state.pages[p.id];
+        this.state.pages[newId] = rec;
+        await this._repointRevisions(p.id, newId, websiteId);
+        this._addRevision(rec, p, { actor, source: 'adopt', op: 'adopt', diff: { websiteId: { from: p.websiteId || null, to: websiteId } } });
+      }
+    }
+    if (!dryRun && moved.length) {
+      this._reindex();
+      await this._maybePersist();
+    }
+    return { websiteId, moved, merged, skipped, dryRun: !!dryRun, from: fromSet ? [...fromSet] : null };
+  }
+
+  /** Pages whose website id no registered website claims — what `adoptOrphanPages` would move. */
+  async orphanPages() {
+    const known = new Set(Object.keys(this.state.websites || {}));
+    return Object.values(this.state.pages).filter((p) => !p.websiteId || !known.has(p.websiteId));
+  }
+
+  /** Move a page's revision history to its new page id. Adapters may override (SQL). */
+  async _repointRevisions(fromId, toId, websiteId) {
+    for (const r of this.state.revisions) {
+      if (r.pageId === fromId) {
+        r.pageId = toId;
+        r.websiteId = websiteId;
+      }
+    }
+  }
+
+  /**
+   * One website's pages, searched and paginated — the API's page-selection query.
+   *
+   * `search` is a case-insensitive substring over url, title, description, keyphrase and slug; an
+   * empty search is every page. `sort` is one of PAGE_SORTS (url is the deterministic default, with
+   * the page id as tie-break so two calls never disagree). `total` is the match count BEFORE the
+   * page window, so a UI can render "1–20 of 340" without a second call.
+   */
+  async selectPages(websiteId, opts = {}) {
+    const { needle, wantStatus, wantStale, contentType, sort, lim, off } = normalisePageQuery(opts);
+    let rows = Object.values(this.state.pages).filter((r) => {
+      if (websiteId && r.websiteId !== websiteId) return false;
+      if (contentType && r.contentType !== contentType) return false;
+      if (wantStatus && wantStatus !== 'all' && String(r.status || '').toLowerCase() !== wantStatus) return false;
+      if (wantStale !== null && !!r.analysisStale !== wantStale) return false;
+      if (!needle) return true;
+      return [r.url, r.title, r.description, r.keyphrase, r.slug]
+        .some((v) => String(v == null ? '' : v).toLowerCase().includes(needle));
+    });
+
+    rows = rows.sort(pageComparator(sort));
+    const total = rows.length;
+    const page = rows.slice(off, off + lim);
+    return {
+      rows: page, total, limit: lim, offset: off,
+      hasMore: off + page.length < total,
+      websiteId, search: needle, sort: PAGE_SORTS.includes(sort) ? sort : 'url',
+    };
+  }
+
+  /**
+   * The tenant-scoped form of `selectPages`. The single-file adapters hold one tenant, so they
+   * delegate; PostgreSQL overrides this to read through the caller's organization scope.
+   */
+  async selectPagesTenant(orgIds, websiteId, opts = {}) {
+    return this.selectPages(websiteId, opts);
+  }
+
   /* ---------------- pages ---------------- */
   get(id) { return this.state.pages[id] || null; }
 
-  byUrl(url) {
+  /**
+   * The page at `url` — inside one website when `websiteId` is given, otherwise the legacy global
+   * index. Scoping matters: two websites routinely own the same path, and a scan that looked up a
+   * URL globally could copy another website's `canonical`/`sourceId` into a new record.
+   */
+  byUrl(url, websiteId = null) {
+    if (websiteId !== null && websiteId !== undefined) {
+      const scoped = this.state.siteUrls && this.state.siteUrls[(websiteId || '') + '|' + url];
+      return scoped ? (this.state.pages[scoped] || null) : null;
+    }
     const id = this.state.urls[url];
     return id ? this.state.pages[id] : null;
   }
@@ -147,7 +441,7 @@ export class BaseStore {
    * @returns {{record, revision, created:boolean}}
    */
   async put(input, { actor = 'system', source = 'manual', expectedVersion = null } = {}) {
-    const websiteId = input.websiteId || this.state.site.id;
+    const websiteId = await this._websiteIdForWrite(input);
     const sourceId = input.sourceId || input.url;
     const id = input.id || pageIdFor(websiteId, sourceId);
     const prev = this.state.pages[id] || null;
@@ -177,7 +471,7 @@ export class BaseStore {
     for (const k of WRITABLE) if (!(k in next)) next[k] = prev ? prev[k] : emptyRecord()[k];
 
     this.state.pages[id] = next;
-    this.state.urls[next.url] = id;
+    this._index(next, id);
 
     const diff = changedFields(prev, next);
     let revision = null;
@@ -256,7 +550,7 @@ export class BaseStore {
     if (!prev) throw new Error('not found: ' + pageId);
     const record = Object.assign({}, prev, { url: newUrl, historicalUrls: Array.from(new Set([...(prev.historicalUrls || []), prev.url])) });
     const r = await this.put(record, { actor, source: 'remap' });
-    this.state.urls[newUrl] = pageId;
+    this._index(r.record, pageId);
     await this._maybePersist();
     return r;
   }
@@ -265,10 +559,11 @@ export class BaseStore {
    * Every stored URL (current or historical) that the fresh build does not
    * contain. A moved page therefore reports its old URL, not itself.
    */
-  obsolete(builtUrls) {
+  obsolete(builtUrls, websiteId = null) {
     const set = new Set(builtUrls);
     const out = [];
     for (const p of Object.values(this.state.pages)) {
+      if (websiteId !== null && websiteId !== undefined && p.websiteId !== websiteId) continue;
       for (const u of new Set([p.url, ...(p.historicalUrls || [])])) {
         if (u && !set.has(u)) out.push({ url: u, pageId: p.id, current: p.url });
       }
@@ -277,10 +572,10 @@ export class BaseStore {
   }
 
   /** Redirect suggestions: old URL → closest current URL (never a loop). */
-  redirectSuggestions(builtUrls) {
+  redirectSuggestions(builtUrls, websiteId = null) {
     const set = new Set(builtUrls);
     const out = [];
-    for (const o of this.obsolete(builtUrls)) {
+    for (const o of this.obsolete(builtUrls, websiteId)) {
       // prefer the page's own new URL; otherwise the closest slug that exists
       const target = set.has(o.current) ? o.current : closest({ url: o.url }, set);
       if (!target || target === o.url) continue;
@@ -342,6 +637,69 @@ export class BaseStore {
     }
     return report;
   }
+}
+
+/** Clamp a caller's `limit` into the documented window; `Number(null) === 0` must not mean "zero rows". */
+export function clampPageLimit(value, fallback = DEFAULT_PAGE_LIMIT, max = MAX_PAGE_LIMIT) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  return Math.min(Math.floor(n), max);
+}
+
+/**
+ * Normalise the page-selection query ONCE, so every adapter filters the same request the same way.
+ * `q` and `search` are accepted as synonyms — the editor shell offers one box and the API documents
+ * the long name.
+ */
+export function normalisePageQuery(opts = {}) {
+  const o = opts || {};
+  const search = o.search != null ? o.search : (o.q != null ? o.q : '');
+  const staleRaw = o.stale;
+  return {
+    needle: String(search == null ? '' : search).trim().toLowerCase(),
+    wantStatus: String(o.status == null ? '' : o.status).trim().toLowerCase(),
+    wantStale: staleRaw === null || staleRaw === undefined || staleRaw === '' ? null
+      : (staleRaw === true || staleRaw === 'true' || staleRaw === '1' || staleRaw === 'stale'),
+    contentType: String(o.contentType == null ? '' : o.contentType).trim(),
+    sort: PAGE_SORTS.includes(o.sort) ? o.sort : 'url',
+    lim: clampPageLimit(o.limit),
+    off: Number.isFinite(Number(o.offset)) && Number(o.offset) > 0 ? Math.floor(Number(o.offset)) : 0,
+  };
+}
+
+/**
+ * The SQL expression a page query sorts by. Kept next to `normalisePageQuery` so the PostgreSQL
+ * adapter and the in-memory one order rows identically — including the id tie-break, which is what
+ * makes offset pagination stable across requests.
+ */
+export function pageSortSql(sort) {
+  const key = PAGE_SORTS.includes(sort) ? sort : 'url';
+  const dir = key.startsWith('-') ? 'DESC' : 'ASC';
+  const field = key.replace(/^-/, '');
+  const expr = field === 'modified' ? "coalesce(record->>'modifiedAt','')"
+    : field === 'version' ? 'version'
+      : field === 'title' ? "lower(coalesce(record->>'title',''))"
+        : "coalesce(record->>'url','')";
+  return { expr, dir };
+}
+
+/** Deterministic ordering for `selectPages`; the page id breaks every tie. */
+function pageComparator(sort) {
+  const key = PAGE_SORTS.includes(sort) ? sort : 'url';
+  const desc = key.startsWith('-');
+  const field = key.replace(/^-/, '');
+  const value = (r) => {
+    if (field === 'modified') return r.modifiedAt || '';
+    if (field === 'version') return r.version || 0;
+    if (field === 'title') return String(r.title || '').toLowerCase();
+    return String(r.url || '');
+  };
+  return (a, b) => {
+    const va = value(a), vb = value(b);
+    const cmp = va < vb ? -1 : va > vb ? 1 : 0;
+    if (cmp !== 0) return desc ? -cmp : cmp;
+    return String(a.id) < String(b.id) ? -1 : 1;
+  };
 }
 
 function pick(rec) {

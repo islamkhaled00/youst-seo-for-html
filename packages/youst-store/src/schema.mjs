@@ -22,6 +22,41 @@ export function pageIdFor(websiteId, sourceId) {
   return crypto.createHash('sha1').update(websiteId + '|' + sourceId).digest('hex').slice(0, 24);
 }
 
+/**
+ * A website id looks like the identity store's own ids (`web_…`), so a page record written by the
+ * CLI and a website created by the admin refer to the same thing. The old code never generated one:
+ * `put()` fell back to the literal string `'site'`, which no deployment's identity ever contains —
+ * that is the inventory defect this helper exists to remove.
+ */
+export function newWebsiteId() {
+  return 'web_' + crypto.randomBytes(8).toString('base64url');
+}
+
+/** `https://Example.test/` and `http://example.test` are the same website for resolution. */
+export function normaliseBaseUrl(value) {
+  const raw = String(value == null ? '' : value).trim();
+  if (!raw) return '';
+  let url;
+  try { url = new URL(raw); } catch {
+    try { url = new URL('http://' + raw); } catch { return raw.replace(/\/+$/, '').toLowerCase(); }
+  }
+  return (url.host + url.pathname).replace(/\/+$/, '').toLowerCase();
+}
+
+/** The last path segment of a base URL — `/` for a bare host. */
+export function websiteSlug(baseUrl) {
+  const norm = normaliseBaseUrl(baseUrl);
+  if (!norm) return '';
+  const slash = norm.indexOf('/');
+  if (slash === -1) return '';
+  return norm.slice(slash + 1).split('/').filter(Boolean).pop() || '';
+}
+
+/** Filesystem path comparison for "which website does this folder belong to". */
+export function normaliseRoot(value) {
+  return String(value == null ? '' : value).replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+
 /** Fields a caller may set directly; everything else is bookkeeping. */
 export const WRITABLE = ['title', 'description', 'canonical', 'robots', 'keyphrase',
   'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang',
