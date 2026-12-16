@@ -7,7 +7,7 @@
  *   new  = visible text of the resolved content region (render-text.mjs)
  * and reports how many pages change their thin-page verdict at 300 words.
  *
- *   node cli/measure-proof.mjs --site E:/_youst_site_out --limit 50
+ *   node cli/measure-proof.mjs --site E:/_rankmadar_site_out --limit 50
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +27,7 @@ const files = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (files.length >= LIMIT && files.length > 0) return;
-    if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__youst|youst-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
+    if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__rankmadar|rankmadar-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
     if (/^index\.html?$/i.test(e.name) && /factories/i.test(dir)) { files.push(path.join(dir, e.name)); if (files.length >= LIMIT) return; }
   }
 })(SITE);

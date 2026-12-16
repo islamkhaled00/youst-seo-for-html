@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * youst cross — the checks that need the whole site, not one page.
+ * rankmadar cross — the checks that need the whole site, not one page.
  *
- *   node cli/cross-audit.mjs --site E:/_youst_site_out [--out reports/cross.json]
+ *   node cli/cross-audit.mjs --site E:/_rankmadar_site_out [--out reports/cross.json]
  *                            [--threshold 0.8] [--max-compare 1200] [--no-near]
  */
 import fs from 'node:fs';

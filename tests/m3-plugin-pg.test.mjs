@@ -4,7 +4,7 @@
  * plugin loading, hook fan-out, permissions, tenant scope, veto before
  * persistence, no partial writes, failure isolation and deterministic ordering.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
  *   node tests/m3-plugin-pg.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -18,18 +18,18 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|plug)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|plug)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-plugpg-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-plugpg-'));
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(pathToFileURL(path.join(root, 'packages/youst-store/src/index.mjs')).href);
-const { hashPassword } = await import(pathToFileURL(path.join(root, 'packages/youst-auth/src/password.mjs')).href);
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(pathToFileURL(path.join(root, 'packages/rankmadar-store/src/index.mjs')).href);
+const { hashPassword } = await import(pathToFileURL(path.join(root, 'packages/rankmadar-auth/src/password.mjs')).href);
 
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -50,7 +50,7 @@ execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Obje
 /* plugins: two vetoes with different order, one thrower, one hanger, one approver */
 const P = (name) => { const d = path.join(work, 'plugins', name); fs.mkdirSync(d, { recursive: true }); return d; };
 const write = (dir, manifest, handlers) => {
-  fs.writeFileSync(path.join(dir, 'youst-plugin.json'), JSON.stringify(manifest, null, 2));
+  fs.writeFileSync(path.join(dir, 'rankmadar-plugin.json'), JSON.stringify(manifest, null, 2));
   fs.writeFileSync(path.join(dir, 'index.mjs'), 'export const handlers = ' + handlers + ';\n');
 };
 const guard = P('a-guard');
@@ -71,12 +71,12 @@ write(approve, { name: 'o-approve', version: '1.0.0', main: 'index.mjs', hooks: 
 
 const env = {
   ...process.env,
-  YOUST_DATA: path.join(work, 'data'),
-  YOUST_STORAGE: runtimeUrl,
-  YOUST_IDENTITY: 'postgres',
-  YOUST_ENSURECHEMA: '0',
-  YOUST_PLUGIN_DIRS: [guard, boom, slow, approve, late].join(','),
-  YOUST_PLUGIN_PERMISSIONS: 'metadata.read',
+  RANKMADAR_DATA: path.join(work, 'data'),
+  RANKMADAR_STORAGE: runtimeUrl,
+  RANKMADAR_IDENTITY: 'postgres',
+  RANKMADAR_ENSURECHEMA: '0',
+  RANKMADAR_PLUGIN_DIRS: [guard, boom, slow, approve, late].join(','),
+  RANKMADAR_PLUGIN_PERMISSIONS: 'metadata.read',
 };
 const startChild = (over = {}) => new Promise((resolve, reject) => {
   const p = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: { ...env, ...over } });
@@ -164,7 +164,7 @@ try {
     const overreach = P('x-overreach');
     write(overreach, { name: 'x-overreach', version: '1.0.0', main: 'index.mjs', hooks: ['metadata:validate'], permissions: ['audit.read'] },
       "{ 'metadata:validate': async () => ({ ok: true }) }");
-    const child = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: { ...env, YOUST_DATA: path.join(work, 'data2'), YOUST_PLUGIN_DIRS: overreach } });
+    const child = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: { ...env, RANKMADAR_DATA: path.join(work, 'data2'), RANKMADAR_PLUGIN_DIRS: overreach } });
     let err = '';
     child.stderr.on('data', (d) => { err += d; });
     const code = await new Promise((res) => child.on('exit', res));

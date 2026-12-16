@@ -18,8 +18,8 @@ const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mj
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-row18-'));
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(W, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-row18-'));
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(W, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 const PASS = 'Quartz-Orbit-9n!v';
 
 let cookie = '', csrf = '', siteA = '', siteB = '', pageA = '', pageB = '';
@@ -31,7 +31,7 @@ const call = async (p, { method = 'GET', body, key } = {}) => {
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
@@ -41,15 +41,15 @@ const revisions = () => srv.store.list({ limit: 5000 }).total;
 
 try {
   await ok('two tenants exist so cross-tenant attempts are real', async () => {
-    const a = await call('auth/setup', { method: 'POST', body: { email: 'owner-a@youst.test', password: PASS, orgName: 'Tenant A', website: { name: 'Site A', baseUrl: 'https://a.test' } } });
+    const a = await call('auth/setup', { method: 'POST', body: { email: 'owner-a@rankmadar.test', password: PASS, orgName: 'Tenant A', website: { name: 'Site A', baseUrl: 'https://a.test' } } });
     assert.equal(a.status, 201, JSON.stringify(a.json));
     siteA = a.json.website.id;
-    const l = await call('auth/login', { method: 'POST', body: { email: 'owner-a@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'owner-a@rankmadar.test', password: PASS } });
     csrf = l.json.csrf;
     await srv.store.put({ id: 'page_a1', websiteId: siteA, url: '/a/', contentType: 'page', slug: 'a' }, { actor: 'seed' });
     pageA = 'page_a1';
     // second tenant, created through the same API surface
-    const b = await call('auth/setup', { method: 'POST', body: { email: 'owner-b@youst.test', password: PASS, orgName: 'Tenant B', website: { name: 'Site B', baseUrl: 'https://b.test' } } });
+    const b = await call('auth/setup', { method: 'POST', body: { email: 'owner-b@rankmadar.test', password: PASS, orgName: 'Tenant B', website: { name: 'Site B', baseUrl: 'https://b.test' } } });
     assert.ok([201, 409, 400].includes(b.status), 'second setup answered ' + b.status);
     siteB = b.json && b.json.website ? b.json.website.id : 'web_tenant_b';
     await srv.store.put({ id: 'page_b1', websiteId: siteB, url: '/b/', contentType: 'page', slug: 'b' }, { actor: 'seed' });
@@ -147,7 +147,7 @@ try {
     // separate tenant to test against. Two-org isolation is proven at the repository and RLS
     // level by the M2 tenant suite; the HTTP matrix cannot claim it without a real second org.
     const saved = cookie; cookie = '';
-    const l = await call('auth/login', { method: 'POST', body: { email: 'owner-b@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'owner-b@rankmadar.test', password: PASS } });
     cookie = saved;
     assert.notEqual(l.status, 200, 'a second tenant cannot be created through auth/setup');
     console.log('  NOT VERIFIED at HTTP level: cross-tenant with a second real org (see m2 tenant suite)');

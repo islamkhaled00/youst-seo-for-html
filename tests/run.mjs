@@ -8,7 +8,7 @@
  * check collection with ratings, actionable recommendations, distribution states, localised
  * wording, real measurements, and identical output for identical input.
  */
-import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@youst/core';
+import { analyzeIndependent, pickMeta, contentRoot, stripToText } from '@rankmadar/core';
 
 let pass = 0;
 const fails = [];

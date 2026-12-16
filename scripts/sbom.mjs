@@ -28,7 +28,7 @@
  * list instead, so it changes *only* when the dependency set changes.
  *
  * Usage
- *   node scripts/sbom.mjs                        # writes sbom/youst-sbom.cdx.json
+ *   node scripts/sbom.mjs                        # writes sbom/rankmadar-sbom.cdx.json
  *   node scripts/sbom.mjs --out <path>           # write somewhere else
  *   node scripts/sbom.mjs --stdout               # print, write nothing
  *   node scripts/sbom.mjs --check                # exit 1 if the committed file is stale
@@ -43,7 +43,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const DEFAULT_OUT = path.join(root, 'sbom', 'youst-sbom.cdx.json');
+const DEFAULT_OUT = path.join(root, 'sbom', 'rankmadar-sbom.cdx.json');
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
@@ -103,7 +103,7 @@ const hashFromIntegrity = (integrity) => {
 
 /**
  * name@version → merged record. Nested duplicates and npm-dedupe copies collapse to one component.
- * `link` entries (`node_modules/@youst/core` → `packages/youst-core`) are not components of their
+ * `link` entries (`node_modules/@rankmadar/core` → `packages/rankmadar-core`) are not components of their
  * own; the workspace loop below emits each first-party package once, from its manifest.
  */
 const merged = new Map();
@@ -181,13 +181,13 @@ const components = [...merged.values()]
     if (license) component.licenses = [license];
     if (c.hashes.length) component.hashes = c.hashes.map((h) => ({ alg: h.alg, content: h.content }));
     const properties = [];
-    if (c.workspace) properties.push({ name: 'youst:workspace', value: 'true' });
-    if (c.dev) properties.push({ name: 'youst:dependency', value: 'dev' });
-    if (c.optional) properties.push({ name: 'youst:dependency', value: 'optional' });
-    if (!c.hashes.length && !c.workspace) properties.push({ name: 'youst:integrity', value: 'recorded-in-lock-but-unparsed' });
-    if (c.workspace) properties.push({ name: 'youst:integrity', value: 'local-workspace-no-registry-hash' });
-    properties.push({ name: 'youst:license-source', value: c.licenseSource || 'not-recorded-in-lockfile' });
-    properties.push({ name: 'youst:paths', value: [...c.paths].sort().join(',') });
+    if (c.workspace) properties.push({ name: 'rankmadar:workspace', value: 'true' });
+    if (c.dev) properties.push({ name: 'rankmadar:dependency', value: 'dev' });
+    if (c.optional) properties.push({ name: 'rankmadar:dependency', value: 'optional' });
+    if (!c.hashes.length && !c.workspace) properties.push({ name: 'rankmadar:integrity', value: 'recorded-in-lock-but-unparsed' });
+    if (c.workspace) properties.push({ name: 'rankmadar:integrity', value: 'local-workspace-no-registry-hash' });
+    properties.push({ name: 'rankmadar:license-source', value: c.licenseSource || 'not-recorded-in-lockfile' });
+    properties.push({ name: 'rankmadar:paths', value: [...c.paths].sort().join(',') });
     component.properties = properties;
     return component;
   });
@@ -211,7 +211,7 @@ const bom = {
       components: [
         {
           type: 'application',
-          name: 'youst-sbom',
+          name: 'rankmadar-sbom',
           version: '1.1.0',
           description: 'First-party CycloneDX generator (scripts/sbom.mjs) — reads package-lock.json, never node_modules',
         },
@@ -227,11 +227,11 @@ const bom = {
       purl: purl(rootPkg.name, rootPkg.version),
     },
     properties: [
-      { name: 'youst:generated-by', value: 'node scripts/sbom.mjs' },
-      { name: 'youst:source', value: 'package-lock.json (first-party licences from their tracked package.json)' },
-      { name: 'youst:installed-tree-read', value: 'false — platform-optional packages differ per OS, so node_modules is not a source' },
-      { name: 'youst:timestamp-omitted', value: 'true (deterministic output; the file changes only when the tree changes)' },
-      { name: 'youst:include-dev', value: omitDev ? 'false' : 'true' },
+      { name: 'rankmadar:generated-by', value: 'node scripts/sbom.mjs' },
+      { name: 'rankmadar:source', value: 'package-lock.json (first-party licences from their tracked package.json)' },
+      { name: 'rankmadar:installed-tree-read', value: 'false — platform-optional packages differ per OS, so node_modules is not a source' },
+      { name: 'rankmadar:timestamp-omitted', value: 'true (deterministic output; the file changes only when the tree changes)' },
+      { name: 'rankmadar:include-dev', value: omitDev ? 'false' : 'true' },
     ],
   },
   components,
@@ -242,7 +242,7 @@ const summary = {
   specVersion: bom.specVersion,
   components: components.length,
   dev: components.filter((c) => c.properties.some((p) => p.value === 'dev')).length,
-  workspaces: components.filter((c) => c.properties.some((p) => p.name === 'youst:workspace')).length,
+  workspaces: components.filter((c) => c.properties.some((p) => p.name === 'rankmadar:workspace')).length,
   optional: components.filter((c) => c.properties.some((p) => p.value === 'optional')).length,
   withHashes: components.filter((c) => c.hashes).length,
   withoutLicense: components.filter((c) => !c.licenses).length,

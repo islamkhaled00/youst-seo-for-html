@@ -20,7 +20,7 @@ Twelve artifacts: the 11 workspace packages (`packages/*`) and the root source b
   working tree). It is never packed from the working tree.
 
 Every tarball is then opened with this repository's own reader and refused if it ships `yoastseo`, a
-wasm loader without `youst_keyphrase_distribution.wasm`, a `bin` that is not in the artifact, or an
+wasm loader without `rankmadar_keyphrase_distribution.wasm`, a `bin` that is not in the artifact, or an
 install-time script that names `cargo`/`rustc`/`rustup`/`wasm-pack`.
 
 ## 2. What is reproducible, precisely
@@ -35,8 +35,8 @@ install-time script that names `cargo`/`rustc`/`rustup`/`wasm-pack`.
 
 Line endings were the content-level story, and there were two of them:
 
-1. **Packages.** `core.autocrlf` rewrites text files on a Windows checkout, so `@youst/auth`'s
-   migrations (`.sql`) and `@youst/editor`'s assets (`.css`) — the only shipped extensions that were
+1. **Packages.** `core.autocrlf` rewrites text files on a Windows checkout, so `@rankmadar/auth`'s
+   migrations (`.sql`) and `@rankmadar/editor`'s assets (`.css`) — the only shipped extensions that were
    not pinned — went into the tarball as CRLF on Windows and LF on Linux. `.gitattributes` now pins
    `eol=lf` for them, and `tests/m11-packaging` asserts that every extension which appears inside a
    package is pinned, so the claim cannot rot when a new file type is added.
@@ -93,10 +93,10 @@ the installed copy only:
 * the wasm artifact is present with the committed sha256;
 * the analyzer runs twice, identically, with **no cargo/rustc resolver on `PATH`**;
 * the CLI (`init` → `analyze` → `export`), the installer, the SDK, the editor and every shipped module
-  surface answers a real call (nine modules are imported directly; `@youst/core` is proven by the
-  analyzer and `@youst/installer` by the install step) — including `@youst/integrations` (vault
-  encrypt/decrypt round-trip) and `@youst/github` (a real PR metadata proposal, which exercises
-  `@youst/core/engine/patch.js`);
+  surface answers a real call (nine modules are imported directly; `@rankmadar/core` is proven by the
+  analyzer and `@rankmadar/installer` by the install step) — including `@rankmadar/integrations` (vault
+  encrypt/decrypt round-trip) and `@rankmadar/github` (a real PR metadata proposal, which exercises
+  `@rankmadar/core/engine/patch.js`);
 * a wasm-less tarball is refused by the analyzer with `ENOWASM`.
 
 `integrations` and `github` are **required** packages in this gate. They were previously excused as a
@@ -114,7 +114,7 @@ time against a `PATH` with no Rust in it (`verifyInstall({ env })`) and requires
 ## 4. SBOM
 
 ```bash
-node scripts/sbom.mjs          # writes sbom/youst-sbom.cdx.json
+node scripts/sbom.mjs          # writes sbom/rankmadar-sbom.cdx.json
 node scripts/sbom.mjs --check  # exit 1 if the committed file is stale
 ```
 

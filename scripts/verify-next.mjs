@@ -3,9 +3,9 @@
  * Real Next.js verification — App Router + static export.
  *
  * What it proves:
- *   • the packaged @youst/next installs next to a real Next app
+ *   • the packaged @rankmadar/next installs next to a real Next app
  *   • `next build` (output: 'export') produces out/
- *   • processOutput/withYoust fills only what is missing (existing metadata kept)
+ *   • processOutput/withRankMadar fills only what is missing (existing metadata kept)
  *   • nested routes and generated dynamic routes are handled
  *   • a rebuild is idempotent
  *
@@ -17,7 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(process.argv[2] || '.');
-const W = path.join(os.tmpdir(), 'youst-next-verify-' + Date.now());
+const W = path.join(os.tmpdir(), 'rankmadar-next-verify-' + Date.now());
 const WIN = process.platform === 'win32';
 const NPM = WIN ? 'npm.cmd' : 'npm';
 const sh = (cmd, args, opts = {}) => execFileSync(cmd === 'npm' ? NPM : cmd, args,
@@ -29,9 +29,9 @@ const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail
 fs.mkdirSync(path.join(W, 'app/blog/[slug]'), { recursive: true });
 fs.mkdirSync(path.join(W, 'app/about'), { recursive: true });
 fs.writeFileSync(path.join(W, 'package.json'), JSON.stringify({
-  name: 'youst-next-verify', private: true,
+  name: 'rankmadar-next-verify', private: true,
   scripts: { build: 'next build' },
-  dependencies: { next: '15.1.6', react: '19.0.0', 'react-dom': '19.0.0', '@youst/next': '1.0.0', '@youst/core': '1.0.0' },
+  dependencies: { next: '15.1.6', react: '19.0.0', 'react-dom': '19.0.0', '@rankmadar/next': '1.0.0', '@rankmadar/core': '1.0.0' },
 }, null, 2));
 
 // pages: home (no metadata), about (own metadata that must survive), dynamic blog post
@@ -46,13 +46,13 @@ export async function generateStaticParams() { return [{ slug: 'first' }, { slug
 export default async function Post({ params }) { const { slug } = await params; return (<main><h1>مقال {slug}</h1><p>محتوى المقال رقم {slug} للاختبار.</p></main>); }
 `);
 fs.writeFileSync(path.join(W, 'next.config.mjs'), `
-import { withYoust } from '@youst/next';
-export default withYoust({ output: 'export', images: { unoptimized: true } }, { base: 'https://next.accept.test', outDir: 'out' });
+import { withRankMadar } from '@rankmadar/next';
+export default withRankMadar({ output: 'export', images: { unoptimized: true } }, { base: 'https://next.accept.test', outDir: 'out' });
 `);
 
 // install packaged plugin + next
 const tarballs = [];
-for (const p of ['youst-core', 'youst-next']) {
+for (const p of ['rankmadar-core', 'rankmadar-next']) {
   const dir = path.join(ROOT, 'packages', p);
   const file = sh('npm', ['pack', '--silent'], { cwd: dir }).split('\n').pop().trim();
   const dest = path.join(W, file);
@@ -60,7 +60,7 @@ for (const p of ['youst-core', 'youst-next']) {
   tarballs.push(file);
 }
 sh('npm', ['install', ...tarballs, '--no-audit', '--no-fund'], { cwd: W });
-check('packages installed with a real Next app', fs.existsSync(path.join(W, 'node_modules/next')) && fs.existsSync(path.join(W, 'node_modules/@youst/next')), tarballs.join(', '));
+check('packages installed with a real Next app', fs.existsSync(path.join(W, 'node_modules/next')) && fs.existsSync(path.join(W, 'node_modules/@rankmadar/next')), tarballs.join(', '));
 
 // build
 let buildOk = true, buildOut = '';
@@ -71,11 +71,11 @@ const out = path.join(W, 'out');
 check('out/ directory exists', fs.existsSync(out), out);
 
 // The reliable lifecycle: run the CLI after `next build` (documented in docs/PLUGIN.md).
-const cliBin = path.join(W, 'node_modules/@youst/next/bin/youst-next.mjs');
+const cliBin = path.join(W, 'node_modules/@rankmadar/next/bin/rankmadar-next.mjs');
 let cliOut = '';
 try { cliOut = sh(process.execPath, [cliBin, '--site', out, '--base', 'https://next.accept.test']); }
 catch (e) { cliOut = (e.stdout || '') + (e.stderr || ''); }
-check('youst-next post-build ran', /changed\s*:\s*\d+/.test(cliOut), cliOut.split('\n')[0] || 'no output');
+check('rankmadar-next post-build ran', /changed\s*:\s*\d+/.test(cliOut), cliOut.split('\n')[0] || 'no output');
 
 // Next emits either dir/index.html or dir.html depending on trailingSlash
 const findPage = (dir, slug) => {

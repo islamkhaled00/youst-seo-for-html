@@ -2,7 +2,7 @@
 /**
  * WP-B RLS verification — runs as the RESTRICTED runtime role, never as superuser.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://… YOUST_RUNTIME_PASSWORD=… node scripts/verify-rls.mjs
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://… RANKMADAR_RUNTIME_PASSWORD=… node scripts/verify-rls.mjs
  *
  * Exit 0 pass · 1 fail · 3 not configured / refused.
  */
@@ -12,13 +12,13 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const url = process.env.DATABASE_URL;
-const pw = process.env.YOUST_RUNTIME_PASSWORD;
+const pw = process.env.RANKMADAR_RUNTIME_PASSWORD;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url);
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|rls)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|rls)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
@@ -35,12 +35,12 @@ const admin = new Pool({ connectionString: url, max: 1 });
 // Roles are cluster-scoped: an earlier CI step may already have created them
 // (as NOLOGIN) while migrating another database.
 const safePw = String(pw || 'ci-runtime').replace(/'/g, "''");
-await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_migrator') THEN CREATE ROLE youst_migrator LOGIN; END IF; END $$");
-await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='youst_runtime') THEN CREATE ROLE youst_runtime LOGIN; END IF; END $$");
-await admin.query("ALTER ROLE youst_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '" + safePw + "'");
-await admin.query('ALTER ROLE youst_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE');
+await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_migrator') THEN CREATE ROLE rankmadar_migrator LOGIN; END IF; END $$");
+await admin.query("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='rankmadar_runtime') THEN CREATE ROLE rankmadar_runtime LOGIN; END IF; END $$");
+await admin.query("ALTER ROLE rankmadar_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD '" + safePw + "'");
+await admin.query('ALTER ROLE rankmadar_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE');
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 
 for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 'invitations', 'api_keys', 'memberships', 'websites', 'organizations', 'users']) {
   await admin.query('TRUNCATE ' + t + ' RESTART IDENTITY CASCADE');
@@ -55,7 +55,7 @@ await admin.query("INSERT INTO api_keys (id,org_id,website_id,name,prefix,secret
 await admin.query("INSERT INTO audit_logs (actor_id,org_id,op,details,prev_hash,hash) VALUES ('usr_a','org_a','test','{\"x\":1}','GENESIS','h-a'),('usr_b','org_b','test','{\"x\":2}','h-a','h-b')");
 
 /* ---------- restricted runtime role ---------- */
-const rt = new Pool({ connectionString: url.replace(/\/\/[^@]*@/, '//youst_runtime:' + encodeURIComponent(pw || 'ci-runtime') + '@'), max: 2 });
+const rt = new Pool({ connectionString: url.replace(/\/\/[^@]*@/, '//rankmadar_runtime:' + encodeURIComponent(pw || 'ci-runtime') + '@'), max: 2 });
 const asTenant = async (orgIds, sql, params = []) => {
   const c = await rt.connect();
   try {
@@ -161,4 +161,4 @@ await ok('knowing an api key id is not authentication (no memberships, no tenant
 
 await rt.end();
 await admin.end();
-console.log('\nALL ' + n + ' RLS CHECKS PASSED (executed as youst_runtime, not superuser)');
+console.log('\nALL ' + n + ' RLS CHECKS PASSED (executed as rankmadar_runtime, not superuser)');

@@ -9,10 +9,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m5-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m5-'));
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(dir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -26,17 +26,17 @@ const call = async (p, { method = 'GET', body, key } = {}) => {
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
 
 try {
   await ok('setup + login, then a page with no title at all', async () => {
-    const s = await call('auth/setup', { method: 'POST', body: { email: 'm5@youst.test', password: PASS, orgName: 'M5', website: { name: 'Alfa Plastics', baseUrl: 'https://m5.test' } } });
+    const s = await call('auth/setup', { method: 'POST', body: { email: 'm5@rankmadar.test', password: PASS, orgName: 'M5', website: { name: 'Alfa Plastics', baseUrl: 'https://m5.test' } } });
     assert.equal(s.status, 201, JSON.stringify(s.json));
     site = s.json.website.id;
-    const l = await call('auth/login', { method: 'POST', body: { email: 'm5@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'm5@rankmadar.test', password: PASS } });
     assert.equal(l.status, 200, JSON.stringify(l.json));
     csrf = l.json.csrf;
     await srv.store.put({ id: 'page_plain', websiteId: site, url: '/plain', contentType: 'page', slug: 'plain' }, { actor: 'seed' });
@@ -130,7 +130,7 @@ try {
   });
 
   await ok('settings survive a restart and the resolved title still uses the template', async () => {
-    const s2 = await startServer({ env: { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+    const s2 = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(dir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
     try {
       const r = await fetch(s2.url + '/api/v1/websites/' + site + '/pages/page_plain', { headers: { cookie } });
       const j = await r.json();

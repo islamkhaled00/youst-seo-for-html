@@ -7,13 +7,13 @@
 
 ```bash
 # 1) خطّة فقط — لا يكتب شيئاً، ويعرض كل خطوة وسببها
-npx youst-install --root . --base https://client.example --name "اسم الموقع"
+npx rankmadar-install --root . --base https://client.example --name "اسم الموقع"
 
 # 2) تنفيذ الخطوات الإضافية فقط
-npx youst-install --root . --base https://client.example --name "اسم الموقع" --apply
+npx rankmadar-install --root . --base https://client.example --name "اسم الموقع" --apply
 
 # 3) أو JSON للربط مع أي أداة
-npx youst-install --root . --base https://client.example --json
+npx rankmadar-install --root . --base https://client.example --json
 ```
 
 يكتشف المشروع بنفسه ويعرض الدليل: **WordPress** (`wp-config.php`/`wp-content`) ·
@@ -23,10 +23,10 @@ npx youst-install --root . --base https://client.example --json
 
 | المسار | لماذا |
 |---|---|
-| `.youst/config.json` | مصدر واحد للحقيقة: النوع، الرابط الأساسي، اسم الموقع |
-| `.youst/ci-youst.yml` | مقطع CI جاهز للصق (apply/verify أو youst-next) |
-| `.youst/README.md` | الخطوات اليدوية المتبقية، مكتوبة حيث ستُوجد |
-| `wp-content/mu-plugins/youst-seo/youst-seo.php` | (WordPress) يُدرج المحرك فقط إذا كان `youst-engine.js` موجوداً |
+| `.rankmadar/config.json` | مصدر واحد للحقيقة: النوع، الرابط الأساسي، اسم الموقع |
+| `.rankmadar/ci-rankmadar.yml` | مقطع CI جاهز للصق (apply/verify أو rankmadar-next) |
+| `.rankmadar/README.md` | الخطوات اليدوية المتبقية، مكتوبة حيث ستُوجد |
+| `wp-content/mu-plugins/rankmadar/rankmadar.php` | (WordPress) يُدرج المحرك فقط إذا كان `youst-engine.js` موجوداً |
 
 ما يرفضه صراحةً: تعديل ملف موجود بمحتوى مختلف (إلا بـ`--force`) · الكتابة خارج جذر المشروع ·
 `baseUrl` غير مطلق أو غير http/https · مجلد غير موجود. وإعادة التشغيل **لا تُغيّر بايتاً** (idempotent).
@@ -36,47 +36,47 @@ npx youst-install --root . --base https://client.example --json
 
 ```bash
 # من مجلد المشروع
-npm i -D @youst/cli @youst/store @youst/core      # عند نشرها على npm
+npm i -D @rankmadar/cli @rankmadar/store @rankmadar/core      # عند نشرها على npm
 # أو من tarballs محلية:
-npm pack packages/youst-core packages/youst-store packages/youst-cli
-npm i ./youst-core-1.0.0.tgz ./youst-store-1.0.0.tgz ./youst-cli-1.0.0.tgz
+npm pack packages/rankmadar-core packages/rankmadar-store packages/rankmadar-cli
+npm i ./rankmadar-core-1.0.0.tgz ./rankmadar-store-1.0.0.tgz ./rankmadar-cli-1.0.0.tgz
 ```
 
 ```bash
 npm run build                     # أي مولّد: next export · hugo · 11ty · astro
-npx youst init  --site dist --store youst-data --base https://client.example --name "اسم الموقع"
-npx youst set   --store youst-data --page /about/ --title "من نحن" --description "..." --keyphrase "من نحن"
-npx youst apply --site dist --store youst-data           # أو --dry-run أولاً
-npx youst verify --site dist --store youst-data          # exit 0 = لا انحراف
+npx rankmadar init  --site dist --store rankmadar-data --base https://client.example --name "اسم الموقع"
+npx rankmadar set   --store rankmadar-data --page /about/ --title "من نحن" --description "..." --keyphrase "من نحن"
+npx rankmadar apply --site dist --store rankmadar-data           # أو --dry-run أولاً
+npx rankmadar verify --site dist --store rankmadar-data          # exit 0 = لا انحراف
 ```
 
 أضِف في CI بعد البناء:
 
 ```yaml
-- run: npx youst apply --site dist --store youst-data
-- run: npx youst verify --site dist --store youst-data
+- run: npx rankmadar apply --site dist --store rankmadar-data
+- run: npx rankmadar verify --site dist --store rankmadar-data
 ```
 
 ## 2) Next.js
 
 ```js
 // next.config.mjs
-import { withYoust } from '@youst/next';
-export default withYoust({ output: 'export' }, { base: 'https://client.example', outDir: 'out' });
+import { withRankMadar } from '@rankmadar/next';
+export default withRankMadar({ output: 'export' }, { base: 'https://client.example', outDir: 'out' });
 ```
 
 **تنبيه صادق:** خطاف Webpack `done` قد يسبق اكتمال التصدير في بعض الإصدارات.
-الطريق المضمون: `npx youst-next --site out --base https://client.example` بعد `next build`.
+الطريق المضمون: `npx rankmadar-next --site out --base https://client.example` بعد `next build`.
 
 ## 3) المستودع نفسه (تطوير)
 
 ```bash
 git clone https://github.com/islamkhaled00/youst-seo-for-html
-cd youst-seo-for-html
+cd rankmadar
 npm install
 npm run test:all          # يجب أن يخرج 0
 node server/serve.mjs --site "E:/path/to/built-site" --port 4757
-# http://127.0.0.1:4757/__youst/admin
+# http://127.0.0.1:4757/__rankmadar/admin
 ```
 
 ## 4) القياس الميداني (اختياري)
@@ -89,7 +89,7 @@ node cli/gsc.mjs --key key.json --property https://client.example/ --site ./dist
 ## 5) التحقق من التركيب
 
 ```bash
-npx youst --help 2>/dev/null || npx youst        # يسرد الأوامر
+npx rankmadar --help 2>/dev/null || npx rankmadar        # يسرد الأوامر
 npm run test:store && npm run test:ssrf          # في المستودع
 node scripts/acceptance-m1.mjs .                 # 16 فحص قبول من tarballs
 ```
@@ -97,9 +97,9 @@ node scripts/acceptance-m1.mjs .                 # 16 فحص قبول من tarba
 ## 6) إلغاء التركيب
 
 ```bash
-npm uninstall @youst/cli @youst/store @youst/core @youst/next
-rm -rf youst-data            # يحذف السجلات — احتفظ بـ export أولاً
-npx youst export --store youst-data --file youst-backup.json
+npm uninstall @rankmadar/cli @rankmadar/store @rankmadar/core @rankmadar/next
+rm -rf rankmadar-data            # يحذف السجلات — احتفظ بـ export أولاً
+npx rankmadar export --store rankmadar-data --file rankmadar-backup.json
 ```
 
 ## نتائج قبول المثبِّت (M3) — مُنفَّذة، لا مُعلنة
@@ -109,8 +109,8 @@ npx youst export --store youst-data --file youst-backup.json
 
 | الهدف | ما أُثبت |
 |---|---|
-| موقع HTML مكتوب يدوياً | كشف `static` + `dist/` كدليل · تثبيت · `youst init` → `set` → `apply` ⇒ **`<title>` و`<meta name="description">` و`canonical` و`og:*` في ملف HTML الناتج** · `youst verify` بلا انحراف |
-| موقع Next.js | كشف `next@15` + `next.config.mjs` · كتابة `.youst` فقط · أمر ما بعد البناء · **لا `next.config` منافس** |
+| موقع HTML مكتوب يدوياً | كشف `static` + `dist/` كدليل · تثبيت · `rankmadar init` → `set` → `apply` ⇒ **`<title>` و`<meta name="description">` و`canonical` و`og:*` في ملف HTML الناتج** · `rankmadar verify` بلا انحراف |
+| موقع Next.js | كشف `next@15` + `next.config.mjs` · كتابة `.rankmadar` فقط · أمر ما بعد البناء · **لا `next.config` منافس** |
 | مضيف PostgreSQL | يبدأ من مجلد البيانات الذي أنشأه المثبِّت · `/readyz` 200 · setup/login · قائمة صفحات مُقيَّدة بالموقع |
 
 ### التكرار والترقية والتراجع والإزالة
@@ -118,12 +118,12 @@ npx youst export --store youst-data --file youst-backup.json
 | العملية | السلوك المُتحقَّق |
 |---|---|
 | `--apply` مرة ثانية | الشجرة **بايت-ببايت** كما هي (idempotent) |
-| حماية المصدر | كل ملف قائم يبقى كما هو؛ `.youst/manifest.json` يسجّل بصمة كل ملف كتبه المثبِّت |
+| حماية المصدر | كل ملف قائم يبقى كما هو؛ `.rankmadar/manifest.json` يسجّل بصمة كل ملف كتبه المثبِّت |
 | `--upgrade` | يعيد كتابة الملفات التي **لم يلمسها المشغّل** فقط، ويأخذ نسخة احتياطية قبل الاستبدال |
 | تعديل بشري | `--upgrade` **يتركه** ويُبلّغ `kept: … operator edited it` |
 | `--rollback` | يستعيد أحدث نسخة احتياطية بايت-ببايت ويُحدِّث البصمة |
-| `--uninstall` | يحذف ملفات المثبِّت غير المعدَّلة فقط، ويُبقي الموقع وملفات المشغّل (اختياري `--purge` لمجلد `.youst`) |
-| اللغة | `.youst/README.md` بالعربية افتراضياً، و`--lang en` بالإنجليزية |
+| `--uninstall` | يحذف ملفات المثبِّت غير المعدَّلة فقط، ويُبقي الموقع وملفات المشغّل (اختياري `--purge` لمجلد `.rankmadar`) |
+| اللغة | `.rankmadar/README.md` بالعربية افتراضياً، و`--lang en` بالإنجليزية |
 | غير تفاعلي | غياب `--base` ⇒ فشل واضح (`baseUrl is required`) بدل تخمين |
 
 ### غير مُتحقَّق (معلن)
@@ -134,12 +134,12 @@ npx youst export --store youst-data --file youst-backup.json
 
 ## المحرّر المدمج (M4)
 
-`youst-install --apply` يكتب أيضاً:
+`rankmadar-install --apply` يكتب أيضاً:
 
 | المسار | الغرض |
 |---|---|
-| `.youst/editor.html` | صفحة محرّر مستقلة (تُفتح مباشرة أو داخل iframe) |
-| `.youst/editor/editor.js` · `.youst/editor/editor.css` | أصول المحرّر المستضافة ذاتياً (بلا CDN) |
+| `.rankmadar/editor.html` | صفحة محرّر مستقلة (تُفتح مباشرة أو داخل iframe) |
+| `.rankmadar/editor/editor.js` · `.rankmadar/editor/editor.css` | أصول المحرّر المستضافة ذاتياً (بلا CDN) |
 
-وإذا كان الموقع يعمل بمضيف Youst فالمحرّر متاح على `/editor` من نفس الحزمة.
+وإذا كان الموقع يعمل بمضيف RankMadar فالمحرّر متاح على `/editor` من نفس الحزمة.
 الدليل الكامل: `docs/EDITOR.md`.

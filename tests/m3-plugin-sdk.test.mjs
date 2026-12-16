@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { definePlugin, createRegistry, validateManifest, loadPlugin, HOOKS } from '../packages/youst-plugin-sdk/src/index.mjs';
+import { definePlugin, createRegistry, validateManifest, loadPlugin, HOOKS } from '../packages/rankmadar-plugin-sdk/src/index.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -99,10 +99,10 @@ await ok('a plugin cannot take a permission the host did not grant', async () =>
 });
 
 await ok('loadPlugin validates the directory, refuses escapes and honours the allow-list', async () => {
-  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-plugin-'));
+  const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-plugin-'));
   const dir = path.join(W, 'ok-plugin');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, 'youst-plugin.json'), JSON.stringify({ name: 'ok-plugin', version: '1.0.0', main: 'index.mjs', hooks: ['page:afterRender'], permissions: ['org.read'] }));
+  fs.writeFileSync(path.join(dir, 'rankmadar-plugin.json'), JSON.stringify({ name: 'ok-plugin', version: '1.0.0', main: 'index.mjs', hooks: ['page:afterRender'], permissions: ['org.read'] }));
   fs.writeFileSync(path.join(dir, 'index.mjs'), "export const handlers = { 'page:afterRender': async () => 'ok' };\n");
   const reg = createRegistry({ allowedPermissions: ['org.read'] });
   const manifest = await loadPlugin({ dir, registry: reg, allow: ['org.read'] });
@@ -113,7 +113,7 @@ await ok('loadPlugin validates the directory, refuses escapes and honours the al
   const reg2 = createRegistry({ allowedPermissions: ['org.read'] });
   await assert.rejects(() => loadPlugin({ dir, registry: reg2, allow: [] }), (e) => e.code === 'EPLUGIN_PERMISSION');
 
-  fs.writeFileSync(path.join(dir, 'youst-plugin.json'), JSON.stringify({ name: 'ok-plugin', version: '1.0.0', main: '../escape.mjs', hooks: ['page:afterRender'] }));
+  fs.writeFileSync(path.join(dir, 'rankmadar-plugin.json'), JSON.stringify({ name: 'ok-plugin', version: '1.0.0', main: '../escape.mjs', hooks: ['page:afterRender'] }));
   await assert.rejects(() => loadPlugin({ dir, registry: reg2, allow: ['org.read'] }), (e) => e.code === 'EPLUGIN');
   fs.rmSync(W, { recursive: true, force: true });
 });

@@ -18,8 +18,8 @@ desktop.ini
 
 # runtime data and backups (never commit site content)
 *.bak
-*.youst-tmp
-youst-data/
+*.rankmadar-tmp
+rankmadar-data/
 cache/
 
 # credentials (the GitHub App private key lives outside the repository)
@@ -35,5 +35,5 @@ pnpm-lock.yaml
 
 # rust build output
 rust/**/target/
-packages/youst-core/*.tgz
+packages/rankmadar-core/*.tgz
 artifacts/

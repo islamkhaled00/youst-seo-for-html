@@ -15,15 +15,15 @@
  * toasts it, the demo page prints it, the overlay's promise chain drops the lights), so the UI
  * degrades honestly instead of pretending the page passed.
  */
-const patch = require('../packages/youst-core/src/engine/patch.js');
-const i18n = require('../packages/youst-core/src/engine/i18n.js');
-const ar = require('../packages/youst-core/src/engine/ar.js');
-const html = require('../packages/youst-core/src/engine/html.js');
+const patch = require('../packages/rankmadar-core/src/engine/patch.js');
+const i18n = require('../packages/rankmadar-core/src/engine/i18n.js');
+const ar = require('../packages/rankmadar-core/src/engine/ar.js');
+const html = require('../packages/rankmadar-core/src/engine/html.js');
 
 function analyze() {
   throw new Error(
     'client-side analysis was retired with the vendor engine — analysis runs on the server: '
-    + 'POST /api/v1/websites/:wid/pages/:pid/analysis (or `youst analyze`)',
+    + 'POST /api/v1/websites/:wid/pages/:pid/analysis (or `rankmadar analyze`)',
   );
 }
 
@@ -48,5 +48,12 @@ const api = {
   },
 };
 
-if (typeof window !== 'undefined') { window.Youst = api; window.YoustEngine = api; }
+if (typeof window !== 'undefined') {
+  // `RankMadar` is canonical; `Youst`/`YoustEngine` stay as load-time aliases so a page that was
+  // rendered against the previous bundle keeps working. Both point at the same object.
+  window.RankMadar = api;
+  window.RankMadarEngine = api;
+  window.Youst = api;
+  window.YoustEngine = api;
+}
 if (typeof module !== 'undefined' && module.exports) module.exports = api;

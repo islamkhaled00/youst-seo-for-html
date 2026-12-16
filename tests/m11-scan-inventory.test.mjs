@@ -2,11 +2,11 @@
 /**
  * M11 — installation & inventory defects, proven on a real server against real HTML files.
  *
- * The live demonstration (`E:/youst-demo`, 127.0.0.1:4180, JSON store at `E:/youst-demo/data`)
+ * The live demonstration (`E:/rankmadar-demo`, 127.0.0.1:4180, JSON store at `E:/rankmadar-demo/data`)
  * exposed three defects this suite pins down:
  *
- *   (a) `youst scan` wrote pages with `websiteId: "site"` while the admin/editor read `web_…` ids,
- *       so a scanned site's inventory was empty and the demo needed an undocumented `youst import`
+ *   (a) `rankmadar scan` wrote pages with `websiteId: "site"` while the admin/editor read `web_…` ids,
+ *       so a scanned site's inventory was empty and the demo needed an undocumented `rankmadar import`
  *       workaround. §A shows the before (0 rows in the real website, every page under `site`), the
  *       after (every page under the website's real id), the refusal to guess when a store holds more
  *       than one website, and the adoption path for pages already stored with the wrong id.
@@ -27,14 +27,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { openStore } from '../packages/youst-store/src/index.mjs';
-import { scan, resolveScanWebsite, legacyPages, DEFAULT_LANGUAGE } from '../packages/youst-cli/src/index.mjs';
+import { openStore } from '../packages/rankmadar-store/src/index.mjs';
+import { scan, resolveScanWebsite, legacyPages, DEFAULT_LANGUAGE } from '../packages/rankmadar-cli/src/index.mjs';
 import { secureFile, verifyFile } from '../tools/security/win-acl.mjs';
 
 void DEFAULT_LANGUAGE;   // imported to prove the module loads the same way the CLI does
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m11-install-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m11-install-'));
 const DATA = path.join(dir, 'data');
 const SITE_A = path.join(dir, 'site-a');
 const SITE_B = path.join(dir, 'site-b');
@@ -82,7 +82,7 @@ writeSite(SITE_B, [
 ], 'https://deltapack.example');
 
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: DATA, YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 /* ---------------------------------------------------------------- HTTP client */
 
@@ -95,7 +95,7 @@ const call = async (p, { method = 'GET', body } = {}) => {
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   for (const raw of (res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean))) {
     const kv = raw.split(';')[0];
-    if (kv.startsWith('yse_sid=')) cookie = kv;
+    if (kv.startsWith('rm_sid=')) cookie = kv;
   }
   let json = null;
   try { json = await res.json(); } catch { /* not json */ }
@@ -112,12 +112,12 @@ try {
   await ok('setup creates one organization and one website with a real web_ id', async () => {
     const s = await call('auth/setup', {
       method: 'POST',
-      body: { email: 'm11@youst.test', password: PASS, orgName: 'Nile Plastics Demo Org', website: { name: 'Nile Plastics Factory', baseUrl: 'http://127.0.0.1:4180', root: SITE_A.split(path.sep).join('/') } },
+      body: { email: 'm11@rankmadar.test', password: PASS, orgName: 'Nile Plastics Demo Org', website: { name: 'Nile Plastics Factory', baseUrl: 'http://127.0.0.1:4180', root: SITE_A.split(path.sep).join('/') } },
     });
     assert.equal(s.status, 201, JSON.stringify(s.json));
     widA = s.json.website.id;
     assert.match(widA, /^web_/, 'a website id is minted by the identity store: ' + widA);
-    const l = await call('auth/login', { method: 'POST', body: { email: 'm11@youst.test', password: PASS } });
+    const l = await call('auth/login', { method: 'POST', body: { email: 'm11@rankmadar.test', password: PASS } });
     assert.equal(l.status, 200, JSON.stringify(l.json));
     csrf = l.json.csrf;
     const b = await call('websites', { method: 'POST', body: { name: 'Delta Packaging', baseUrl: 'https://deltapack.example', root: SITE_B.split(path.sep).join('/') } });
@@ -127,7 +127,7 @@ try {
   });
 
   // The "before" is the shipped path, not a mock: the same HTML files scanned into the very store the
-  // server serves, with no identity consulted — exactly how `youst scan` used to run.
+  // server serves, with no identity consulted — exactly how `rankmadar scan` used to run.
   const STORE_PATH = path.join(DATA, 'seo');
   const beforeRep = await scan({ site: SITE_A, store: srv.store, storePath: STORE_PATH, identity: false });
   const beforePages = Object.values(srv.store.state.pages);
@@ -147,7 +147,7 @@ try {
   await ok('before: those page ids are derived from "site", so they cannot match a web_ id', async () => {
     const legacy = srv.store.byUrl('/about/');
     assert.equal(legacy.websiteId, 'site');
-    const { pageIdFor } = await import('../packages/youst-store/src/index.mjs');
+    const { pageIdFor } = await import('../packages/rankmadar-store/src/index.mjs');
     assert.equal(legacy.id, pageIdFor('site', '/about/'));
     assert.notEqual(legacy.id, pageIdFor(widA, '/about/'), 'the same URL under the real website is a different page id');
   });
@@ -155,7 +155,7 @@ try {
   const fixRep = await scan({ site: SITE_A, store: srv.store, storePath: STORE_PATH });
 
   await ok('after: the same files scanned with the installation identity resolve the real website', async () => {
-    assert.match(fixRep.identity || '', /youst-identity\.json$/, 'identity discovered next to the store: ' + fixRep.identity);
+    assert.match(fixRep.identity || '', /rankmadar-identity\.json$/, 'identity discovered next to the store: ' + fixRep.identity);
     assert.equal(fixRep.website.id, widA, 'resolved by the site root the identity records');
     assert.equal(fixRep.website.matchedBy, 'root');
     assert.equal(fixRep.website.legacy, false);
@@ -369,7 +369,7 @@ try {
 
   await ok('a fresh credential file is readable by other local principals (the defect)', async () => {
     const file = path.join(dir, 'ADMIN-CREDENTIALS.txt');
-    fs.writeFileSync(file, 'admin@youst-demo.local\npassword: not-a-real-password\n');
+    fs.writeFileSync(file, 'admin@rankmadar-demo.local\npassword: not-a-real-password\n');
     const before = verifyFile(file);
     if (process.platform !== 'win32') {
       assert.equal(before.supported, true);
@@ -386,7 +386,7 @@ try {
   await ok('chmod 600 does not change the ACL — that is why the demo still shipped 644 files', async () => {
     if (process.platform !== 'win32') return;                       // POSIX: mode IS the permission
     const file = path.join(dir, 'cookies.txt');
-    fs.writeFileSync(file, 'yse_sid=deadbeef; csrf=deadbeef\n');
+    fs.writeFileSync(file, 'rm_sid=deadbeef; csrf=deadbeef\n');
     const before = verifyFile(file);
     fs.chmodSync(file, 0o600);
     const after = verifyFile(file);
@@ -538,7 +538,7 @@ let widH = '';
   });
 
   await ok('the analyzer now sees one H1 instead of none — and reports the empty heading', async () => {
-    const { runBulkAnalysis } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const { runBulkAnalysis } = await import('../packages/rankmadar-core/src/lib/multisite.mjs');
     const bulk = await runBulkAnalysis(srv.store, { websiteId: widH, maxPages: 25 });
     assert.equal(bulk.analysed.length, 1, JSON.stringify(bulk.skipped.concat(bulk.errors)));
     const rec = srv.store.byUrl(H_PAGE_URL, widH);
@@ -572,7 +572,7 @@ let widH = '';
   });
 
   await ok('a record without headings analyses honestly, and a re-scan refreshes it', async () => {
-    const { runBulkAnalysis } = await import('../packages/youst-core/src/lib/multisite.mjs');
+    const { runBulkAnalysis } = await import('../packages/rankmadar-core/src/lib/multisite.mjs');
     const rec = srv.store.byUrl(H_PAGE_URL, widH);
     // Simulate a record written by the old importer: text, no outline.
     await srv.store.put(Object.assign({}, rec, { headings: [] }), { actor: 'legacy', source: 'legacy-import' });
@@ -606,10 +606,10 @@ let widH = '';
   section('[E] SQLite adapter: the same inventory and adoption behaviour');
 
   await ok('scan → inventory → adoption behave identically on SQLite', async () => {
-    const dbFile = path.join(dir, 'sqlite', 'youst-seo.db');
+    const dbFile = path.join(dir, 'sqlite', 'rankmadar-seo.db');
     fs.mkdirSync(path.dirname(dbFile), { recursive: true });
     const sqlite = await openStore(dbFile);
-    const identityFile = path.join(DATA, 'identity', 'youst-identity.json');
+    const identityFile = path.join(DATA, 'identity', 'rankmadar-identity.json');
     const rep = await scan({ site: SITE_A, store: sqlite, website: widA, identity: identityFile });
     assert.equal(rep.website.id, widA);
     assert.equal(rep.created, 5);
@@ -643,9 +643,9 @@ let widH = '';
   /* ------------------------------------------------------------------ §F PostgreSQL */
 
   section('[F] PostgreSQL parity (CI-bound)');
-  const pgUrl = process.env.YOUST_PG_URL || process.env.YOUST_STORAGE_PG;
+  const pgUrl = process.env.RANKMADAR_PG_URL || process.env.RANKMADAR_STORAGE_PG;
   if (!pgUrl) {
-    console.log('  note PostgreSQL not exercised here: set YOUST_PG_URL to run the same scenario');
+    console.log('  note PostgreSQL not exercised here: set RANKMADAR_PG_URL to run the same scenario');
     console.log('       (postgres-store.mjs implements selectPages / selectPagesTenant / adoptOrphanPages;');
     console.log('        adoption requires --org because RLS makes an unscoped UPDATE a silent no-op)');
   } else {
@@ -653,7 +653,7 @@ let widH = '';
       const pg = await openStore(pgUrl);
       const orgRow = await srv.identity.listOrgs ? null : null;
       void orgRow;
-      const rep = await scan({ site: SITE_A, store: pg, website: widA, identity: path.join(DATA, 'identity', 'youst-identity.json') });
+      const rep = await scan({ site: SITE_A, store: pg, website: widA, identity: path.join(DATA, 'identity', 'rankmadar-identity.json') });
       assert.equal(rep.website.id, widA);
       const listed = await pg.selectPages(widA, { search: 'about' });
       assert.equal(listed.total, 1);

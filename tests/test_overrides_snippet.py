@@ -9,9 +9,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'docs', 'snippets'))
-from youst_overrides import apply_overrides, _key  # noqa: E402
+from rankmadar_overrides import apply_overrides, _key  # noqa: E402
 
-SOURCE = 'E:/_youst_site_out'
+SOURCE = 'E:/_rankmadar_site_out'
 
 
 def read(p):
@@ -27,7 +27,7 @@ def write_json(path, data):
 
 class OverridesSnippetTest(unittest.TestCase):
     def setUp(self):
-        self.work = tempfile.mkdtemp(prefix='youst-ovr-')
+        self.work = tempfile.mkdtemp(prefix='rankmadar-ovr-')
         self.site = os.path.join(self.work, 'site')
         self.pages = ['factories/2m-electric/index.html', 'factories/abc-egypt/index.html']
         for rel in self.pages:

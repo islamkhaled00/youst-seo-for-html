@@ -47,7 +47,7 @@ npm run verify:next       # Next.js حقيقي (تصدير ثابت)
 ALL 10 CHECKS PASSED
 ```
 
-### التخزين — `packages/youst-store/test/store.test.mjs`
+### التخزين — `packages/rankmadar-store/test/store.test.mjs`
 
 ```
 ✓ json: create → version 1 + one revision
@@ -81,7 +81,7 @@ ALL 20 CHECKS PASSED
 ✓ 9. metadata restored after a full rebuild
 ✓ 10. restored output is byte-identical to the first apply
 ✓ 11. second apply changes nothing (idempotent) — changed 0
-✓ 12. youst verify reports no drift
+✓ 12. rankmadar verify reports no drift
 ✓ 13. stable id survived the URL change (record retained)
 ✓ 14. obsolete URL detected
 ✓ 15. redirect suggestion generated without a loop
@@ -105,7 +105,7 @@ ALL 16 ACCEPTANCE CHECKS PASSED
 ## 4. أدلة التثبيت المستقل
 ```
 npm pack (core/store/cli) → install في مجلد فارغ → 46+ حزمة
-npx youst init/scan/set/apply/verify → 16/16 (أعلاه)
+npx rankmadar init/scan/set/apply/verify → 16/16 (أعلاه)
 ```
 
 ### Next.js — `scripts/verify-next.mjs` (Next 15.1.6 · App Router · static export)
@@ -114,7 +114,7 @@ npx youst init/scan/set/apply/verify → 16/16 (أعلاه)
 ✓ packages installed with a real Next app
 ✓ next build (output: export) succeeded
 ✓ out/ directory exists
-✓ youst-next post-build ran — pages : 5
+✓ rankmadar-next post-build ran — pages : 5
 ✓ about.html and blog/first rendered        (Next emits .html, not dir/index.html)
 ✓ home got a title + description + canonical — الصفحة الرئيسية
 ✓ metadata written in the project is preserved   (about kept its own title/description)
@@ -124,11 +124,11 @@ npx youst init/scan/set/apply/verify → 16/16 (أعلاه)
 ALL 10 NEXT CHECKS PASSED
 ```
 
-**اكتشاف حقيقي من هذا الاختبار:** `walk()` في `@youst/next` كان يلتقط `index.html` فقط،
+**اكتشاف حقيقي من هذا الاختبار:** `walk()` في `@rankmadar/next` كان يلتقط `index.html` فقط،
 فلم يعالج `about.html` ولا `blog/first.html` (تصدير Next الافتراضي). أُصلح، والآن 5 صفحات.
 
-**وتأكيد القيد الموثّق:** خطاف Webpack `done` يعمل قبل كتابة `out/` — لذلك `withYoust` احتياطي،
-والطريق المدعوم `next build && youst-next --site out` (كما في الاختبار).
+**وتأكيد القيد الموثّق:** خطاف Webpack `done` يعمل قبل كتابة `out/` — لذلك `withRankMadar` احتياطي،
+والطريق المدعوم `next build && rankmadar-next --site out` (كما في الاختبار).
 
 ## 4.5 أدلة M2 (المصادقة والأمان والنشر)
 

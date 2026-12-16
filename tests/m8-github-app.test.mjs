@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pkg = (p) => import(pathToFileURL(path.join(root, 'packages/youst-github/src', p)).href);
+const pkg = (p) => import(pathToFileURL(path.join(root, 'packages/rankmadar-github/src', p)).href);
 
 const { createAppJwt, decodeJwt, verifyAppJwt, AppAuthenticator } = await pkg('app-auth.mjs');
 const { loadGithubConfig, redact, safeLogger, APP_PERMISSIONS, REQUIRED_WORKFLOW_PERMISSIONS } = await pkg('config.mjs');
@@ -34,7 +34,7 @@ const metadata = await pkg('metadata.mjs');
 const { runSeoWorkflow, branchNameFor, pullRequestBody } = await pkg('workflow.mjs');
 const { GITHUB_PG_MIGRATION } = await pkg('migrations.mjs');
 
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m8-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m8-'));
 let n = 0;
 const ok = async (name, fn) => { const r = await fn(); n++; console.log('✓ ' + name); return r; };
 
@@ -150,7 +150,7 @@ await ok('malformed or legacy signature headers are rejected without comparison'
 const jsonDir = path.join(W, 'json-store');
 
 await ok('an installation webhook creates an unclaimed, tenant-neutral record', async () => {
-  const store = await (await import('@youst/store')).openStore(jsonDir);
+  const store = await (await import('@rankmadar/store')).openStore(jsonDir);
   const repo = await installations.openInstallationRepository(store, { clock: clk().now });
   assert.equal(repo.kind, 'json');
 
@@ -174,12 +174,12 @@ await ok('an installation webhook creates an unclaimed, tenant-neutral record', 
   assert.equal(rec.repositorySelection, 'selected');
   assert.deepEqual(rec.repositories, [{ id: '1', fullName: 'acme-org/site', private: true }]);
   // the JSON collection is a document in the store's own directory, not a second database
-  assert.ok(fs.existsSync(path.join(jsonDir, 'youst-github.json')));
+  assert.ok(fs.existsSync(path.join(jsonDir, 'rankmadar-github.json')));
   await store.close();
 });
 
 await ok('the record survives a restart (same store, new repository instance)', async () => {
-  const store = await (await import('@youst/store')).openStore(jsonDir);
+  const store = await (await import('@rankmadar/store')).openStore(jsonDir);
   const repo = await installations.openInstallationRepository(store);
   const rec = await repo.findByInstallationId(424242);
   assert.equal(rec.accountLogin, 'acme-org');
@@ -188,7 +188,7 @@ await ok('the record survives a restart (same store, new repository instance)', 
 });
 
 await ok('claiming binds one organization; a different organization gets a conflict', async () => {
-  const store = await (await import('@youst/store')).openStore(jsonDir);
+  const store = await (await import('@rankmadar/store')).openStore(jsonDir);
   const repo = await installations.openInstallationRepository(store, { clock: clk().now });
   const claimed = await repo.claim('424242', 'org_a');
   assert.equal(claimed.orgId, 'org_a');
@@ -209,7 +209,7 @@ await ok('claiming binds one organization; a different organization gets a confl
 });
 
 await ok('installation_repositories added/removed are idempotent and never lose the claim', async () => {
-  const store = await (await import('@youst/store')).openStore(jsonDir);
+  const store = await (await import('@rankmadar/store')).openStore(jsonDir);
   const repo = await installations.openInstallationRepository(store, { clock: clk().now });
   const installation = { id: 424242, account: { login: 'acme-org', type: 'Organization' } };
 
@@ -300,9 +300,9 @@ await ok('a suspended installation is recorded as suspended, not deleted', async
 /* ============================================ 5. installations: SQLite ======= */
 
 await ok('the SQLite adapter stores installations in the store\'s own database file', async () => {
-  const file = path.join(W, 'sqlite', 'youst-seo.db');
+  const file = path.join(W, 'sqlite', 'rankmadar-seo.db');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const { openStore } = await import('@youst/store');
+  const { openStore } = await import('@rankmadar/store');
   const store = await openStore(file);
   assert.equal(installations.storeKind(store), 'sqlite');
   const repo = await installations.openInstallationRepository(store, { clock: clk().now });
@@ -665,7 +665,7 @@ await ok('the workflow runs the EXISTING independent analyser and opens a PR-onl
   assert.equal(run.status, 'opened');
   assert.equal(run.structure, 'static');
   assert.equal(run.base, 'main');
-  assert.equal(run.branch, 'youst/seo-20261215-101500', 'the branch name is deterministic and not the default branch');
+  assert.equal(run.branch, 'rankmadar/seo-20261215-101500', 'the branch name is deterministic and not the default branch');
   assert.notEqual(run.branch, 'main');
 
   // exactly one file produced a change; the other was analysed and left alone
@@ -702,7 +702,7 @@ await ok('the workflow runs the EXISTING independent analyser and opens a PR-onl
 
   // the ref is a NEW branch, never the default one
   assert.equal(transport.rec.refs.length, 1);
-  assert.equal(transport.rec.refs[0].ref, 'refs/heads/youst/seo-20261215-101500');
+  assert.equal(transport.rec.refs[0].ref, 'refs/heads/rankmadar/seo-20261215-101500');
   assert.equal(transport.rec.refs[0].sha, 'commit-1');
   assert.equal(transport.rec.refs.some((r) => r.ref === 'refs/heads/main'), false, 'never push to the default branch');
 
@@ -710,7 +710,7 @@ await ok('the workflow runs the EXISTING independent analyser and opens a PR-onl
   assert.equal(transport.rec.pulls.length, 1);
   const pr = transport.rec.pulls[0];
   assert.equal(pr.base, 'main');
-  assert.equal(pr.head, 'youst/seo-20261215-101500');
+  assert.equal(pr.head, 'rankmadar/seo-20261215-101500');
   assert.equal(pr.draft, false);
   assert.ok(pr.body.includes('| File | Field | Before | After |'));
   assert.ok(pr.body.includes('| `index.html` | description | — |'), 'the missing before value is shown as an em dash');
@@ -762,7 +762,7 @@ await ok('a repository with no eligible files refuses with ENoEligibleFiles', as
 });
 
 await ok('a default branch that matches the computed branch is refused (EProtected)', async () => {
-  const transport = repoTransport({ files: STATIC_FILES, defaultBranch: 'youst/seo-20261215-101500' });
+  const transport = repoTransport({ files: STATIC_FILES, defaultBranch: 'rankmadar/seo-20261215-101500' });
   const client = makeClient({ transport, clock: clk() });
   await assert.rejects(() => runSeoWorkflow({ client, installationId: '500', repository: 'acme/site', keyphrase: 'ceramic mugs', now: NOW }), (e) => e.code === 'EProtected');
   assert.equal(transport.rec.refs.length, 0, 'nothing was pushed');

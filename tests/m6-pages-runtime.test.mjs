@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-pages-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-pages-'));
 const PKGS = path.join(W, 'pkgs');
 fs.mkdirSync(PKGS, { recursive: true });
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -22,7 +22,7 @@ const run = (args, opts = {}) => execFileSync(npm, args, { encoding: 'utf8', std
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-const packages = ['youst-core', 'youst-store', 'youst-cli', 'youst-editor', 'youst-adapters', 'youst-installer'];
+const packages = ['rankmadar-core', 'rankmadar-store', 'rankmadar-cli', 'rankmadar-editor', 'rankmadar-adapters', 'rankmadar-installer'];
 const tarballs = {};
 for (const p of packages) {
   const out = run(['pack', '--pack-destination', PKGS, '--silent'], { cwd: path.join(root, 'packages', p) }).trim().split('\n').pop();
@@ -32,18 +32,18 @@ for (const p of packages) {
 const APP = path.join(W, 'pages-app');
 const files = {
   'package.json': JSON.stringify({ name: 'pages-runtime', version: '1.0.0' }),
-  'next.config.mjs': "export default { trailingSlash: true, transpilePackages: ['@youst/adapters', '@youst/store', '@youst/cli', '@youst/core'], typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } };\n",
+  'next.config.mjs': "export default { trailingSlash: true, transpilePackages: ['@rankmadar/adapters', '@rankmadar/store', '@rankmadar/cli', '@rankmadar/core'], typescript: { ignoreBuildErrors: true }, eslint: { ignoreDuringBuilds: true } };\n",
   'pages/index.jsx': [
-    "import { youstProps } from '../.youst/adapters/next-pages.mjs';",
+    "import { youstProps } from '../.rankmadar/adapters/next-pages.mjs';",
     "export async function getStaticProps(ctx) { return youstProps(Object.assign({}, ctx, { asPath: '/' }), { revalidate: 30, title: 'Home' }); }",
-    "export default function P({ youst }) { return (<main><h1>Home</h1><title>{youst.title}</title><meta name=\"description\" content={youst.description || ''} />{youst.canonical ? <link rel=\"canonical\" href={youst.canonical} /> : null}</main>); }",
+    "export default function P({ rankmadar }) { return (<main><h1>Home</h1><title>{rankmadar.title}</title><meta name=\"description\" content={rankmadar.description || ''} />{rankmadar.canonical ? <link rel=\"canonical\" href={rankmadar.canonical} /> : null}</main>); }",
   ].join('\n'),
   'pages/p/[slug].jsx': [
-    "import { youstProps } from '../../.youst/adapters/next-pages.mjs';",
+    "import { youstProps } from '../../.rankmadar/adapters/next-pages.mjs';",
     "export async function getServerSideProps(ctx) { return youstProps(Object.assign({}, ctx, { asPath: '/p/' + ctx.params.slug + '/' }), { title: 'Bottles' }); }",
-    "export default function P({ youst }) { return (<main><h1>{youst.title}</h1><title>{youst.title}</title><meta name=\"description\" content={youst.description || ''} />{youst.canonical ? <link rel=\"canonical\" href={youst.canonical} /> : null}</main>); }",
+    "export default function P({ rankmadar }) { return (<main><h1>{rankmadar.title}</h1><title>{rankmadar.title}</title><meta name=\"description\" content={rankmadar.description || ''} />{rankmadar.canonical ? <link rel=\"canonical\" href={rankmadar.canonical} /> : null}</main>); }",
   ].join('\n'),
-  'pages/api/revalidate.js': "import { youstProps } from '../../.youst/adapters/next-pages.mjs';\nexport default async function handler(req, res) { return res.status(200).json({ ok: true }); }\n",
+  'pages/api/revalidate.js': "import { youstProps } from '../../.rankmadar/adapters/next-pages.mjs';\nexport default async function handler(req, res) { return res.status(200).json({ ok: true }); }\n",
 };
 for (const [rel, body] of Object.entries(files)) {
   const p = path.join(APP, rel);
@@ -53,8 +53,8 @@ for (const [rel, body] of Object.entries(files)) {
 run(['install', '--no-audit', '--no-fund', '--silent', ...packages.map((p) => tarballs[p]), 'next@15.5.29', 'react@19.3.1', 'react-dom@19.3.1'], { cwd: APP });
 
 const env = () => Object.assign({}, process.env, {
-  YOUST_STORE: path.join(APP, '.youst/data'), YOUST_WEBSITE: 'site', YOUST_BASE: 'https://client.test',
-  YOUST_REVALIDATE_SECRET: 'secret-' + process.pid, NEXT_TELEMETRY_DISABLED: '1',
+  RANKMADAR_STORE: path.join(APP, '.rankmadar/data'), RANKMADAR_WEBSITE: 'site', RANKMADAR_BASE: 'https://client.test',
+  RANKMADAR_REVALIDATE_SECRET: 'secret-' + process.pid, NEXT_TELEMETRY_DISABLED: '1',
 });
 const nextBin = path.join(APP, 'node_modules/next/dist/bin/next');
 const freePort = () => new Promise((resolve) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => resolve(p)); }); });
@@ -69,31 +69,31 @@ const start = async () => {
 };
 const revalidate = async (target) => {
   const res = await fetch('http://127.0.0.1:' + server.port + '/api/revalidate-pages', {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-youst-secret': 'secret-' + process.pid }, body: JSON.stringify({ path: target }),
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-rankmadar-secret': 'secret-' + process.pid }, body: JSON.stringify({ path: target }),
   });
   return res.status;
 };
 const store = async (fn) => {
-  const script = ["import { openStore } from '@youst/store';", "const store = await openStore('./.youst/data');", ...fn, "await store.close();"].join('\n');
+  const script = ["import { openStore } from '@rankmadar/store';", "const store = await openStore('./.rankmadar/data');", ...fn, "await store.close();"].join('\n');
   return execFileSync(process.execPath, ['--input-type=module', '-e', script], { cwd: APP, encoding: 'utf8' });
 };
 
 try {
   await ok('the installed installer writes Pages Router integration files', async () => {
-    const installer = await import(pathToFileURL(path.join(APP, 'node_modules/@youst/installer/src/index.mjs')).href);
+    const installer = await import(pathToFileURL(path.join(APP, 'node_modules/@rankmadar/installer/src/index.mjs')).href);
     assert.equal(await installer.main(['--root', APP, '--apply', '--base', 'https://client.test', '--name', 'Client', '--lang', 'en']), 0);
-    assert.ok(fs.existsSync(path.join(APP, '.youst/adapters/next-pages.mjs')));
-    assert.ok(fs.existsSync(path.join(APP, '.youst/adapters/revalidate-pages.js')));
-    assert.ok(!fs.existsSync(path.join(APP, '.youst/adapters/next-app.mjs')), 'a Pages Router app must not get App Router files');
+    assert.ok(fs.existsSync(path.join(APP, '.rankmadar/adapters/next-pages.mjs')));
+    assert.ok(fs.existsSync(path.join(APP, '.rankmadar/adapters/revalidate-pages.js')));
+    assert.ok(!fs.existsSync(path.join(APP, '.rankmadar/adapters/next-app.mjs')), 'a Pages Router app must not get App Router files');
   });
 
   await ok('the install settings seed a template, and the build succeeds', async () => {
     await store([
-      "await store.putSiteSettings('site', { name: 'Client', baseUrl: 'https://client.test', sep: ' | ', templates: { page: { title: '%%title%% %%sep%% %%sitename%%' } }, defaults: { description: 'Default description from Youst.' } });",
+      "await store.putSiteSettings('site', { name: 'Client', baseUrl: 'https://client.test', sep: ' | ', templates: { page: { title: '%%title%% %%sep%% %%sitename%%' } }, defaults: { description: 'Default description from RankMadar.' } });",
       "await store.put({ id: 'home', websiteId: 'site', url: '/', contentType: 'page', slug: '' }, { actor: 'seed' });",
       "await store.put({ id: 'prod', websiteId: 'site', url: '/p/bottles/', contentType: 'page', slug: 'bottles' }, { actor: 'seed' });",
     ]);
-    fs.copyFileSync(path.join(APP, '.youst/adapters/revalidate-pages.js'), path.join(APP, 'pages/api/revalidate-pages.js'));
+    fs.copyFileSync(path.join(APP, '.rankmadar/adapters/revalidate-pages.js'), path.join(APP, 'pages/api/revalidate-pages.js'));
     let build = '';
     try { build = execFileSync(process.execPath, [nextBin, 'build', '.'], { cwd: APP, env: env(), encoding: 'utf8' }); }
     catch (e) { throw new Error('next build failed:\n' + (e.stdout || '') + (e.stderr || '').slice(-1500)); }
@@ -108,7 +108,7 @@ try {
     assert.equal(home.status, 200);
     original = titleOf(home.html);
     assert.equal(original, 'Home | Client', 'the template composes title + site name: ' + original);
-    assert.match(home.html, /content="Default description from Youst\."/);
+    assert.match(home.html, /content="Default description from RankMadar\."/);
     assert.match(home.html, /<link rel="canonical" href="https:\/\/client\.test\/"/);
   });
 

@@ -9,8 +9,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m4-'));
-const env = { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' };
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m4-'));
+const env = { ...process.env, RANKMADAR_DATA: path.join(dir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' };
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const srv = await startServer({ env });
@@ -18,7 +18,7 @@ const srv = await startServer({ env });
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 const PASS = 'Quartz-Orbit-9n!v';
-const EMAIL = 'editor@youst.test';
+const EMAIL = 'editor@rankmadar.test';
 let cookie = '', csrf = '', siteId = '';
 const call = async (method, p, { body, extra = {}, key = null } = {}) => {
   const headers = Object.assign({}, extra);
@@ -28,7 +28,7 @@ const call = async (method, p, { body, extra = {}, key = null } = {}) => {
   if (key) headers.authorization = 'Bearer ' + key;
   const res = await fetch(srv.url + '/api/v1/' + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json, headers: res.headers };
 };

@@ -2,7 +2,7 @@
 /**
  * M6 / Task 2: real ISR regeneration.
  *
- * A metadata change is written through the authorized Youst API, the page is revalidated by
+ * A metadata change is written through the authorized RankMadar API, the page is revalidated by
  * the app's own authenticated hook, and the *served* HTML is read again with a plain HTTP GET.
  * Unrelated routes are checked for byte-equality, and a revision rollback is verified the same way.
  */
@@ -13,11 +13,11 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { openStore } from '@youst/store';
+import { openStore } from '@rankmadar/store';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const nextBin = path.join(root, 'node_modules', 'next', 'dist', 'bin', 'next');
-if (!fs.existsSync(nextBin) || process.env.YOUST_SKIP_NEXT === '1') {
+if (!fs.existsSync(nextBin) || process.env.RANKMADAR_SKIP_NEXT === '1') {
   console.error('SKIPPED — next is not installed in this workspace');
   process.exit(3);
 }
@@ -25,7 +25,7 @@ const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mj
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-isr-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-isr-'));
 const APP = path.join(W, 'app');
 const DATA = path.join(W, 'data');
 const SEO = path.join(DATA, 'seo');        // the server keeps the SEO store in data/seo
@@ -36,14 +36,14 @@ try { fs.symlinkSync(path.join(root, 'node_modules'), path.join(APP, 'node_modul
 catch { fs.symlinkSync(path.join(root, 'node_modules'), path.join(APP, 'node_modules')); }
 
 const env = Object.assign({}, process.env, {
-  YOUST_STORE: SEO, YOUST_WEBSITE: 'web_m6', YOUST_BASE: 'https://m6.test',
-  YOUST_REVALIDATE_SECRET: SECRET, NEXT_TELEMETRY_DISABLED: '1',
+  RANKMADAR_STORE: SEO, RANKMADAR_WEBSITE: 'web_m6', RANKMADAR_BASE: 'https://m6.test',
+  RANKMADAR_REVALIDATE_SECRET: SECRET, NEXT_TELEMETRY_DISABLED: '1',
 });
 
 let siteId = null;
 
 // --- the authorized API surface, on the same store directory -------------------------------
-let api = await startServer({ env: { ...process.env, YOUST_DATA: DATA, YOUST_PORT: '0', NODE_ENV: 'test' } });
+let api = await startServer({ env: { ...process.env, RANKMADAR_DATA: DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 const PASS = 'Quartz-Orbit-9n!v';
 let cookie = '', csrf = '';
 const apiCall = async (p, { method = 'GET', body } = {}) => {
@@ -53,7 +53,7 @@ const apiCall = async (p, { method = 'GET', body } = {}) => {
   if (body !== undefined) h['content-type'] = 'application/json';
   const res = await fetch(api.url + '/api/v1/' + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json };
 };
@@ -91,7 +91,7 @@ const stopNext = async () => { if (server && server.child) { server.child.kill('
 const revalidate = async (path, secret = SECRET) => {
   const res = await fetch('http://127.0.0.1:' + server.port + '/api/revalidate-pages', {
     method: 'POST',
-    headers: Object.assign({ 'content-type': 'application/json' }, secret ? { 'x-youst-secret': secret } : {}),
+    headers: Object.assign({ 'content-type': 'application/json' }, secret ? { 'x-rankmadar-secret': secret } : {}),
     body: JSON.stringify({ path }),
   });
   return res.status;
@@ -99,19 +99,19 @@ const revalidate = async (path, secret = SECRET) => {
 
 try {
   await ok('setup: owner session, a website, its pages, and one build', async () => {
-    const s = await apiCall('auth/setup', { method: 'POST', body: { email: 'isr@youst.test', password: PASS, orgName: 'ISR', website: { name: 'Beta Site', baseUrl: 'https://m6.test' } } });
+    const s = await apiCall('auth/setup', { method: 'POST', body: { email: 'isr@rankmadar.test', password: PASS, orgName: 'ISR', website: { name: 'Beta Site', baseUrl: 'https://m6.test' } } });
     assert.ok([201, 409, 400].includes(s.status), JSON.stringify(s.json));
     if (s.status !== 201) {
-      const l = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@youst.test', password: PASS } });
+      const l = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@rankmadar.test', password: PASS } });
       assert.equal(l.status, 200, JSON.stringify(l.json));
       csrf = l.json.csrf;
     } else {
       csrf = s.json.csrf;
-      const l = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@youst.test', password: PASS } });
+      const l = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@rankmadar.test', password: PASS } });
       if (l.status === 200) csrf = l.json.csrf;
     }
     siteId = s.json.website.id;
-    env.YOUST_WEBSITE = siteId;
+    env.RANKMADAR_WEBSITE = siteId;
     // The running server holds its JSON store in memory: stop it, seed, and start it again.
     try { api.server.close(); if (api.identity.close) await api.identity.close(); if (api.store.close) await api.store.close(); } catch {}
     const store0 = await openStore(SEO);
@@ -123,9 +123,9 @@ try {
     await store0.put({ id: 'page_about', websiteId: siteId, url: '/about/', contentType: 'page', slug: 'about' }, { actor: 'seed' });
     await store0.put({ id: 'page_prod', websiteId: siteId, url: '/product/bottles/', contentType: 'page', slug: 'bottles', title: 'Bottles', states: { title: 'override' } }, { actor: 'seed' });
     await store0.close();
-    api = await startServer({ env: { ...process.env, YOUST_DATA: DATA, YOUST_PORT: '0', NODE_ENV: 'test' } });
+    api = await startServer({ env: { ...process.env, RANKMADAR_DATA: DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
     cookie = ''; csrf = '';
-    const relogin = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@youst.test', password: PASS } });
+    const relogin = await apiCall('auth/login', { method: 'POST', body: { email: 'isr@rankmadar.test', password: PASS } });
     assert.equal(relogin.status, 200, JSON.stringify(relogin.json));
     csrf = relogin.json.csrf;
     const r = spawnSync(process.execPath, [nextBin, 'build', '.'], { cwd: APP, env, encoding: 'utf8' });

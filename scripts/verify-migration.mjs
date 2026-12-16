@@ -2,7 +2,7 @@
 /**
  * Migration acceptance (WP-A task 2) — both legacy sources, real PostgreSQL.
  *
- *   DATABASE_URL=… YOUST_TEST_DB=1 node scripts/verify-migration.mjs
+ *   DATABASE_URL=… RANKMADAR_TEST_DB=1 node scripts/verify-migration.mjs
  *
  * Exit 0 pass · 1 fail · 3 not configured / refused.
  */
@@ -17,14 +17,14 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mig)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mig)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-mig-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-mig-'));
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
@@ -36,11 +36,11 @@ const reset = async () => {
   await pool.query('DELETE FROM security_settings');
 };
 // schema first — the tables must exist before anything is truncated
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 await reset();
 
 /* ---- build a legacy JSON identity with the real JSON store ---- */
-const { openIdentity } = await import(path.join(root, 'packages/youst-auth/src/index.mjs'));
+const { openIdentity } = await import(path.join(root, 'packages/rankmadar-auth/src/index.mjs'));
 const legacyDir = path.join(work, 'legacy');
 const legacy = await openIdentity(legacyDir);
 const boot = await legacy.bootstrap({ email: 'legacy@example.test', password: 'Brass-Monkey-4q!x', name: 'Owner', orgName: 'Legacy Org', website: { name: 'Site', baseUrl: 'https://legacy.test' } });
@@ -51,7 +51,7 @@ const liveKey = await legacy.createApiKey({ orgId: boot.org.id, websiteId: boot.
 const deadKey = await legacy.createApiKey({ orgId: boot.org.id, name: 'dead', permissions: ['metadata.read'], actorId: boot.user.id });
 await legacy.revokeApiKey({ id: deadKey.id, actorId: boot.user.id });
 const s = await legacy.login({ email: 'legacy@example.test', password: 'Brass-Monkey-4q!x' });
-const jsonPath = path.join(legacyDir, 'youst-identity.json');
+const jsonPath = path.join(legacyDir, 'rankmadar-identity.json');
 const before = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
 const hashes = Object.fromEntries(before.users.map((u) => [u.email, u.passwordHash]));
 
@@ -105,14 +105,14 @@ await ok('the legacy source file is untouched', async () => {
 
 /* ---- 3. migrated credentials actually work, through the HTTP server ---- */
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
-const srv = await startServer({ env: { YOUST_DATA: work, YOUST_STORAGE: url, YOUST_PORT: '0', YOUST_IDENTITY: 'postgres' } });
+const srv = await startServer({ env: { RANKMADAR_DATA: work, RANKMADAR_STORAGE: url, RANKMADAR_PORT: '0', RANKMADAR_IDENTITY: 'postgres' } });
 const api = (p, o = {}) => fetch(srv.url + '/api/v1/' + p, o);
 
 await ok('a migrated user logs in through the real HTTP server', async () => {
   const r = await api('auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'legacy@example.test', password: 'Brass-Monkey-4q!x' }) });
   const j = await r.json();
   assert.equal(r.status, 200, JSON.stringify(j));
-  assert.ok((r.headers.get('set-cookie') || '').startsWith('yse_sid='));
+  assert.ok((r.headers.get('set-cookie') || '').startsWith('rm_sid='));
 });
 
 await ok('a migrated live API key works and the revoked one does not', async () => {

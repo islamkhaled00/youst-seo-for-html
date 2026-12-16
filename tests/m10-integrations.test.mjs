@@ -28,7 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const load = (rel) => import(pathToFileURL(path.join(root, rel)).href);
 
-const integ = await load('packages/youst-integrations/src/index.mjs');
+const integ = await load('packages/rankmadar-integrations/src/index.mjs');
 const { createIntegrations } = await load('server/integrations.mjs');
 
 const fixture = (name) => JSON.parse(fs.readFileSync(path.join(here, 'fixtures/m10', name), 'utf8'));
@@ -68,7 +68,7 @@ function clockAt(start = 1_760_000_000_000) {
 
 const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const CREDENTIAL = {
-  client_email: 'youst-test@example.iam.gserviceaccount.com',
+  client_email: 'rankmadar-test@example.iam.gserviceaccount.com',
   private_key: rsa.privateKey.export({ type: 'pkcs8', format: 'pem' }),
 };
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -677,7 +677,7 @@ await ok('unknown integration paths are 404 and are not swallowed by the JSON AP
 
 /* ============================================================== opportunities ==== */
 
-const opp = await load('packages/youst-core/src/lib/opportunities.mjs');
+const opp = await load('packages/rankmadar-core/src/lib/opportunities.mjs');
 const gscReport = (rows, dimensions = ['query']) => ({ state: 'ok', provider: 'gsc', value: { property: 'sc-domain:example.com', startDate: Q, endDate: Q2, dimensions, rows } });
 const mapped = gscRows.rows.map((r) => ({ keys: r.keys, clicks: r.clicks, impressions: r.impressions, ctr: r.ctr, position: r.position }));
 

@@ -9,8 +9,8 @@
  *   2.6  application restart on the restored database → sessions, API keys and
  *        the TOTP replay marker all survive.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
- *   YOUST_MFA_KEY=… node tests/m2-resilience.test.mjs
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
+ *   RANKMADAR_MFA_KEY=… node tests/m2-resilience.test.mjs
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,20 +24,20 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|res)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|res)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
-if (!process.env.YOUST_MFA_KEY) {
+if (!process.env.RANKMADAR_MFA_KEY) {
   // A disposable database, a single test run: derive the TOTP encryption key here
   // instead of putting a fixture key in CI config (which the secret scanner reads
   // as a leaked credential). The same value is handed to every child process.
-  process.env.YOUST_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
+  process.env.RANKMADAR_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-res-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-res-'));
 const srcDb = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
 const bakDb = srcDb + '_bak';
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
@@ -49,11 +49,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
-const { hashPassword } = await import(path.join(root, 'packages/youst-auth/src/password.mjs'));
-const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
-const { SqlIdentityRepository } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
+const { hashPassword } = await import(path.join(root, 'packages/rankmadar-auth/src/password.mjs'));
+const { totpAt } = await import(path.join(root, 'packages/rankmadar-auth/src/mfa.mjs'));
+const { SqlIdentityRepository } = await import(path.join(root, 'packages/rankmadar-auth/src/sql-identity-repository.mjs'));
 
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -100,8 +100,8 @@ const viaProxy = (proxyPort) => {
 };
 
 const boot = (storage) => ({
-  YOUST_DATA: work, YOUST_STORAGE: storage, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0',
-  YOUST_MFA_KEY: process.env.YOUST_MFA_KEY, YOUST_MFA_KEY_ID: process.env.YOUST_MFA_KEY_ID || '1',
+  RANKMADAR_DATA: work, RANKMADAR_STORAGE: storage, RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0',
+  RANKMADAR_MFA_KEY: process.env.RANKMADAR_MFA_KEY, RANKMADAR_MFA_KEY_ID: process.env.RANKMADAR_MFA_KEY_ID || '1',
 });
 
 function startChild(env) {
@@ -208,7 +208,7 @@ try {
     const v = await post(A, 'auth/mfa/verify', { challenge, code: totpAt(gate.secret, (cur + 1) * 30000) });
     assert.equal(v.status, 200, 'a fresh step must authenticate');
     gate.cookie = (v.headers.get('set-cookie') || '').split(';')[0];
-    assert.ok(gate.cookie.startsWith('yse_sid='), 'the verified login must issue a session');
+    assert.ok(gate.cookie.startsWith('rm_sid='), 'the verified login must issue a session');
     gate.step = Number((await admin.query('SELECT totp_step FROM users WHERE id = $1', ['usr_r'])).rows[0].totp_step);
     assert.equal(gate.step, cur + 1, 'the verification must advance the replay marker by exactly one step');
 
@@ -245,7 +245,7 @@ try {
 
   await ok('2.5c restore preserves tenant data, security state and the restricted runtime grants', async () => {
     const q = async (sql) => (await admin2.query(sql)).rows;
-    const priv = await q("SELECT has_table_privilege('youst_runtime','youst_pages','SELECT') AS sel, has_table_privilege('youst_runtime','audit_logs','UPDATE') AS upd");
+    const priv = await q("SELECT has_table_privilege('rankmadar_runtime','youst_pages','SELECT') AS sel, has_table_privilege('rankmadar_runtime','audit_logs','UPDATE') AS upd");
     assert.equal(priv[0].sel, true, 'the runtime role keeps its grants after the restore');
     assert.equal(priv[0].upd, true);
     const rls = await q("SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'youst_pages'::regclass");

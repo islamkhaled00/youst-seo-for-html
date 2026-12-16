@@ -2,7 +2,7 @@
 /**
  * Gate 4 (WP-E): latency evidence for the hot paths, against real PostgreSQL.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
  *   node scripts/bench-m2.mjs
  *
  * Prints p50/p95/p99 per path and fails only on a pathological ceiling, so a
@@ -19,21 +19,21 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|bench)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|bench)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-bench-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-bench-'));
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME || url;
-const SIZE_LIST = String(process.env.YOUST_BENCH_SIZES || '100,1000,10000').split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
+const SIZE_LIST = String(process.env.RANKMADAR_BENCH_SIZES || '100,1000,10000').split(',').map((x) => Number(x.trim())).filter((x) => x > 0);
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
-const { hashPassword } = await import(path.join(root, 'packages/youst-auth/src/password.mjs'));
-const { totpAt } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
+const { hashPassword } = await import(path.join(root, 'packages/rankmadar-auth/src/password.mjs'));
+const { totpAt } = await import(path.join(root, 'packages/rankmadar-auth/src/mfa.mjs'));
 
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -42,17 +42,17 @@ for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 
 await admin.query('DELETE FROM security_settings');
 await admin.query("INSERT INTO organizations (id,name) VALUES ('org_b','Bench')");
 await admin.query("INSERT INTO websites (id,org_id,name,base_url) VALUES ('web_b','org_b','B','https://b.test')");
-await admin.query("INSERT INTO users (id,email,name,password_hash,status) VALUES ('usr_b','bench@youst.test','B',$1,'active')", [hashPassword('Quartz-Orbit-9n!v')]);
+await admin.query("INSERT INTO users (id,email,name,password_hash,status) VALUES ('usr_b','bench@rankmadar.test','B',$1,'active')", [hashPassword('Quartz-Orbit-9n!v')]);
 await admin.query("INSERT INTO memberships (id,user_id,org_id,website_id,role) VALUES ('mem_b','usr_b','org_b','web_b','website_admin'),('mem_bo','usr_b','org_b',NULL,'platform_owner')");
 await admin.query("INSERT INTO security_settings (key,value) VALUES ('bootstrap','{\"at\":null}'::jsonb)");
 const store = await openStore(url);
 if (store.close) await store.close();          // schema only; rows are seeded per dataset size below
 execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
-if (!process.env.YOUST_MFA_KEY) process.env.YOUST_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
+if (!process.env.RANKMADAR_MFA_KEY) process.env.RANKMADAR_MFA_KEY = (await import('node:crypto')).randomBytes(32).toString('base64');
 const boot = {
-  YOUST_DATA: work, YOUST_STORAGE: runtimeUrl, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0',
-  YOUST_MFA_KEY: process.env.YOUST_MFA_KEY, YOUST_MFA_KEY_ID: process.env.YOUST_MFA_KEY_ID || '1',
+  RANKMADAR_DATA: work, RANKMADAR_STORAGE: runtimeUrl, RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0',
+  RANKMADAR_MFA_KEY: process.env.RANKMADAR_MFA_KEY, RANKMADAR_MFA_KEY_ID: process.env.RANKMADAR_MFA_KEY_ID || '1',
 };
 let srv = null;
 const startChild = () => new Promise((resolve, reject) => {
@@ -109,7 +109,7 @@ const seedPages = async (n) => {
 
 try {
   srv = await startChild();
-  const EMAIL = 'bench@youst.test', PASS = 'Quartz-Orbit-9n!v';
+  const EMAIL = 'bench@rankmadar.test', PASS = 'Quartz-Orbit-9n!v';
 
   await measure('login (scrypt + audit)', 30, async () => { await clearBucket('login'); const r = await post('auth/login', { email: EMAIL, password: PASS }); await r.arrayBuffer(); }, 5000);
 

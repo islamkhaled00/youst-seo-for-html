@@ -1,5 +1,5 @@
 /**
- * Integration routes (M10) — the HTTP face of @youst/integrations.
+ * Integration routes (M10) — the HTTP face of @rankmadar/integrations.
  *
  * Mounted ahead of the JSON API because two of these endpoints are not JSON and must be
  * anonymous, exactly like any robots.txt a crawler fetches:
@@ -27,15 +27,16 @@
  * { state: 'needs_credentials', value: null }. The transport is injectable, so the test suite drives
  * every one of these with a recorded provider and no socket.
  */
-import { createProviderClients, createTransport } from '../packages/youst-integrations/src/index.mjs';
-import { buildSitemaps } from '../packages/youst-integrations/src/sitemaps.mjs';
-import { buildRobotsTxt, validateRobotsSettings, defaultRobotsSettings } from '../packages/youst-integrations/src/robots.mjs';
-import { createVault, vaultPortFor, memoryPort, vaultKeyFromEnv } from '../packages/youst-integrations/src/vault.mjs';
-import { generateKey, validateKey } from '../packages/youst-integrations/src/indexnow.mjs';
-import { buildOpportunities, summariseOpportunities } from '../packages/youst-core/src/lib/opportunities.mjs';
-import { authorize } from '../packages/youst-auth/src/permissions.mjs';
+import { createProviderClients, createTransport } from '../packages/rankmadar-integrations/src/index.mjs';
+import { buildSitemaps } from '../packages/rankmadar-integrations/src/sitemaps.mjs';
+import { buildRobotsTxt, validateRobotsSettings, defaultRobotsSettings } from '../packages/rankmadar-integrations/src/robots.mjs';
+import { createVault, vaultPortFor, memoryPort, vaultKeyFromEnv } from '../packages/rankmadar-integrations/src/vault.mjs';
+import { generateKey, validateKey } from '../packages/rankmadar-integrations/src/indexnow.mjs';
+import { buildOpportunities, summariseOpportunities } from '../packages/rankmadar-core/src/lib/opportunities.mjs';
+import { authorize } from '../packages/rankmadar-auth/src/permissions.mjs';
+import { envGet } from '@rankmadar/brand';
 
-const SESSION_COOKIE = 'yse_sid';
+const SESSION_COOKIE = 'rm_sid';
 
 /** Every JSON route, in the order the docs list them. Used by the contract test. */
 export const ROUTES = Object.freeze([
@@ -237,7 +238,7 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
   }
 
   async function serveIndexNowKey(res, key) {
-    const candidates = [env.YOUST_INDEXNOW_KEY].filter(Boolean);
+    const candidates = [envGet('INDEXNOW_KEY', env)].filter(Boolean);
     if (typeof port.keys === 'function') {
       try {
         for (const name of await port.keys('settings:')) {
@@ -461,7 +462,7 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
       if (pathname === '/robots.txt' || pathname === '/sitemap.xml') return true;
       if (PART.test(pathname)) return true;
       if (pathname.startsWith('/api/v1/integrations/')) return true;
-      return KEY_FILE.test(pathname) && !!env.YOUST_INDEXNOW_KEY;
+      return KEY_FILE.test(pathname) && !!envGet('INDEXNOW_KEY', env);
     },
 
     async handle(req, res) {

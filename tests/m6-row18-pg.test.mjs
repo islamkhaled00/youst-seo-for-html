@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * M6 / security row 18 on PostgreSQL — the two-organization fixture, under youst_runtime.
+ * M6 / security row 18 on PostgreSQL — the two-organization fixture, under rankmadar_runtime.
  *
  * Reuses the tenant-http fixtures (real organizations, websites, users, memberships) so the
  * cross-tenant column is exercised against real rows instead of guessed ids, then runs the
@@ -18,16 +18,16 @@ if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url);
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|tenant)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|tenant)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-row18pg-'));
-execFileSync(process.execPath, [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
-const { hashPassword } = await import(path.join(root, 'packages/youst-auth/src/password.mjs'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-row18pg-'));
+execFileSync(process.execPath, [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
+const { hashPassword } = await import(path.join(root, 'packages/rankmadar-auth/src/password.mjs'));
 const { apiRoutes } = await import(path.join(root, 'server/api-v1.mjs'));
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -48,7 +48,7 @@ await store.put({ id: 'page_b', websiteId: 'web_b', url: '/b/', title: 'B title'
 if (store.close) await store.close();
 execFileSync(process.execPath, [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
-const boot = { YOUST_DATA: work, YOUST_STORAGE: process.env.DATABASE_URL_RUNTIME || url, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0' };
+const boot = { RANKMADAR_DATA: work, RANKMADAR_STORAGE: process.env.DATABASE_URL_RUNTIME || url, RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0' };
 const server = await new Promise((resolve, reject) => {
   const p = spawn(process.execPath, [path.join(root, 'tests/helpers/http-server-child.mjs')], { env: Object.assign({}, process.env, boot) });
   let out = '';
@@ -83,7 +83,7 @@ const call = async (p, { method = 'GET', body, key, session } = {}) => {
 const fill = (p, ids = {}) => p.replace(/:([a-zA-Z]+)/g, (_, k) => ids[k] ?? 'missing_id');
 
 try {
-  await ok('two real organizations are bootstrapped and both users can log in under youst_runtime', async () => {
+  await ok('two real organizations are bootstrapped and both users can log in under rankmadar_runtime', async () => {
     const A = await login('a@tenant.test');
     const B = await login('b@tenant.test');
     assert.ok(A.cookie && B.cookie);
@@ -156,4 +156,4 @@ try {
   await admin.end();
   fs.rmSync(work, { recursive: true, force: true });
 }
-console.log('\nALL ' + n + ' POSTGRES AUTHORIZATION CHECKS PASSED (row 18, youst_runtime)');
+console.log('\nALL ' + n + ' POSTGRES AUTHORIZATION CHECKS PASSED (row 18, rankmadar_runtime)');

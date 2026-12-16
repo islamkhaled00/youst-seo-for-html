@@ -11,12 +11,12 @@
 └───────────────┬──────────────────────────────────────────────┘
                 │
         ┌───────▼────────┐        ┌───────────────────────────┐
-        │  @youst/cli    │  scan · analyze · apply · verify  │
+        │  @rankmadar/cli    │  scan · analyze · apply · verify  │
         │  (تنسيق فقط)   │  history · rollback · remap       │
         └───┬────────┬───┘        └───────────────────────────┘
             │        │
    ┌────────▼──┐  ┌──▼──────────────┐
-   │@youst/core│  │ @youst/store    │
+   │@rankmadar/core│  │ @rankmadar/store    │
    │ التحليل   │  │ السجلات + المراجعات + الأولوية
    │ + القياس  │  │ JSON · SQLite · Postgres(DDL)
    └───────────┘  └─────────────────┘
@@ -30,20 +30,20 @@
 
 | الحزمة | تعتمد على | لا تعتمد على |
 |---|---|---|
-| `@youst/core` | مكوّن Rust/WASM داخل المستودع | store · CLI · أي شبكة · أي حزمة تحليل خارجية |
-| `@youst/store` | `@youst/core` (أنواع فقط) | نظام الملفات للموقع · HTML |
-| `@youst/cli` | core + store | واجهة المستخدم |
-| `@youst/next` | core (+ store لاحقاً) | CLI |
+| `@rankmadar/core` | مكوّن Rust/WASM داخل المستودع | store · CLI · أي شبكة · أي حزمة تحليل خارجية |
+| `@rankmadar/store` | `@rankmadar/core` (أنواع فقط) | نظام الملفات للموقع · HTML |
+| `@rankmadar/cli` | core + store | واجهة المستخدم |
+| `@rankmadar/next` | core (+ store لاحقاً) | CLI |
 
 ## 3. دورة الحياة
 
 ```
 بناء الموقع (next build / hugo / أي مولّد)
         ↓
-youst scan      → يسجّل كل صفحة: id ثابت · url · slug · نوع · contentHash
-youst analyze   → يشغّل محرّك Rust/WASM ويخزّن النتيجة + إصدار المحرك
+rankmadar scan      → يسجّل كل صفحة: id ثابت · url · slug · نوع · contentHash
+rankmadar analyze   → يشغّل محرّك Rust/WASM ويخزّن النتيجة + إصدار المحرك
    (المحرر / API يكتب التجاوزات المعتمدة)
-youst apply     → يقرأ السجل · يحلّ الأولوية · يكتب الوسوم في HTML (بلا تكرار)
+rankmadar apply     → يقرأ السجل · يحلّ الأولوية · يكتب الوسوم في HTML (بلا تكرار)
         ↓
 نشر
 ```
@@ -55,8 +55,8 @@ youst apply     → يقرأ السجل · يحلّ الأولوية · يكتب
 
 `id = sha1(websiteId + sourceId).slice(0,24)`
 
-- `sourceId` يُثبَّت عند أول `scan` = المسار الحالي (أو يوفّره العميل في `youst.map.json`).
-- تغيير الرابط لا يغيّر `id`؛ `youst remap` ينقل السجل ويحفظ الرابط القديم في `historicalUrls`.
+- `sourceId` يُثبَّت عند أول `scan` = المسار الحالي (أو يوفّره العميل في `rankmadar.map.json`).
+- تغيير الرابط لا يغيّر `id`؛ `rankmadar remap` ينقل السجل ويحفظ الرابط القديم في `historicalUrls`.
 - صفحات جديدة تُنشأ بـ`id` جديد؛ السجلات القديمة تُصنَّف `obsolete` وتُقترح لها تحويلات.
 
 ## 5. الثبات (Idempotency)

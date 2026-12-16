@@ -1,4 +1,4 @@
-import { reloadSource, metadataSource } from '../../youst.mjs';
+import { reloadSource, metadataSource } from '../../rankmadar.mjs';
 
 /**
  * On-demand revalidation for Pages Router (SSG/ISR) pages: `res.revalidate` regenerates the
@@ -6,8 +6,8 @@ import { reloadSource, metadataSource } from '../../youst.mjs';
  */
 export default async function handler(req, res) {
   if (req.method !== 'POST') { res.status(405).json({ error: 'method' }); return; }
-  const secret = process.env.YOUST_REVALIDATE_SECRET;
-  if (!secret || req.headers['x-youst-secret'] !== secret) { res.status(401).json({ error: 'unauthorized' }); return; }
+  const secret = process.env.RANKMADAR_REVALIDATE_SECRET;
+  if (!secret || req.headers['x-rankmadar-secret'] !== secret) { res.status(401).json({ error: 'unauthorized' }); return; }
   const path = String((req.body && req.body.path) || '');
   if (!path.startsWith('/')) { res.status(400).json({ error: 'path required' }); return; }
   const known = await (await metadataSource()).resolve({ url: path });

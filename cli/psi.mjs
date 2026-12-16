@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * youst cwv — Google's field data for the site.
+ * rankmadar cwv — Google's field data for the site.
  *
  *   node cli/psi.mjs --key AIza... --origin https://madeinegyptgate.com
  *   node cli/psi.mjs --key AIza... --url https://.../factories/abco-.../ --psi

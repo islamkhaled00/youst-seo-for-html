@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Apply SEO grants + RLS. Must run AFTER the SEO tables exist and with a role
- * that can change policies (migrator/owner) — never as youst_runtime.
+ * that can change policies (migrator/owner) — never as rankmadar_runtime.
  *
  *   DATABASE_URL=postgres://owner… node scripts/apply-seo-rls.mjs
  */

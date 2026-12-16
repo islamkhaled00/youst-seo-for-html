@@ -11,12 +11,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openStore, resolveMetadata } from '@youst/store';
-import { createMetadataSource } from '@youst/adapters';
+import { openStore, resolveMetadata } from '@rankmadar/store';
+import { createMetadataSource } from '@rankmadar/adapters';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-cache-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-cache-'));
 const DIR = path.join(W, 'seo');
 fs.mkdirSync(DIR, { recursive: true });
 

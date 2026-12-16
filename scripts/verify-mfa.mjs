@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * WP-C acceptance — TOTP, recovery codes, encrypted secrets (PostgreSQL).
- *   YOUST_TEST_DB=1 DATABASE_URL=… YOUST_MFA_KEY=… node scripts/verify-mfa.mjs
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=… RANKMADAR_MFA_KEY=… node scripts/verify-mfa.mjs
  */
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -12,11 +12,11 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mfa)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mfa)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
-if (!process.env.YOUST_MFA_KEY) { console.log('SKIPPED — no YOUST_MFA_KEY'); process.exit(3); }
+if (!process.env.RANKMADAR_MFA_KEY) { console.log('SKIPPED — no RANKMADAR_MFA_KEY'); process.exit(3); }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -24,14 +24,14 @@ const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
 const admin = new Pool({ connectionString: url, max: 2 });
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 for (const t of ['mfa_challenges', 'recovery_codes', 'audit_logs', 'login_attempts', 'sessions', 'password_resets', 'invitations', 'api_keys', 'memberships', 'websites', 'organizations', 'users']) {
   await admin.query('TRUNCATE ' + t + ' RESTART IDENTITY CASCADE');
 }
 await admin.query('DELETE FROM security_settings');
 
-const { openSqlIdentity } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
-const { totpAt, base32Decode } = await import(path.join(root, 'packages/youst-auth/src/mfa.mjs'));
+const { openSqlIdentity } = await import(path.join(root, 'packages/rankmadar-auth/src/sql-identity-repository.mjs'));
+const { totpAt, base32Decode } = await import(path.join(root, 'packages/rankmadar-auth/src/mfa.mjs'));
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };

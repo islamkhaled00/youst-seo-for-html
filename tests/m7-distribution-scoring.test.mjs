@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent } from '@youst/core';
+import { analyzeIndependent } from '@rankmadar/core';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
@@ -81,7 +81,7 @@ await ok('the score stays inside 0-100 in both languages, including the hostile 
 });
 
 await ok('there is no second scorer to fall back on', async () => {
-  const core = await import('@youst/core');
+  const core = await import('@rankmadar/core');
   assert.equal('analyzePage' in core, false, 'the vendor entry point must be gone');
   assert.equal('loadLegacyEngine' in core, false, 'no lazy loader may survive');
   assert.equal(typeof core.analyzeIndependent, 'function', 'the independent analyser is the only one');

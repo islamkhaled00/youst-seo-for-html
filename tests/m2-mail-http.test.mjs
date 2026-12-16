@@ -3,8 +3,8 @@
  * End-to-end SMTP over HTTP: invitation + reset links arrive in Mailpit, are
  * single-use, expire, and never appear in API responses.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=… YOUST_SMTP_URL=smtp://127.0.0.1:1025 \
- *   YOUST_PUBLIC_URL=https://app.example.com MAILPIT_URL=http://127.0.0.1:8025 \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=… RANKMADAR_SMTP_URL=smtp://127.0.0.1:1025 \
+ *   RANKMADAR_PUBLIC_URL=https://app.example.com MAILPIT_URL=http://127.0.0.1:8025 \
  *   node tests/m2-mail-http.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -18,19 +18,19 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mail)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|mail)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 const mailpit = process.env.MAILPIT_URL || 'http://127.0.0.1:8025';
-process.env.YOUST_PUBLIC_URL = process.env.YOUST_PUBLIC_URL || 'https://app.example.com';
+process.env.RANKMADAR_PUBLIC_URL = process.env.RANKMADAR_PUBLIC_URL || 'https://app.example.com';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-mail-http-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-mail-http-'));
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
 const kv = await openStore(url); if (kv.close) await kv.close();
 
 const pg = await import('pg');
@@ -40,10 +40,10 @@ for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 
 
 const { startServer } = await import(path.join(root, 'server/m2.mjs'));
 const srv = await startServer({ env: {
-  YOUST_DATA: work, YOUST_STORAGE: process.env.DATABASE_URL_RUNTIME || url, YOUST_PORT: '0',
-  YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0',
-  YOUST_SMTP_URL: process.env.YOUST_SMTP_URL, YOUST_PUBLIC_URL: process.env.YOUST_PUBLIC_URL,
-  YOUST_MAIL_FROM: 'Youst SEO <no-reply@youst.test>',
+  RANKMADAR_DATA: work, RANKMADAR_STORAGE: process.env.DATABASE_URL_RUNTIME || url, RANKMADAR_PORT: '0',
+  RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0',
+  RANKMADAR_SMTP_URL: process.env.RANKMADAR_SMTP_URL, RANKMADAR_PUBLIC_URL: process.env.RANKMADAR_PUBLIC_URL,
+  RANKMADAR_MAIL_FROM: 'RankMadar SEO <no-reply@rankmadar.test>',
 } });
 
 let n = 0;

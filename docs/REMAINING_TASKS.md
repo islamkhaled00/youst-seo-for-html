@@ -55,13 +55,13 @@
 | المثبِّت (منطق + CLI) | `test:m3-installer` | **15/15** |
 | SDK | `test:m3-sdk` | **10/10** |
 | ربط المضيف (JSON) | `test:m3-host` | **5/5** |
-| SDK على PostgreSQL + `youst_runtime` | `test:m3-plugin-pg` | **6/6** |
+| SDK على PostgreSQL + `rankmadar_runtime` | `test:m3-plugin-pg` | **6/6** |
 | التثبيت E2E **بحزم محزومة مثبَّتة** | `test:m3-e2e` | **12/12** |
 | مضيف PostgreSQL من تثبيت فعلي | `test:m3-install-pg` | **3/3** |
 
 **المُثبت يعمل فعلاً، لا ملفات إعداد فقط:** على موقع HTML مكتوب يدوياً، تسلسل
-`install → youst init → youst set → youst apply` كتب `<title>` و`<meta name="description">` و`canonical`
-و`og:*` في ملف HTML الناتج، و`youst verify` عاد بلا انحراف. و`--upgrade` / `--rollback` /
+`install → rankmadar init → rankmadar set → rankmadar apply` كتب `<title>` و`<meta name="description">` و`canonical`
+و`og:*` في ملف HTML الناتج، و`rankmadar verify` عاد بلا انحراف. و`--upgrade` / `--rollback` /
 `--uninstall` مُختبرة، وتعديل المشغّل محفوظ.
 
 **مفتوح (معلن، لا يُدّعى):** تشغيل WordPress فعلي (لا WP runtime في البيئة) — المُتحقَّق fixtures + `php -l` فقط.
@@ -76,11 +76,11 @@ RTL/LTR وعمود واحد على 390px.
 **الـAPI:** `GET/PUT /websites/:wid/settings` + `POST /websites/:wid/settings/preview` (نفس المحلّل، لا يكتب شيئاً).
 `sep` إعداد مخزَّن (≤5 محارف). كل قالب يُتحقَّق مقابل المتغيرات المعروفة فقط؛ أي عنصر مجهول أو نوع غير صالح ⇒ 400.
 
-**الترتيب:** `override > source > template > site > generated` — المحلّل واحد للواجهة والـAPI و`youst apply`.
+**الترتيب:** `override > source > template > site > generated` — المحلّل واحد للواجهة والـAPI و`rankmadar apply`.
 
 **إصلاحان حقيقيان:** قالب يُنتج فراغاً كان يهزم الافتراضي؛ وفاصل معلّق (`" | Site"`) كان يظهر عندما يكون `%%title%%` فارغاً.
 
-**`youst apply`:** يقرأ إعدادات كل موقع على حدة (مع تخزين مؤقت لكل تشغيل) ويطبّق الناتج في HTML الفعلي —
+**`rankmadar apply`:** يقرأ إعدادات كل موقع على حدة (مع تخزين مؤقت لكل تشغيل) ويطبّق الناتج في HTML الفعلي —
 `test:m5-apply` **6/6** على JSON، و`test:m5-apply-pg` على PostgreSQL بموقعين مختلفَي القوالب والافتراضيات (تغيير موقع لا يمسّ الآخر بايتاً).
 
 **الأدلة:** `test:m5-settings` **12/12** · `test:m5-apply` **6/6** · العقد **48/48** · لقطات `docs/evidence/m5/`.
@@ -96,7 +96,7 @@ RTL/LTR وعمود واحد على 390px.
 **سيناريوهات المتصفح المُنفَّذة:** تثبيت → دخول → فتح المحرّر → اختيار الموقع/الصفحة → تحرير العبارة والعنوان
 والوصف → تحليل حيّ من المحرك (58 → 52) → معاينة سطح مكتب/جوال → تبديل عربي/إنجليزي مع الحفاظ على غير المحفوظ →
 حفظ (v2) → إعادة تحميل (يبقى) → مراجعات (7) → استعادة (v3، قيمة أقدم) → كتابة قديمة ⇒ **409** والنص يبقى →
-«تحميل النسخة المحفوظة» → إعادة تشغيل المضيف (v7 يبقى) → `youst apply` يكتب العنوان في HTML الموقع.
+«تحميل النسخة المحفوظة» → إعادة تشغيل المضيف (v7 يبقى) → `rankmadar apply` يكتب العنوان في HTML الموقع.
 
 **لقطات حقيقية من الواجهة:** `docs/evidence/m4/` (عربي سطح مكتب · عربي جوال · معاينة جوال · إنجليزي · محفوظ · تعارض).
 
@@ -117,7 +117,7 @@ RTL/LTR · حفظ دائم · تاريخ مراجعات · تراجع · مصا�
 
 ## Gate 1 — مُغلق بأدلة مُنفَّذة (10/10)
 
-`tests/m2-two-server.test.mjs` على PostgreSQL حقيقي بعمليتين مستقلتين ودور `youst_runtime`:
+`tests/m2-two-server.test.mjs` على PostgreSQL حقيقي بعمليتين مستقلتين ودور `rankmadar_runtime`:
 
 1. عمليتان بمعرّفين مختلفين على قاعدة واحدة.
 2. دخول على A صالح على B (جلسة مشتركة).
@@ -138,7 +138,7 @@ RTL/LTR · حفظ دائم · تاريخ مراجعات · تراجع · مصا�
 
 **2) سلسلة التدقيق كانت تتفرّع بصمت تحت RLS.**
 `bootstrap` يكتب صف تدقيق بـ`org_id`، ثم أول `login` يكتب صفاً نظامياً بلا سياق مستأجر؛ قراءة الرأس `SELECT hash … ORDER BY seq DESC LIMIT 1` لا ترى الصف المستأجري ⇒ `prev_hash='GENESIS'` ⇒ سلسلة متفرّعة يراها المدقّق المتميّز فقط.
-**الإصلاح:** `migrations/008_audit_head.sql` — دالة `youst_audit_head()` بـ`SECURITY DEFINER` تُرجع الرأس (هاش واحد فقط، لا صفوف) وممنوحة لـ`youst_runtime`؛ `_audit` يقرأ الرأس عبرها. `verifyAuditChain` صار يُرجع `firstSeq/lastSeq/partial/anchored` حتى لا يدّعي نطاقٌ مقيَّد تحققاً كاملاً.
+**الإصلاح:** `migrations/008_audit_head.sql` — دالة `youst_audit_head()` بـ`SECURITY DEFINER` تُرجع الرأس (هاش واحد فقط، لا صفوف) وممنوحة لـ`rankmadar_runtime`؛ `_audit` يقرأ الرأس عبرها. `verifyAuditChain` صار يُرجع `firstSeq/lastSeq/partial/anchored` حتى لا يدّعي نطاقٌ مقيَّد تحققاً كاملاً.
 
 ### ما لم يُمَس
 
@@ -146,7 +146,7 @@ RLS · `withTenant` · الـfixtures · الصلاحيات · منع الإعا
 
 ## Gate 2 — مُغلق ✅ (WP-D 2.2 + 2.3)
 
-`tests/m2-tenant-http.test.mjs` — **8/8** على PostgreSQL حقيقي، عمليتان، دور `youst_runtime`، بصفوف موجودة فعلاً (لا معرّفات وهمية):
+`tests/m2-tenant-http.test.mjs` — **8/8** على PostgreSQL حقيقي، عمليتان، دور `rankmadar_runtime`، بصفوف موجودة فعلاً (لا معرّفات وهمية):
 
 - كل مستأجر يسرد صفحاته فقط · معاملات ترقيم محذوفة = افتراضيات لا `LIMIT 0` (رگرسيون).
 - مستأجر A لا يقرأ صفحة/مراجعات B الموجودة (404) · ولا يعدّلها ولا يتراجع عنها (404).
@@ -180,10 +180,10 @@ RLS · `withTenant` · الـfixtures · الصلاحيات · منع الإعا
 
 ## ما أُنجز ومُتحقَّق (لا تُعده)
 
-- **M1:** تخزين دائم (`@youst/store`) · `@youst/cli` · مراجعات/تراجع · SSRF (10 فحوص) · قبول rebuild 16/16 · مقاييس 100/1k/10k.
-- **M2:** `@youst/auth` (scrypt · جلسات · RBAC · مفاتيح API · تدقيق) · API v1 (39 مساراً) · عزل مستأجرين (404) · CSRF/CORS/حدود · `accept:m2` 13/13 · `m2-security` 26/26.
+- **M1:** تخزين دائم (`@rankmadar/store`) · `@rankmadar/cli` · مراجعات/تراجع · SSRF (10 فحوص) · قبول rebuild 16/16 · مقاييس 100/1k/10k.
+- **M2:** `@rankmadar/auth` (scrypt · جلسات · RBAC · مفاتيح API · تدقيق) · API v1 (39 مساراً) · عزل مستأجرين (404) · CSRF/CORS/حدود · `accept:m2` 13/13 · `m2-security` 26/26.
 - **M2.1 — WP-A:** مخطط مطبَّع `001`/`002` (6 اختبارات سلبية) · `SqlIdentityRepository` المطبَّع (12 فحصاً) · ترحيل `--from-json`/`--from-pg-blob` (11 فحصاً) · `verify-package.mjs` (تثبيت الحزمة في مجلد نظيف).
-- **M2.1 — WP-B:** RLS 9/9 تحت الدور المقيَّد · `seo-rls.sql` + `apply-seo-rls.mjs` · HTTP تحت `youst_runtime` 11/11 · ضوابط موزّعة 7/7 · تزامن SEO بعمليتين 6/6 · `withTenant` مربوط.
+- **M2.1 — WP-B:** RLS 9/9 تحت الدور المقيَّد · `seo-rls.sql` + `apply-seo-rls.mjs` · HTTP تحت `rankmadar_runtime` 11/11 · ضوابط موزّعة 7/7 · تزامن SEO بعمليتين 6/6 · `withTenant` مربوط.
 - **M2.1 — WP-C:** TOTP + أسرار مشفَّرة + رموز استرداد (11/11) · MFA HTTP 10/10 · SMTP/Mailpit 8/8 · بريد E2E 8/8 · عقد API 44/44.
 - **M2.1 — WP-D 2.1 / Gate 1:** أعلاه (10/10) + عيبا 40P01 وتفرّع سلسلة التدقيق مُغلقان.
 
@@ -211,7 +211,7 @@ node tests/m2-mfa-http.test.mjs          # 10/10
 
 ## الخطوة التالية الفورية
 
-**Gate 2.2:** مؤسستان بموارد SEO حقيقية على قاعدة واحدة بدور `youst_runtime` (عزل قراءة/كتابة + 404)، ثم 2.3 تزامن SEO عبر HTTP (409 عند `ECONFLICT`).
+**Gate 2.2:** مؤسستان بموارد SEO حقيقية على قاعدة واحدة بدور `rankmadar_runtime` (عزل قراءة/كتابة + 404)، ثم 2.3 تزامن SEO عبر HTTP (409 عند `ECONFLICT`).
 
 ## M6 — إطار العمل والمحوّلات (حالة القبول الفعلية)
 
@@ -220,7 +220,7 @@ node tests/m2-mfa-http.test.mjs          # 10/10
 | Express (تثبيت + HTML) | **PASS** | `m6-runtime` — `<title>Home | Client</title>` من خادم حقيقي |
 | Next App Router (build + HTML) | **PASS** | `m6-runtime` — `Home | Client` |
 | Next Pages Router (SSG/SSR/ISR + rollback) | **PASS** | `m6-pages-runtime` 8/8 |
-| Static + `youst apply` | **PASS** | `APPLIED · changed 1` → العنوان المحلول |
+| Static + `rankmadar apply` | **PASS** | `APPLIED · changed 1` → العنوان المحلول |
 | حزم مستقلة (npm pack) | **PASS** | `m6-packaged` 6/6 |
 | دورة المثبِّت (ترقية/نسخ احتياطي/استرجاع/إزالة) | **PASS** | `m6-installer-lifecycle` 7/7 |
 | إدارة الكاش | **PASS** | `m6-cache` 11/11 |
@@ -234,5 +234,5 @@ node tests/m2-mfa-http.test.mjs          # 10/10
 | multi-instance | معطّل | حتى قبول WP-D |
 
 ### ملاحظات تنفيذ
-- الـCLI يُستدعى دائماً عبر `main()` أو `bin/youst.mjs`؛ تشغيل `src/index.mjs` مباشرةً ينفّذ لا شيء (لا يوجد self-execute guard) — هذا سبب إنذارين سابقين.
+- الـCLI يُستدعى دائماً عبر `main()` أو `bin/rankmadar.mjs`؛ تشغيل `src/index.mjs` مباشرةً ينفّذ لا شيء (لا يوجد self-execute guard) — هذا سبب إنذارين سابقين.
 - النجاح في اختبارات التكامل يُقاس بتغيّر المخرجات (HTML/المخزن)، لا بـ exit code.

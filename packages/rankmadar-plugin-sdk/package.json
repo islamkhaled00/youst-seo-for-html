@@ -1,0 +1,14 @@
+{
+  "name": "@rankmadar/plugin-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RankMadar plugin contract: manifests, validated hooks and an isolated registry",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "files": ["src"],
+  "dependencies": { "@rankmadar/auth": "^1.0.0" },
+  "publishConfig": { "access": "public" },
+  "repository": { "type": "git", "url": "https://github.com/islamkhaled00/youst-seo-for-html.git", "directory": "packages/rankmadar-plugin-sdk" },
+  "keywords": ["seo", "plugin", "sdk", "hooks"]
+}

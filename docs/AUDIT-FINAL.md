@@ -16,14 +16,14 @@ intended.
 | 6 | SBOM | `node scripts/sbom.mjs --check` | exit 0 · CycloneDX 1.5 · 160 components · 149 with hashes · source `package-lock.json` |
 | 7 | parity | `node scripts/parity-stats.mjs --check` | exit 0 · 33 verified / 18 partial / 0 missing / 4 unverified of 55 rows |
 | 8 | unsigned and honest about it | scan for signature-shaped files | none; `signing.status = PENDING` in the manifest and in every acceptance doc |
-| 9 | installed-copy independence | install outside the repo, PATH stripped of cargo/rustc | analyzer returns `rust-score`/`rust-wasm`; wasm 167,185 B `223e0f87…d6988b`; 0 `yoastseo`; @youst/core 32 / integrations 72 / github 35 exports |
+| 9 | installed-copy independence | install outside the repo, PATH stripped of cargo/rustc | analyzer returns `rust-score`/`rust-wasm`; wasm 167,185 B `223e0f87…d6988b`; 0 `yoastseo`; @rankmadar/core 32 / integrations 72 / github 35 exports |
 
 ## Findings F1–F9
 
 | id | finding | status | evidence |
 |---|---|---|---|
-| F1 | `@youst/integrations` unimportable from an installed copy (`../../youst-auth/src/mfa.mjs`) | closed | exports subpath added; 72 exports resolve; vault encrypt/decrypt round-trips |
-| F2 | `@youst/github` imported `@youst/core` by relative path | closed | 35 exports; `proposeMetadata` returns `["title","description"]` |
+| F1 | `@rankmadar/integrations` unimportable from an installed copy (`../../rankmadar-auth/src/mfa.mjs`) | closed | exports subpath added; 72 exports resolve; vault encrypt/decrypt round-trips |
+| F2 | `@rankmadar/github` imported `@rankmadar/core` by relative path | closed | 35 exports; `proposeMetadata` returns `["title","description"]` |
 | F3 | SBOM validity depended on the build platform | closed | now generated from `package-lock.json`; `--check` exit 0 on Windows **and** Linux, byte-identical |
 | F4 | `verify-install` required cargo/rustc, contradicting the product | closed | gate now asserts the analyzer needs no Rust; `test:all` green in a Rust-free `node:24` |
 | F5 | root source bundle digest not reproducible | closed | packed from `git archive` with `core.autocrlf=false, core.eol=lf`; 12/12 on rebuild |

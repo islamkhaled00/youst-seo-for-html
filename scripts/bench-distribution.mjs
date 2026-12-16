@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const wasmPath = path.join(root, 'rust/keyphrase-distribution-rs/dist/youst_keyphrase_distribution.wasm');
+const wasmPath = path.join(root, 'rust/rankmadar-keyphrase-distribution/dist/rankmadar_keyphrase_distribution.wasm');
 if (!fs.existsSync(wasmPath)) { console.error('SKIPPED — no wasm artifact'); process.exit(3); }
 const bytes = fs.readFileSync(wasmPath);
 

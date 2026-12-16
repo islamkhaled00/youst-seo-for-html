@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * WP-D: real cross-tenant SEO isolation + concurrent updates, two independent
- * servers under youst_runtime, real existing rows (not nonexistent ids).
+ * servers under rankmadar_runtime, real existing rows (not nonexistent ids).
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
  *   node tests/m2-tenant-http.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -17,18 +17,18 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|tenant)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|tenant)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-tenant-'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-tenant-'));
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { openStore } = await import(path.join(root, 'packages/youst-store/src/index.mjs'));
-const { hashPassword } = await import(path.join(root, 'packages/youst-auth/src/password.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { openStore } = await import(path.join(root, 'packages/rankmadar-store/src/index.mjs'));
+const { hashPassword } = await import(path.join(root, 'packages/rankmadar-auth/src/password.mjs'));
 
 const pg = await import('pg');
 const Pool = pg.Pool || pg.default.Pool;
@@ -49,7 +49,7 @@ await store.put({ id: 'page_b', websiteId: 'web_b', url: '/b-page', title: 'B ti
 if (store.close) await store.close();
 execFileSync('node', [path.join(root, 'scripts/apply-seo-rls.mjs')], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'ignore' });
 
-const boot = { YOUST_DATA: work, YOUST_STORAGE: process.env.DATABASE_URL_RUNTIME || url, YOUST_IDENTITY: 'postgres', YOUST_ENSURECHEMA: '0' };
+const boot = { RANKMADAR_DATA: work, RANKMADAR_STORAGE: process.env.DATABASE_URL_RUNTIME || url, RANKMADAR_IDENTITY: 'postgres', RANKMADAR_ENSURECHEMA: '0' };
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 

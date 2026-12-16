@@ -1,6 +1,6 @@
 # AUTHORIZATION (RBAC)
 
-> التنفيذ: `packages/youst-auth/src/permissions.mjs` · مُطبَّق في `server/api-v1.mjs` على مستوى المسار **و** على مستوى الموقع.
+> التنفيذ: `packages/rankmadar-auth/src/permissions.mjs` · مُطبَّق في `server/api-v1.mjs` على مستوى المسار **و** على مستوى الموقع.
 
 ## 1. الأدوار الافتراضية
 

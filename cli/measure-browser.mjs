@@ -4,10 +4,10 @@
  *
  * File-only counting cannot see CSS-driven hiding or JavaScript-rendered text.
  * This drives a local Chromium over CDP (no npm dependencies: Node's built-in
- * fetch + WebSocket) and compares `innerText` with what Youst computed from the
+ * fetch + WebSocket) and compares `innerText` with what RankMadar computed from the
  * file, so the bias can be measured instead of assumed.
  *
- *   node cli/measure-browser.mjs --site E:/_youst_site_out --base http://127.0.0.1:4757 --limit 5
+ *   node cli/measure-browser.mjs --site E:/_rankmadar_site_out --base http://127.0.0.1:4757 --limit 5
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -42,7 +42,7 @@ const files = [];
 (function walk(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (files.length >= LIMIT) return;
-    if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__youst|youst-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
+    if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__rankmadar|rankmadar-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
     if (/^index\.html?$/i.test(e.name) && /factories/i.test(dir)) { files.push(path.join(dir, e.name)); if (files.length >= LIMIT) return; }
   }
 })(SITE);
@@ -50,7 +50,7 @@ const files = [];
 const urlOf = (f) => '/' + path.relative(SITE, f).split(path.sep).join('/').replace(/(^|\/)index\.html?$/i, '$1');
 
 /* ---------- minimal CDP client ---------- */
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-cdp-'));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-cdp-'));
 const chrome = spawn(CHROME, [
   '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
   '--disable-extensions', '--disable-background-networking',
@@ -116,7 +116,7 @@ for (const f of files) {
   const region = findRegion(html, map);
   const ours = measure(region.html);
   const oursPage = measurePage(html).pageWords;
-  const real = BASE ? await rendered(BASE + url + '?noyoust') : { main: 0, page: 0 };
+  const real = BASE ? await rendered(BASE + url + '?norankmadar') : { main: 0, page: 0 };
   const dMain = real.main ? Math.round(((ours.words - real.main) / real.main) * 1000) / 10 : null;
   const dPage = real.page ? Math.round(((oursPage - real.page) / real.page) * 1000) / 10 : null;
   rows.push({ url, ours: ours.words, oursPage, renderedMain: real.main, renderedPage: real.page, dMain, dPage });

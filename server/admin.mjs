@@ -6,7 +6,7 @@
  *   /api/admin/sites                       tenant-scoped inventory with per-site health aggregates
  *   /api/admin/sites/:wid                  per-site detail: settings, health by assessment, revisions
  *   /api/admin/sites/:wid/bulk-analysis    bounded, resumable bulk run of the existing engine
- *   /admin, /__youst/admin/*               the vanilla AR/EN dashboard bundle
+ *   /admin, /__rankmadar/admin/*               the vanilla AR/EN dashboard bundle
  *   /admin/app, /admin/app/*               the built RankMadar SPA (dashboard/dist), history fallback
  *
  * The SPA is static output from `npm run build` inside `dashboard/`; this server is the only
@@ -22,28 +22,28 @@
  *   • the shell page is public, every byte of data behind it is not.
  *
  * The heavy lifting (aggregation, cursors, bulk bounds) is in
- * `packages/youst-core/src/lib/multisite.mjs`; this file is the HTTP adapter.
+ * `packages/rankmadar-core/src/lib/multisite.mjs`; this file is the HTTP adapter.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import apiV1 from './api-v1.mjs';
-import { ENGINE_VERSION } from '@youst/store';
-import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
-import { authorize } from '../packages/youst-auth/src/permissions.mjs';
+import { ENGINE_VERSION } from '@rankmadar/store';
+import { RateLimiter } from '../packages/rankmadar-auth/src/rate-limit.mjs';
+import { authorize } from '../packages/rankmadar-auth/src/permissions.mjs';
 import {
   MULTISITE_VERSION, DEFAULT_INVENTORY_LIMIT, MAX_INVENTORY_LIMIT, DEFAULT_BULK_PAGES, MAX_BULK_PAGES,
   DEFAULT_BULK_CONCURRENCY, MAX_BULK_CONCURRENCY, SITE_STATUSES,
   summariseSite, assessmentHealth, filterSites, paginate, clampLimit, loadPagesBySite, loadSitePages,
   recentRevisions, runBulkAnalysis, byId,
-} from '../packages/youst-core/src/lib/multisite.mjs';
+} from '../packages/rankmadar-core/src/lib/multisite.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // The session cookie name is owned by the REST API; read it from its public default export so the
 // two surfaces can never disagree about which cookie carries the session.
-const SESSION_COOKIE = (apiV1 && apiV1.SESSION_COOKIE) || 'yse_sid';
-const ASSETS_DIR = path.resolve(here, '..', 'packages', 'youst-editor', 'assets');
+const SESSION_COOKIE = (apiV1 && apiV1.SESSION_COOKIE) || 'rm_sid';
+const ASSETS_DIR = path.resolve(here, '..', 'packages', 'rankmadar-editor', 'assets');
 const ADMIN_VERSION = '1.0.0';
 const ASSETS = Object.freeze({
   'admin.css': 'text/css; charset=utf-8',
@@ -194,10 +194,10 @@ async function body(req, limit = 64 * 1024) {
 }
 
 /** Shell page. Language and direction are decided server-side, like the editor shell. */
-export function adminHtml({ lang = 'ar', apiBase = '/api/admin', assetBase = '/__youst/admin' } = {}) {
+export function adminHtml({ lang = 'ar', apiBase = '/api/admin', assetBase = '/__rankmadar/admin' } = {}) {
   const l = lang === 'en' ? 'en' : 'ar';
   const dir = l === 'ar' ? 'rtl' : 'ltr';
-  const title = l === 'ar' ? 'إدارة المواقع — Youst SEO' : 'Multi-site dashboard — Youst SEO';
+  const title = l === 'ar' ? 'إدارة المواقع — RankMadar SEO' : 'Multi-site dashboard — RankMadar SEO';
   return `<!DOCTYPE html>
 <html lang="${l}" dir="${dir}">
 <head>
@@ -208,7 +208,7 @@ export function adminHtml({ lang = 'ar', apiBase = '/api/admin', assetBase = '/_
 <link rel="stylesheet" href="${assetBase}/admin.css?v=${ADMIN_VERSION}">
 </head>
 <body>
-<div id="youst-admin"
+<div id="rankmadar-admin"
      data-api="${apiBase}"
      data-lang="${l}"
      data-version="${ADMIN_VERSION}"
@@ -562,7 +562,7 @@ export function createAdminApi({ identity, store, config = {}, limiter = null })
   }
 
   /**
-   * Single entry point. `server/m2.mjs` hands it `/admin`, `/__youst/admin/*` and `/api/admin/*`.
+   * Single entry point. `server/m2.mjs` hands it `/admin`, `/__rankmadar/admin/*` and `/api/admin/*`.
    */
   async function handle(req, res) {
     const requestId = req.headers['x-request-id'] || crypto.randomUUID();
@@ -595,11 +595,11 @@ export function createAdminApi({ identity, store, config = {}, limiter = null })
         "form-action 'none'",
         "frame-ancestors 'none'",
       ].join('; '));
-      return res.end(adminHtml({ lang, apiBase: '/api/admin', assetBase: '/__youst/admin' }));
+      return res.end(adminHtml({ lang, apiBase: '/api/admin', assetBase: '/__rankmadar/admin' }));
     }
 
-    if (url.pathname.startsWith('/__youst/admin/')) {
-      return serveAsset(res, url.pathname.slice('/__youst/admin/'.length));
+    if (url.pathname.startsWith('/__rankmadar/admin/')) {
+      return serveAsset(res, url.pathname.slice('/__rankmadar/admin/'.length));
     }
 
     return json(res, 404, { error: { code: 'NOT_FOUND', message: 'not found', requestId } }, requestId);

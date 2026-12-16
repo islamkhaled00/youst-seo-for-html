@@ -1,0 +1,33 @@
+{
+  "name": "@rankmadar/brand",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RankMadar product identity and the legacy Youst compatibility surface: env vars, cookie, storage file names, install directory",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./env": "./src/env.mjs",
+    "./paths": "./src/paths.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/rankmadar-brand"
+  },
+  "keywords": [
+    "seo",
+    "brand",
+    "compatibility"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

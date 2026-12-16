@@ -25,7 +25,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-scan-locale-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-scan-locale-'));
 const SITE = path.join(W, 'out');
 
 let pass = 0;
@@ -118,8 +118,8 @@ function scanFolder(folder, args = ['--keyword', KEYPHRASE, '--locale', 'en']) {
   return { report, rows, stdout: r.stdout };
 }
 
-/** Run `youst` in-process, capturing what it prints (the CLI output is part of the contract). */
-async function youst(cli, argv) {
+/** Run `rankmadar` in-process, capturing what it prints (the CLI output is part of the contract). */
+async function rankmadar(cli, argv) {
   const lines = [];
   const realLog = console.log;
   const realError = console.error;
@@ -134,11 +134,11 @@ async function youst(cli, argv) {
   }
 }
 
-const storeDump = (storePath) => JSON.parse(fs.readFileSync(path.join(storePath, 'youst-seo.json'), 'utf8'));
+const storeDump = (storePath) => JSON.parse(fs.readFileSync(path.join(storePath, 'rankmadar-seo.json'), 'utf8'));
 const recordAt = (storePath, url) => Object.values(storeDump(storePath).pages).find((p) => p.url === url);
 
-const cli = await import(pathToFileURL(path.join(root, 'packages/youst-cli/src/index.mjs')).href);
-const core = await import(pathToFileURL(path.join(root, 'packages/youst-core/src/index.mjs')).href);
+const cli = await import(pathToFileURL(path.join(root, 'packages/rankmadar-cli/src/index.mjs')).href);
+const core = await import(pathToFileURL(path.join(root, 'packages/rankmadar-core/src/index.mjs')).href);
 
 /* ---------------------------------------------------------------- [1] D1 */
 
@@ -164,13 +164,13 @@ ok('paragraph structure survives stripToText too (block tags become newlines)',
 
 console.log('\n[2] scan and the analysis path agree about the same page');
 const STORE_PARITY = path.join(W, 'store-parity');
-const initParity = await youst(cli, ['init', '--site', SITE, '--store', STORE_PARITY, '--base', 'https://cli.test', '--locale', 'en']);
+const initParity = await rankmadar(cli, ['init', '--site', SITE, '--store', STORE_PARITY, '--base', 'https://cli.test', '--locale', 'en']);
 ok('init succeeds', initParity.code === 0, 'exit ' + initParity.code);
 // The analysis path takes the keyphrase from the record, so give it the same one the scan used.
 for (const url of ['/with/', '/none/']) {
-  await youst(cli, ['set', '--site', SITE, '--store', STORE_PARITY, '--page', url, '--keyphrase', KEYPHRASE]);
+  await rankmadar(cli, ['set', '--site', SITE, '--store', STORE_PARITY, '--page', url, '--keyphrase', KEYPHRASE]);
 }
-const analyzed = await youst(cli, ['analyze', '--site', SITE, '--store', STORE_PARITY]);
+const analyzed = await rankmadar(cli, ['analyze', '--site', SITE, '--store', STORE_PARITY]);
 ok('analyze succeeds', analyzed.code === 0, 'exit ' + analyzed.code);
 
 const TOLERANCE = 2; // points of seo score for the same page, same content, same keyphrase
@@ -204,14 +204,14 @@ ok('the same ordering holds on the analysis path',
 
 console.log('\n[4] init --locale is persisted, and an English page is scored in English');
 const STORE_EN = path.join(W, 'store-en');
-const initEn = await youst(cli, ['init', '--site', SITE, '--store', STORE_EN, '--base', 'https://cli.test', '--locale', 'en']);
+const initEn = await rankmadar(cli, ['init', '--site', SITE, '--store', STORE_EN, '--base', 'https://cli.test', '--locale', 'en']);
 ok('init --locale en exits 0', initEn.code === 0, 'exit ' + initEn.code);
 ok('the locale given at init is persisted on the site record',
   storeDump(STORE_EN).site.locale === 'en', 'site.locale = ' + JSON.stringify(storeDump(STORE_EN).site.locale));
 ok('the store no longer hardcodes `ar` onto a new record',
   recordAt(STORE_EN, '/with/').locale !== 'ar', 'record.locale = ' + JSON.stringify(recordAt(STORE_EN, '/with/').locale));
 
-const enAnalyzed = await youst(cli, ['analyze', '--site', SITE, '--store', STORE_EN]);
+const enAnalyzed = await rankmadar(cli, ['analyze', '--site', SITE, '--store', STORE_EN]);
 ok('analyze exits 0', enAnalyzed.code === 0, 'exit ' + enAnalyzed.code);
 const enRec = recordAt(STORE_EN, '/with/');
 ok('the English page is analysed as English', enRec.analysis.language === 'en',
@@ -241,8 +241,8 @@ ok('the CLI stored the English-threshold readability, not the Arabic one',
 /* ---------- the other direction: init --locale ar on an Arabic page ---------- */
 
 const STORE_AR = path.join(W, 'store-ar');
-await youst(cli, ['init', '--site', SITE, '--store', STORE_AR, '--base', 'https://cli.test', '--locale', 'ar']);
-const arAnalyzed = await youst(cli, ['analyze', '--site', SITE, '--store', STORE_AR]);
+await rankmadar(cli, ['init', '--site', SITE, '--store', STORE_AR, '--base', 'https://cli.test', '--locale', 'ar']);
+const arAnalyzed = await rankmadar(cli, ['analyze', '--site', SITE, '--store', STORE_AR]);
 ok('analyze exits 0 on the Arabic run', arAnalyzed.code === 0, 'exit ' + arAnalyzed.code);
 const arRec = recordAt(STORE_AR, '/ar/');
 ok('the Arabic page is analysed as Arabic', arRec.analysis.language === 'ar',
@@ -265,7 +265,7 @@ ok('the page still declares its own language when it is the engine-supported one
 
 /* ---------- a value the engine cannot honour must fail, not be ignored ---------- */
 
-const badLocale = await youst(cli, ['init', '--site', SITE, '--store', path.join(W, 'store-bad'), '--locale', 'klingon']);
+const badLocale = await rankmadar(cli, ['init', '--site', SITE, '--store', path.join(W, 'store-bad'), '--locale', 'klingon']);
 ok('an unusable --locale fails loudly instead of being discarded', badLocale.code === 2,
   'exit ' + badLocale.code + ' · ' + badLocale.out.split('\n')[0]);
 

@@ -22,10 +22,10 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(process.argv[2] || '.');
-const WORK = path.join(os.tmpdir(), 'youst-accept-' + Date.now());
+const WORK = path.join(os.tmpdir(), 'rankmadar-accept-' + Date.now());
 const SRC = path.join(WORK, 'source');
 const OUT = path.join(WORK, 'out');
-const STORE = path.join(WORK, 'youst-data');
+const STORE = path.join(WORK, 'rankmadar-data');
 const results = [];
 const WIN = process.platform === 'win32';
 const NPM = WIN ? 'npm.cmd' : 'npm';
@@ -37,7 +37,7 @@ const check = (name, cond, detail = '') => { results.push({ name, ok: !!cond, de
 /* ---------- 0. an independent project ---------- */
 fs.mkdirSync(SRC, { recursive: true });
 fs.mkdirSync(path.join(WORK, 'app'), { recursive: true });
-fs.writeFileSync(path.join(WORK, 'package.json'), JSON.stringify({ name: 'youst-acceptance', private: true, type: 'module' }));
+fs.writeFileSync(path.join(WORK, 'package.json'), JSON.stringify({ name: 'rankmadar-acceptance', private: true, type: 'module' }));
 
 const fmt = (tpl, ctx) => tpl.replace(/%%(\w+)%%/g, (_, k) => ctx[k] ?? '');
 const pages = [
@@ -61,7 +61,7 @@ build();
 
 /* ---------- 1. install the packaged CLI ---------- */
 const tarballs = [];
-for (const p of ['youst-core', 'youst-store', 'youst-cli']) {
+for (const p of ['rankmadar-core', 'rankmadar-store', 'rankmadar-cli']) {
   const dir = path.join(ROOT, 'packages', p);
   const out = sh('npm', ['pack', '--silent'], { cwd: dir }).split('\n').pop().trim();
   const dest = path.join(WORK, out);
@@ -69,29 +69,29 @@ for (const p of ['youst-core', 'youst-store', 'youst-cli']) {
   tarballs.push(path.basename(dest));
 }
 sh('npm', ['install', ...tarballs, '--no-audit', '--no-fund'], { cwd: WORK, stdio: 'pipe' });
-const youst = (args) => sh(process.execPath, [path.join(WORK, 'node_modules/@youst/cli/bin/youst.mjs'), ...args], { cwd: WORK });
-check('1. packaged CLI installed from tarballs', fs.existsSync(path.join(WORK, 'node_modules/@youst/cli')), tarballs.join(', '));
+const rankmadar = (args) => sh(process.execPath, [path.join(WORK, 'node_modules/@rankmadar/cli/bin/rankmadar.mjs'), ...args], { cwd: WORK });
+check('1. packaged CLI installed from tarballs', fs.existsSync(path.join(WORK, 'node_modules/@rankmadar/cli')), tarballs.join(', '));
 
 /* ---------- 2-3. scan + analyze ---------- */
-youst(['init', '--site', OUT, '--store', STORE, '--base', 'https://accept.test', '--name', 'موقع القبول']);
-youst(['analyze', '--site', OUT, '--store', STORE, '--limit', '4']);
-const storeFile = path.join(STORE, 'youst-seo.json');
+rankmadar(['init', '--site', OUT, '--store', STORE, '--base', 'https://accept.test', '--name', 'موقع القبول']);
+rankmadar(['analyze', '--site', OUT, '--store', STORE, '--limit', '4']);
+const storeFile = path.join(STORE, 'rankmadar-seo.json');
 const dump = () => JSON.parse(fs.readFileSync(storeFile, 'utf8'));
 check('2. all pages scanned into the store', Object.keys(dump().pages).length === pages.length, 'pages=' + Object.keys(dump().pages).length);
 const analyzed = Object.values(dump().pages).filter((p) => p.analysis && p.analysis.seo && p.analysis.seo.length);
 check('3. analysis results stored with engine version', analyzed.length === pages.length, 'analyzed=' + analyzed.length);
 
 /* ---------- 4-5. approved metadata ---------- */
-youst(['set', '--page', '/factories/alpha/', '--store', STORE, '--title', 'مصنع ألفا للبلاستيك – عبوات PET معتمدة',
+rankmadar(['set', '--page', '/factories/alpha/', '--store', STORE, '--title', 'مصنع ألفا للبلاستيك – عبوات PET معتمدة',
   '--description', 'مصنع ألفا ينتج عبوات PET وHDPE في برج العرب ويصدّر للمصانع المصرية والعربية بخبرة 20 عاماً.',
   '--keyphrase', 'عبوات بلاستيكية', '--robots', 'index,follow', '--state', 'override']);
-youst(['set', '--page', '/about/', '--store', STORE, '--title', 'من نحن – منصة صنع في مصر', '--description', 'تعرّف على منصة صنع في مصر التي تجمع المصانع والمنتجات المصرية.'], );
+rankmadar(['set', '--page', '/about/', '--store', STORE, '--title', 'من نحن – منصة صنع في مصر', '--description', 'تعرّف على منصة صنع في مصر التي تجمع المصانع والمنتجات المصرية.'], );
 const rec = dump().pages[Object.keys(dump().pages).find((k) => dump().pages[k].url === '/factories/alpha/')];
 check('4. title/description/keyphrase saved as an explicit override', rec.title.startsWith('مصنع ألفا') && rec.keyphrase === 'عبوات بلاستيكية', 'state=' + rec.states.title + ' v=' + rec.version);
 check('5. every save created an immutable revision', Array.isArray(dump().revisions) && dump().revisions.length >= pages.length + 2, 'revisions=' + dump().revisions.length);
 
 /* ---------- 6-7. apply ---------- */
-const apply1 = youst(['apply', '--site', OUT, '--store', STORE]);
+const apply1 = rankmadar(['apply', '--site', OUT, '--store', STORE]);
 const html1 = fs.readFileSync(path.join(OUT, 'factories/alpha/index.html'), 'utf8');
 check('6. apply wrote the approved metadata', html1.includes('مصنع ألفا للبلاستيك – عبوات PET معتمدة'), apply1.split('\n')[0]);
 check('7. exactly one of each tag (no duplicates)', (html1.match(/<title/g) || []).length === 1 && (html1.match(/rel="canonical"/g) || []).length === 1);
@@ -102,22 +102,22 @@ fs.rmSync(OUT, { recursive: true, force: true });
 build();
 const rebuilt = fs.readFileSync(path.join(OUT, 'factories/alpha/index.html'), 'utf8');
 check('8. rebuild produced a bare page again (metadata gone)', !rebuilt.includes('مصنع ألفا للبلاستيك – عبوات PET معتمدة'));
-youst(['apply', '--site', OUT, '--store', STORE]);
+rankmadar(['apply', '--site', OUT, '--store', STORE]);
 const after = fs.readFileSync(path.join(OUT, 'factories/alpha/index.html'), 'utf8');
 check('9. metadata restored after a full rebuild', after.includes('مصنع ألفا للبلاستيك – عبوات PET معتمدة'));
 check('10. restored output is byte-identical to the first apply', crypto.createHash('sha1').update(after).digest('hex') === crypto.createHash('sha1').update(firstHtml).digest('hex'));
 
 /* ---------- idempotency + verify ---------- */
-const apply3 = youst(['apply', '--site', OUT, '--store', STORE]);
+const apply3 = rankmadar(['apply', '--site', OUT, '--store', STORE]);
 check('11. second apply changes nothing (idempotent)', /changed 0/.test(apply3), apply3.split('\n')[0]);
-const verified = sh(process.execPath, [path.join(WORK, 'node_modules/@youst/cli/bin/youst.mjs'), 'verify', '--site', OUT, '--store', STORE], { cwd: WORK, encoding: 'utf8' });
-check('12. youst verify reports no drift', /VERIFIED/.test(verified), verified.split('\n')[0]);
+const verified = sh(process.execPath, [path.join(WORK, 'node_modules/@rankmadar/cli/bin/rankmadar.mjs'), 'verify', '--site', OUT, '--store', STORE], { cwd: WORK, encoding: 'utf8' });
+check('12. rankmadar verify reports no drift', /VERIFIED/.test(verified), verified.split('\n')[0]);
 
 /* ---------- 12-15. URL change ---------- */
-youst(['remap', '--store', STORE, '--from', '/factories/alpha/', '--to', '/factories/alpha-renamed/']);
+rankmadar(['remap', '--store', STORE, '--from', '/factories/alpha/', '--to', '/factories/alpha-renamed/']);
 pages[0].url = '/factories/alpha-renamed/';
 build();
-const scanOut = youst(['scan', '--site', OUT, '--store', STORE]);
+const scanOut = rankmadar(['scan', '--site', OUT, '--store', STORE]);
 const recAfter = Object.values(dump().pages).find((p) => p.title && p.title.startsWith('مصنع ألفا'));
 check('13. stable id survived the URL change (record retained)', !!recAfter && recAfter.url === '/factories/alpha-renamed/', recAfter && ('id=' + recAfter.id.slice(0, 8) + ' url=' + recAfter.url));
 check('14. obsolete URL detected', /obsolete \/factories\/alpha\//.test(scanOut), scanOut.split('\n').filter((l) => l.includes('obsolete')).join(' | '));
@@ -125,7 +125,7 @@ check('15. redirect suggestion generated without a loop', /suggest\s+\/factories
 
 /* ---------- 16. restart → persistence ---------- */
 const probe = sh(process.execPath, ['-e', `
-  import('${pathToFileURL(path.join(WORK, 'node_modules/@youst/store/src/index.mjs')).href}').then(async ({ openStore }) => {
+  import('${pathToFileURL(path.join(WORK, 'node_modules/@rankmadar/store/src/index.mjs')).href}').then(async ({ openStore }) => {
     const s = await openStore(${JSON.stringify(STORE)});
     const r = s.byUrl('/factories/alpha-renamed/');
     console.log(JSON.stringify({ title: r && r.title, version: r && r.version, revisions: s.history(r.id).length }));

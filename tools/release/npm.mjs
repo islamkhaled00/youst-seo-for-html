@@ -2,7 +2,7 @@
  * npm invocation that survives paths containing spaces.
  *
  * On Windows `npm` is a .cmd shim, and running it through a shell means every argument is
- * re-parsed — the repository path here is "E:/youst seo plugin/…", which a shell splits into
+ * re-parsed — the repository path here is "E:/rankmadar seo plugin/…", which a shell splits into
  * three arguments. Node ships its own npm as a plain script, so we call that script with the
  * current node binary and an argument array instead: no shell, no quoting, same npm.
  */

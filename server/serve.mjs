@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Youst SEO — plugin server for static HTML sites ("install like a WordPress plugin").
+ * RankMadar SEO — plugin server for static HTML sites ("install like a WordPress plugin").
  *
  *   node server/serve.mjs --site E:/my-site [--port 4747]
  *
  * - serves the site folder; the overlay <script> is injected into HTML responses ON THE FLY
  *   (files on disk are never touched until you press Save);
  * - Save writes <head> tags (patchHtml) and/or the article body, with a one-time .bak per page;
- * - uploads (author photos, images) go to <site>/assets/youst/; author profiles live in
- *   <site>/youst-data/authors.json;
+ * - uploads (author photos, images) go to <site>/assets/rankmadar/; author profiles live in
+ *   <site>/rankmadar-data/authors.json;
  * - binds to 127.0.0.1 only and every write needs the per-run token injected into the overlay.
  */
 import http from 'node:http';
@@ -17,6 +17,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { envGet } from '@rankmadar/brand';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -37,7 +38,11 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i
 const SITE = path.resolve(opt('site', args[0] && !args[0].startsWith('--') ? args[0] : '.'));
 const PORT = Number(opt('port', 4747));
 const TOKEN = crypto.randomBytes(16).toString('hex');
-const API = '/__youst/';
+const API = '/__rankmadar/';
+// The route namespace the overlay, the editor and the WP snippet were injected with. It stays
+// mounted so a page cached with the old prefix keeps talking to this server.
+const API_LEGACY = '/__youst/';
+const apiPrefixOf = (pathname) => [API, API_LEGACY].find((p) => pathname.startsWith(p)) || null;
 const MAX_BODY = 8 * 1024 * 1024;
 
 if (!fs.existsSync(SITE) || !fs.statSync(SITE).isDirectory()) {
@@ -109,14 +114,14 @@ export function findRegion(html) {
 function writeWithBackup(file, content) {
   const bak = file + '.bak';
   if (!fs.existsSync(bak)) fs.copyFileSync(file, bak);
-  const tmp = file + '.youst-tmp';
+  const tmp = file + '.rankmadar-tmp';
   fs.writeFileSync(tmp, content);
   fs.renameSync(tmp, file);
   logChange({ file: path.relative(SITE, file).split(path.sep).join('/'), action: 'write', bytes: Buffer.byteLength(content, 'utf8') });
 }
 
 /* ---- change log: who changed what, when (last 500) ---- */
-function dataFile(name) { const d = path.join(SITE, 'youst-data'); fs.mkdirSync(d, { recursive: true }); return path.join(d, name); }
+function dataFile(name) { const d = path.join(SITE, 'rankmadar-data'); fs.mkdirSync(d, { recursive: true }); return path.join(d, name); }
 function readList(name) { try { return JSON.parse(fs.readFileSync(dataFile(name), 'utf8')) || []; } catch { return []; } }
 function makeLog(name, cap) {
   return (entry) => {
@@ -134,7 +139,7 @@ function listPages(limit = 20000) {
   const walk = (dir) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       if (out.length >= limit) return;
-      if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'youst-data') continue;
+      if (e.name.startsWith('.') || e.name === 'node_modules' || e.name === 'rankmadar-data') continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p);
       else if (/\.html?$/i.test(e.name)) out.push(p);
@@ -147,13 +152,13 @@ function listPages(limit = 20000) {
   });
 }
 
-const authorsFile = () => path.join(SITE, 'youst-data', 'authors.json');
+const authorsFile = () => path.join(SITE, 'rankmadar-data', 'authors.json');
 const readAuthors = () => { try { return JSON.parse(fs.readFileSync(authorsFile(), 'utf8')); } catch { return { authors: [] }; } };
 
 
 
 /* ------------------------------------------------------------ per-page SEO meta (keyphrase etc.) + page index */
-const seoFile = () => path.join(SITE, 'youst-data', 'seo.json');
+const seoFile = () => path.join(SITE, 'rankmadar-data', 'seo.json');
 const readSeoAll = () => { try { return JSON.parse(fs.readFileSync(seoFile(), 'utf8')); } catch { return {}; } };
 function cleanSeo(d) {
   return {
@@ -170,7 +175,7 @@ function writeSeo(urlKey, d) {
 }
 
 /* ---- product pages authored in the panel (source of truth for cli/build-products.mjs) ---- */
-const prodFile = () => path.join(SITE, 'youst-data', 'products.json');
+const prodFile = () => path.join(SITE, 'rankmadar-data', 'products.json');
 function readProds() { try { return JSON.parse(fs.readFileSync(prodFile(), 'utf8')) || {}; } catch (e) { return {}; } }
 function writeProds(all) {
   fs.mkdirSync(path.dirname(prodFile()), { recursive: true });
@@ -178,13 +183,13 @@ function writeProds(all) {
 }
 
 /* ---- media library ---- */
-const mediaFile = () => path.join(SITE, 'youst-data', 'media.json');
+const mediaFile = () => path.join(SITE, 'rankmadar-data', 'media.json');
 function readMedia() {
   try { return JSON.parse(fs.readFileSync(mediaFile(), 'utf8')) || {}; } catch (e) { return {}; }
 }
 function writeMediaMeta(url, patch) {
   const key = String(url || '');
-  if (!/^\/assets\/youst\/[^/]+$/.test(key)) return null;
+  if (!/^\/assets\/rankmadar\/[^/]+$/.test(key)) return null;
   const all = readMedia();
   all[key] = { alt: String((patch && patch.alt) || '').slice(0, 300), title: String((patch && patch.title) || '').slice(0, 200), caption: String((patch && patch.caption) || '').slice(0, 300), updated: Date.now() };
   fs.mkdirSync(path.dirname(mediaFile()), { recursive: true });
@@ -192,7 +197,7 @@ function writeMediaMeta(url, patch) {
   return all[key];
 }
 function mediaList() {
-  const dir = path.join(SITE, 'assets', 'youst');
+  const dir = path.join(SITE, 'assets', 'rankmadar');
   const meta = readMedia();
   const out = [];
   const walk = (d) => {
@@ -235,7 +240,7 @@ const readHead = (file, bytes = 24576) => {
 };
 
 let pagesCache = { at: 0, data: null };
-const pagesIndexFile = () => path.join(SITE, 'youst-data', 'pages-index.json');
+const pagesIndexFile = () => path.join(SITE, 'rankmadar-data', 'pages-index.json');
 
 function buildPagesInfo() {
   const seo = readSeoAll(); const pages = listPages(20000); const titles = {};
@@ -288,7 +293,7 @@ function pagesInfo() {
 }
 
 /* ------------------------------------------------------------ site config, author box, bulk */
-const siteFile = () => path.join(SITE, 'youst-data', 'site.json');
+const siteFile = () => path.join(SITE, 'rankmadar-data', 'site.json');
 const readSite = () => { try { return JSON.parse(fs.readFileSync(siteFile(), 'utf8')); } catch { return { url: '', name: '', sep: '|', logo: '', orgType: 'Organization', sameAs: [] }; } };
 const escA = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -296,7 +301,7 @@ const escA = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&':
 function boxFor(a) {
   const links = (a.links || []).map((l) => '<a href="' + escA(l.url) + '" rel="noopener" style="margin-inline-end:10px">' + escA(l.label || l.url) + '</a>').join('');
   const img = a.image ? '<img src="' + escA(a.image) + '" alt="' + escA(a.name) + '" width="72" height="72" loading="lazy" style="width:72px;height:72px;border-radius:50%;object-fit:cover;flex:0 0 72px">' : '';
-  return '<aside class="youst-author" data-youst-author="' + escA(a.id) + '" itemscope itemtype="https://schema.org/Person" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
+  return '<aside class="rankmadar-author" data-rankmadar-author="' + escA(a.id) + '" itemscope itemtype="https://schema.org/Person" style="display:flex;gap:14px;align-items:flex-start;border:1px solid #e3e3e3;border-radius:10px;padding:14px;margin:28px 0;background:#fafafa">' +
     img + '<div><strong itemprop="name" style="font-size:1.05em">' + escA(a.name) + '</strong>' +
     (a.role ? '<div itemprop="jobTitle" style="color:#666;font-size:.9em">' + escA(a.role) + '</div>' : '') +
     (a.bio ? '<p itemprop="description" style="margin:.5em 0">' + escA(a.bio) + '</p>' : '') +
@@ -415,7 +420,8 @@ function linkSuggest(targetPath, limit = 8) {
 }
 
 async function api(req, res, url) {
-  const route = url.pathname.slice(API.length);
+  const prefix = apiPrefixOf(url.pathname);
+  const route = url.pathname.slice(prefix.length);
 
   if (req.method === 'GET') {
     if (route === 'admin') {
@@ -424,7 +430,7 @@ async function api(req, res, url) {
     }
     if (route === 'admin.css') return send(res, 200, fs.readFileSync(path.join(pkgRoot, 'admin', 'admin.css')), MIME['.css']);
     if (route === 'admin.js') {
-      const js = fs.readFileSync(path.join(pkgRoot, 'admin', 'admin.js'), 'utf8').replace('__YOUST_TOKEN__', TOKEN);
+      const js = fs.readFileSync(path.join(pkgRoot, 'admin', 'admin.js'), 'utf8').replace('__RANKMADAR_TOKEN__', TOKEN);
       return send(res, 200, js, MIME['.js']);
     }
     if (route === 'launcher.js') return send(res, 200, fs.readFileSync(path.join(pkgRoot, 'overlay', 'launcher.js')), MIME['.js']);
@@ -512,7 +518,7 @@ async function api(req, res, url) {
     if (route === 'api/changes') return json(res, 200, { changes: readList('changes.json').slice(-200).reverse() });
     if (route === 'api/link-suggest') return json(res, 200, linkSuggest(url.searchParams.get('path') || '/', Number(url.searchParams.get('limit')) || 8));
     if (route === 'api/fetch') {
-      try { const r = await fetchPage(url.searchParams.get('url') || '', { timeout: 12000, allowPrivate: process.env.YOUST_ALLOW_PRIVATE === '1' }); return json(res, 200, r); }
+      try { const r = await fetchPage(url.searchParams.get('url') || '', { timeout: 12000, allowPrivate: envGet('ALLOW_PRIVATE') === '1' }); return json(res, 200, r); }
       catch (e) { return json(res, 502, { error: e.message }); }
     }
     if (route === 'api/psi') {
@@ -584,14 +590,14 @@ async function api(req, res, url) {
         const rel = path.relative(SITE, file).split(path.sep).join('/');
         const html = fs.readFileSync(file, 'utf8');
         const r = processPage(html, { schema: true }, makeCtx(rel));
-        const m = r.html.match(/<script type="application\/ld\+json" id="youst-schema">([\s\S]*?)<\/script>/);
+        const m = r.html.match(/<script type="application\/ld\+json" id="rankmadar-schema">([\s\S]*?)<\/script>/);
         return json(res, 200, { schema: m ? JSON.parse(m[1]) : null });
       } catch (e) { return json(res, 422, { error: e.message }); }
     }
   }
 
   if (req.method === 'POST') {
-    if (req.headers['x-youst-token'] !== TOKEN) return json(res, 403, { error: 'bad token' });
+    if (req.headers['x-rankmadar-token'] !== TOKEN && req.headers['x-youst-token'] !== TOKEN) return json(res, 403, { error: 'bad token' });
     let data;
     try { data = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) { return json(res, 400, { error: 'bad json' }); }
 
@@ -695,10 +701,10 @@ async function api(req, res, url) {
       if (buf.length > 10 * 1024 * 1024) return json(res, 413, { error: 'max 10MB' });
       const base = String(data.name || 'file').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/[^\x20-\x7E]/g, '').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'file';
       const name = base + '-' + crypto.randomBytes(3).toString('hex') + ext;
-      const dir = path.join(SITE, 'assets', 'youst');
+      const dir = path.join(SITE, 'assets', 'rankmadar');
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, name), buf);
-      const url = '/assets/youst/' + name;
+      const url = '/assets/rankmadar/' + name;
       writeMediaMeta(url, { alt: '', title: String(data.name || '').replace(/\.[^.]+$/, '').slice(0, 120), caption: '' });
       return json(res, 200, { url, name, size: buf.length, mime });
     }
@@ -732,14 +738,14 @@ async function api(req, res, url) {
     }
 
     if (route === 'api/media-meta') {
-      if (!/^\/assets\/youst\/[^/]+$/.test(String(data.url || ''))) return json(res, 400, { error: 'bad url' });
+      if (!/^\/assets\/rankmadar\/[^/]+$/.test(String(data.url || ''))) return json(res, 400, { error: 'bad url' });
       const saved = writeMediaMeta(data.url, data);
       return saved ? json(res, 200, { ok: true, meta: saved }) : json(res, 400, { error: 'bad url' });
     }
 
     if (route === 'api/media-del') {
       const url = String(data.url || '');
-      if (!/^\/assets\/youst\/[^/]+$/.test(url)) return json(res, 400, { error: 'bad url' });
+      if (!/^\/assets\/rankmadar\/[^/]+$/.test(url)) return json(res, 400, { error: 'bad url' });
       const file = path.join(SITE, url.replace(/^\//, ''));
       const meta = readMedia(); delete meta[url];
       fs.mkdirSync(path.dirname(mediaFile()), { recursive: true });
@@ -775,7 +781,7 @@ async function api(req, res, url) {
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
-    if (url.pathname.startsWith(API)) return await api(req, res, url);
+    if (apiPrefixOf(url.pathname)) return await api(req, res, url);
 
     let file = pageFileFor(url.pathname);
     let isPage = !!file;
@@ -789,7 +795,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, 'Not found');
     }
 
-    if (isPage && !('noyoust' in Object.fromEntries(url.searchParams))) {
+    if (isPage && !('norankmadar' in Object.fromEntries(url.searchParams)) && !('noyoust' in Object.fromEntries(url.searchParams))) {
       let html = fs.readFileSync(file, 'utf8');
       const tag = '<script src="' + API + 'engine.js"></script><script src="' + API + 'launcher.js" defer></script>';
       html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, tag + '</body>') : html + tag;
@@ -805,8 +811,8 @@ const server = http.createServer(async (req, res) => {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   server.listen(PORT, '127.0.0.1', () => {
-    console.log('Youst SEO plugin → http://127.0.0.1:' + PORT + '/   (site: ' + SITE + ')');
-    console.log('Open any page and press the Y button. Add ?noyoust to a URL to view it without the plugin.');
+    console.log('RankMadar SEO plugin → http://127.0.0.1:' + PORT + '/   (site: ' + SITE + ')');
+    console.log('Open any page and press the Y button. Add ?norankmadar to a URL to view it without the plugin.');
   });
 }
 export { server, TOKEN };

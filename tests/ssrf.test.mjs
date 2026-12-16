@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { assertSafeUrl, fetchPage, isPrivateAddress } from '../packages/youst-core/src/lib/fetch-page.mjs';
+import { assertSafeUrl, fetchPage, isPrivateAddress } from '../packages/rankmadar-core/src/lib/fetch-page.mjs';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 const okAsync = async (name, fn) => { await fn(); n++; console.log('✓', name); };

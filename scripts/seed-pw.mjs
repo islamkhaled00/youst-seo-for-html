@@ -11,15 +11,15 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dir = process.env.YOUST_PW_DATA || path.join(root, 'artifacts', 'pw-data');
-process.env.YOUST_DATA = dir;
+const dir = process.env.RANKMADAR_PW_DATA || path.join(root, 'artifacts', 'pw-data');
+process.env.RANKMADAR_DATA = dir;
 
 // Disposable environment: start from nothing so a rerun cannot inherit a half-seeded state
 // (the second run used to die with ALREADY_BOOTSTRAPPED).
 fs.rmSync(dir, { recursive: true, force: true });
 
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: dir, YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: dir, RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 const EN = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the record travelling with the goods.';
 const content = Array.from({ length: 8 }, (_, i) => 'PET bottles ' + (i < 6 ? '' : '') + `Line ${i} — ${EN}`).join('\n\n');
@@ -27,7 +27,7 @@ const content = Array.from({ length: 8 }, (_, i) => 'PET bottles ' + (i < 6 ? ''
 try {
   const setup = await fetch(srv.url + '/api/v1/auth/setup', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'pw@youst.test', password: 'Quartz-Orbit-9n!v', orgName: 'PW', website: { name: 'PW', baseUrl: 'https://pw.test' } }),
+    body: JSON.stringify({ email: 'pw@rankmadar.test', password: 'Quartz-Orbit-9n!v', orgName: 'PW', website: { name: 'PW', baseUrl: 'https://pw.test' } }),
   });
   const body = await setup.json();
   // The website id comes from the setup response itself; guessing it would file the page under a

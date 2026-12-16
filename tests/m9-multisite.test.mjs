@@ -21,15 +21,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { analyzeIndependent } from '@youst/core';
+import { analyzeIndependent } from '@rankmadar/core';
 import {
   MAX_BULK_PAGES, MAX_BULK_CONCURRENCY, DEFAULT_INVENTORY_LIMIT,
-} from '../packages/youst-core/src/lib/multisite.mjs';
+} from '../packages/rankmadar-core/src/lib/multisite.mjs';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m9-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m9-'));
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(dir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
@@ -47,7 +47,7 @@ function client() {
     const res = await fetch(srv.url + p, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
     for (const raw of (res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean))) {
       const kv = raw.split(';')[0];
-      if (kv.startsWith('yse_sid=')) c.cookie = kv;
+      if (kv.startsWith('rm_sid=')) c.cookie = kv;
     }
     let json = null;
     try { json = await res.json(); } catch { /* html or empty */ }
@@ -74,7 +74,7 @@ const round1 = (v) => Math.round(v * 10) / 10;
 function analysisBlob(res, rec) {
   return {
     engine: res.engine,
-    engineVersion: 'youst-core@1.0.0',
+    engineVersion: 'rankmadar-core@1.0.0',
     seo: res.checks.seo,
     readability: res.checks.readability,
     scores: { seo: res.scores.seo, readability: res.scores.readability, seoState: res.scores.seoState, readabilityState: res.scores.readabilityState },
@@ -158,22 +158,22 @@ try {
     assert.equal(ar.status, 200);
     const html = await ar.text();
     assert.match(html, /<html lang="ar" dir="rtl">/);
-    assert.match(html, /\/__youst\/admin\/admin\.css/);
-    assert.match(html, /\/__youst\/admin\/admin\.js/);
+    assert.match(html, /\/__rankmadar\/admin\/admin\.css/);
+    assert.match(html, /\/__rankmadar\/admin\/admin\.js/);
     assert.doesNotMatch(html, /https?:\/\/(?!127\.0\.0\.1)/, 'no third-party asset may be referenced');
     assert.match(html, /data-max-pages="\d+"/);
     const en = await (await fetch(srv.url + '/admin?lang=en')).text();
     assert.match(en, /<html lang="en" dir="ltr">/);
 
     for (const [name, type] of [['admin.css', 'text/css'], ['admin.js', 'application/javascript']]) {
-      const r = await fetch(srv.url + '/__youst/admin/' + name);
+      const r = await fetch(srv.url + '/__rankmadar/admin/' + name);
       assert.equal(r.status, 200, name);
       assert.match(r.headers.get('content-type') || '', new RegExp(type));
       assert.equal(r.headers.get('cache-control'), 'no-cache');
       assert.ok((await r.text()).length > 2000, name + ' is not empty');
     }
-    assert.equal((await fetch(srv.url + '/__youst/admin/../server/admin.mjs')).status, 404, 'no traversal');
-    assert.equal((await fetch(srv.url + '/__youst/admin/nope.js')).status, 404);
+    assert.equal((await fetch(srv.url + '/__rankmadar/admin/../server/admin.mjs')).status, 404, 'no traversal');
+    assert.equal((await fetch(srv.url + '/__rankmadar/admin/nope.js')).status, 404);
   });
 
   await ok('the dashboard API refuses an anonymous caller and needs the session CSRF token', async () => {
@@ -185,11 +185,11 @@ try {
   });
 
   await ok('two organizations and three websites exist', async () => {
-    const setup = await ownerA.call('/api/v1/auth/setup', { method: 'POST', body: { email: 'm9a@youst.test', password: PASS, orgName: 'Alpha Group', website: { name: 'Alpha Packaging', baseUrl: 'https://alpha.test' } } });
+    const setup = await ownerA.call('/api/v1/auth/setup', { method: 'POST', body: { email: 'm9a@rankmadar.test', password: PASS, orgName: 'Alpha Group', website: { name: 'Alpha Packaging', baseUrl: 'https://alpha.test' } } });
     assert.equal(setup.status, 201, JSON.stringify(setup.json));
     orgAId = setup.json.org.id;
     siteA1 = setup.json.website.id;
-    await ownerA.login('m9a@youst.test');
+    await ownerA.login('m9a@rankmadar.test');
 
     const a2 = await ownerA.call('/api/v1/websites', { method: 'POST', body: { name: 'Atlas Plants', baseUrl: 'https://atlas.test' } });
     assert.equal(a2.status, 201, JSON.stringify(a2.json));
@@ -198,10 +198,10 @@ try {
     // The second tenant is seeded through the same identity store the server uses (a real second
     // customer: its own organization, its own owner, its own website).
     const orgB = await srv.identity.createOrg({ name: 'Beta Group', actorId: null });
-    const userB = await srv.identity.createUser({ email: 'm9b@youst.test', password: PASS, orgId: orgB.id, role: 'platform_owner' });
+    const userB = await srv.identity.createUser({ email: 'm9b@rankmadar.test', password: PASS, orgId: orgB.id, role: 'platform_owner' });
     const b1 = await srv.identity.createWebsite({ orgId: orgB.id, name: 'Beta Bottling', baseUrl: 'https://beta.test', actorId: userB.id });
     siteB = b1.id;
-    await ownerB.login('m9b@youst.test');
+    await ownerB.login('m9b@rankmadar.test');
 
     assert.notEqual(orgAId, orgB.id);
     assert.ok(siteA1 && siteA2 && siteB);
@@ -399,7 +399,7 @@ try {
   await ok('the caller\'s own profile reports the limits the UI renders', async () => {
     const r = await admin('/me');
     assert.equal(r.status, 200);
-    assert.equal(r.json.user.email, 'm9a@youst.test');
+    assert.equal(r.json.user.email, 'm9a@rankmadar.test');
     assert.ok(r.json.permissions.includes('analysis.run'));
     assert.equal(r.json.limits.bulk.maxPages, MAX_BULK_PAGES);
     assert.equal(r.json.limits.inventory.maxLimit, 100);

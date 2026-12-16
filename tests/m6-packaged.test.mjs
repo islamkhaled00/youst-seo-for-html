@@ -2,8 +2,8 @@
 /**
  * M6 / Step 1: packed installation.
  *
- * The Youst packages are packed with npm pack, installed as tarballs into clean applications,
- * and the installer is executed from the installed package (`@youst/installer`), not from this
+ * The RankMadar packages are packed with npm pack, installed as tarballs into clean applications,
+ * and the installer is executed from the installed package (`@rankmadar/installer`), not from this
  * workspace. Each application must resolve the adapters from its own node_modules.
  */
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-packed-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-packed-'));
 const PKGS = path.join(W, 'pkgs');
 fs.mkdirSync(PKGS, { recursive: true });
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
@@ -23,7 +23,7 @@ const run = (args, opts = {}) => execFileSync(npm, args, { encoding: 'utf8', std
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-const packages = ['youst-core', 'youst-store', 'youst-cli', 'youst-editor', 'youst-adapters', 'youst-installer'];
+const packages = ['rankmadar-brand', 'rankmadar-core', 'rankmadar-store', 'rankmadar-cli', 'rankmadar-editor', 'rankmadar-adapters', 'rankmadar-installer'];
 const tarballs = {};
 for (const p of packages) {
   const out = run(['pack', '--pack-destination', PKGS, '--silent'], { cwd: path.join(root, 'packages', p) }).trim().split('\n').pop();
@@ -88,8 +88,8 @@ try {
   await ok('five packages pack and install into clean applications', async () => {
     for (const [name, files] of Object.entries(APPS)) {
       installed[name] = app(name, files);
-      assert.ok(fs.existsSync(path.join(installed[name], 'node_modules/@youst/installer/package.json')));
-      assert.ok(fs.existsSync(path.join(installed[name], 'node_modules/@youst/adapters/package.json')));
+      assert.ok(fs.existsSync(path.join(installed[name], 'node_modules/@rankmadar/installer/package.json')));
+      assert.ok(fs.existsSync(path.join(installed[name], 'node_modules/@rankmadar/adapters/package.json')));
       const links = repoTarballRefs(installed[name]);
       assert.deepEqual(links, [], name + ' depends on a link instead of the package: ' + links.join(','));
     }
@@ -98,10 +98,10 @@ try {
   await ok('the installer runs from the installed package and detects each framework', async () => {
     const kinds = {};
     for (const [name, dir] of Object.entries(installed)) {
-      const installer = await import(pathToFileURL(path.join(dir, 'node_modules/@youst/installer/src/index.mjs')).href);
+      const installer = await import(pathToFileURL(path.join(dir, 'node_modules/@rankmadar/installer/src/index.mjs')).href);
       const code = await installer.main(['--root', dir, '--apply', '--base', 'https://' + name + '.test', '--name', 'Client ' + name, '--lang', 'en']);
       assert.equal(code, 0, 'installer failed for ' + name);
-      const config = JSON.parse(fs.readFileSync(path.join(dir, '.youst/config.json'), 'utf8'));
+      const config = JSON.parse(fs.readFileSync(path.join(dir, '.rankmadar/config.json'), 'utf8'));
       kinds[name] = config.kind;
     }
     assert.equal(kinds['next-app'], 'next-app');
@@ -111,7 +111,7 @@ try {
   });
 
   await ok('the generated integration files match the framework and never touch the app source', async () => {
-    const has = (dir, rel) => fs.existsSync(path.join(installed[dir], '.youst', rel));
+    const has = (dir, rel) => fs.existsSync(path.join(installed[dir], '.rankmadar', rel));
     assert.ok(has('next-app', 'adapters/next-app.mjs'));
     assert.ok(has('next-app', 'adapters/revalidate-app.js'));
     assert.ok(!has('next-app', 'adapters/next-pages.mjs'), 'an App Router app must not get Pages Router files');
@@ -131,19 +131,19 @@ try {
 
   await ok('the installed app resolves the adapters from its own node_modules', async () => {
     for (const [name, dir] of Object.entries(installed)) {
-      const out = execFileSync(process.execPath, ['-e', "import('@youst/adapters').then(m=>console.log(Object.keys(m).includes('createMetadataSource') ? 'ok' : 'missing'))"], { cwd: dir, encoding: 'utf8' });
-      assert.equal(out.trim(), 'ok', name + ' cannot import @youst/adapters: ' + out);
-      const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules/@youst/adapters/package.json'), 'utf8'));
-      assert.equal(pkg.name, '@youst/adapters');
+      const out = execFileSync(process.execPath, ['-e', "import('@rankmadar/adapters').then(m=>console.log(Object.keys(m).includes('createMetadataSource') ? 'ok' : 'missing'))"], { cwd: dir, encoding: 'utf8' });
+      assert.equal(out.trim(), 'ok', name + ' cannot import @rankmadar/adapters: ' + out);
+      const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'node_modules/@rankmadar/adapters/package.json'), 'utf8'));
+      assert.equal(pkg.name, '@rankmadar/adapters');
     }
   });
 
   await ok('the generated source is runnable against a real store in the installed app', async () => {
     const dir = installed.express;
     const script = [
-      "import { openStore } from '@youst/store';",
-      "import { createMetadataSource } from '@youst/adapters';",
-      "const store = await openStore('./.youst/data');",
+      "import { openStore } from '@rankmadar/store';",
+      "import { createMetadataSource } from '@rankmadar/adapters';",
+      "const store = await openStore('./.rankmadar/data');",
       "await store.putSiteSettings('site', { name: 'Client', baseUrl: 'https://express.test', sep: ' | ', templates: { page: { title: '%%title%% %%sep%% %%sitename%%' } }, defaults: { description: 'd' } });",
       "await store.put({ id: 'p1', websiteId: 'site', url: '/', contentType: 'page', slug: '' }, { actor: 'seed' });",
       "const src = createMetadataSource({ store, websiteId: 'site', baseUrl: 'https://express.test' });",
@@ -157,10 +157,10 @@ try {
 
   await ok('uninstalling from the installed package leaves the application runnable', async () => {
     const dir = installed.static;
-    const installer = await import(pathToFileURL(path.join(dir, 'node_modules/@youst/installer/src/index.mjs')).href);
+    const installer = await import(pathToFileURL(path.join(dir, 'node_modules/@rankmadar/installer/src/index.mjs')).href);
     const code = await installer.main(['--root', dir, '--uninstall']);
     assert.equal(code, 0);
-    assert.ok(!fs.existsSync(path.join(dir, '.youst/adapters')));
+    assert.ok(!fs.existsSync(path.join(dir, '.rankmadar/adapters')));
     assert.ok(fs.existsSync(path.join(dir, 'dist/index.html')));
   });
 } finally {

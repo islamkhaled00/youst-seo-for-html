@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: Youst SEO API
+  title: RankMadar SEO API
   version: 1.0.0-m2
   description: >
     Tenant-scoped SEO API. Authentication: session cookie (+ x-csrf-token for
@@ -13,7 +13,7 @@ components:
     sessionCookie:
       type: apiKey
       in: cookie
-      name: yse_sid
+      name: rm_sid
     apiKey:
       type: http
       scheme: bearer

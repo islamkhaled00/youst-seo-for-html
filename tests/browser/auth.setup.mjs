@@ -9,7 +9,7 @@ import { test as setup, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const EMAIL = 'pw@youst.test';
+const EMAIL = 'pw@rankmadar.test';
 const PASS = 'Quartz-Orbit-9n!v';
 const STATE = path.join('artifacts', 'pw-auth.json');
 

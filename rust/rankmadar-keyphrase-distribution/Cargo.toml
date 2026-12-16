@@ -1,0 +1,15 @@
+[package]
+name = "rankmadar-keyphrase-distribution"
+version = "0.1.0"
+edition = "2021"
+description = "RankMadar SEO — independent keyphrase distribution assessment (Arabic + English)"
+license = "MIT"
+
+[lib]
+name = "rankmadar_keyphrase_distribution"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true

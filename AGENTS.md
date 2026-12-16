@@ -1,13 +1,13 @@
 # AGENTS.md — تعليمات الوكلاء العاملين على هذا المستودع
 
-أنت تعمل على **Youst SEO for HTML**: أداة سيو تعمل على مواقع مبنية مسبقاً.
+أنت تعمل على **RankMadar SEO for HTML**: أداة سيو تعمل على مواقع مبنية مسبقاً.
 اقرأ [`PROJECT.md`](PROJECT.md) أولاً — فيه الحالة الحقيقية والخطة.
 
 ## 1. بيئة التشغيل
 
 - Node ≥ 20 (تم التطوير على 24). Windows + git-bash، لكن الكود يجب أن يبقى متعدد الأنظمة.
 - لا تثبيت تلقائي لمكتبات ثقيلة. الاعتماديات: `esbuild` للبناء و`@playwright/test` للاختبارات فقط.
-  محرّك التحليل مكوّن Rust/WASM داخل المستودع (`rust/keyphrase-distribution-rs`)، ولا حزمة تحليل خارجية.
+  محرّك التحليل مكوّن Rust/WASM داخل المستودع (`rust/rankmadar-keyphrase-distribution`)، ولا حزمة تحليل خارجية.
 - كل شيء يعمل محلياً على `127.0.0.1`؛ لا مفاتيح ولا خدمات خارجية في الاختبارات.
 
 ## 2. قبل أي تعديل
@@ -19,9 +19,9 @@ npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
 
 ## 2.5 أين يوجد التنفيذ الآن (مهم)
 
-`engine/` و`lib/` في الجذر صارت **shims** تعيد التصدير من `packages/youst-core/src/`.
-عدّل **دائماً** في `packages/youst-core/src/...`. أي تعديل في الجذر سيُمحى أو ينفصل.
-`packages/youst-store` (السجلات) و`packages/youst-cli` (الأوامر) مستقلتان بنفس المنطق.
+`engine/` و`lib/` في الجذر صارت **shims** تعيد التصدير من `packages/rankmadar-core/src/`.
+عدّل **دائماً** في `packages/rankmadar-core/src/...`. أي تعديل في الجذر سيُمحى أو ينفصل.
+`packages/rankmadar-store` (السجلات) و`packages/rankmadar-cli` (الأوامر) مستقلتان بنفس المنطق.
 
 ## 3. قواعد إلزامية
 
@@ -31,7 +31,7 @@ npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
    (`verdict(null) → unmeasured`).
 4. **الأرقام تُحسب من الملفات** عبر نفس المسار (`lib/page-row.mjs`) لا بمسارات موازية.
 5. **الواجهة عربية RTL**، التصميم الحالي بنمط ووردبريس؛ لا تغيّر الهوية.
-6. **لا تثبيت محدّدات قالب في الكود**: أضفها إلى `youst.map.json` (`content.region`, `type.table`, …).
+6. **لا تثبيت محدّدات قالب في الكود**: أضفها إلى `rankmadar.map.json` (`content.region`, `type.table`, …).
 7. **الأداء**: أي مسح للموقع يمر عبر `listSitePages` + الكاش (`lib/index-cache.mjs`)؛ ولا تعيد قراءة ملفات ثابتة.
 8. **الأمان**: لا أسرار في المستودع. أي جالب لروابط خارجية يجب أن يحجب الشبكات الخاصة (SSRF) قبل النشر العام.
 
@@ -39,15 +39,15 @@ npm run test:all        # يجب أن يبقى أخضر بعد تعديلك
 
 | تريد | المكان |
 |---|---|
-| حكم تحليل جديد | مكوّن Rust/WASM: `rust/keyphrase-distribution-rs/src/*.rs` ثم `packages/youst-core/src/lib/independent-analysis.mjs` |
+| حكم تحليل جديد | مكوّن Rust/WASM: `rust/rankmadar-keyphrase-distribution/src/*.rs` ثم `packages/rankmadar-core/src/lib/independent-analysis.mjs` |
 | قياس نص/كلمة/محتوى | `lib/render-text.mjs` · `lib/content-region.mjs` |
 | فحص عابر للصفحات | `lib/cross.mjs` (ثم أضف المؤشر في `admin/admin.js` → `renderCross`) |
 | تحقق بيانات مهيكلة | `lib/schema-validate.mjs` |
 | قياس بالبكسل/المتصفح | `lib/cdp.mjs` (WebSocket مدمج، بلا مكتبات) |
 | جوجل (فهرسة/أداء) | `lib/gsc.mjs` · `lib/psi.mjs` |
 | إصلاح آلي | `cli/fix-issues.mjs` (قاعدة + معاينة + `--apply`) |
-| سجلات/مراجعات | `packages/youst-store/src/base-store.mjs` |
-| أمر بناء جديد | `packages/youst-cli/src/index.mjs` |
+| سجلات/مراجعات | `packages/rankmadar-store/src/base-store.mjs` |
+| أمر بناء جديد | `packages/rankmadar-cli/src/index.mjs` |
 | API جديد | `server/serve.mjs` (أضف توكن للكتابة، وكاش للقراءة الثقيلة) |
 
 ## 5. نمط الاختبارات

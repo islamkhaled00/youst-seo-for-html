@@ -1,12 +1,12 @@
 # Integrations (M10): Search Console, PageSpeed/CrUX, IndexNow, sitemaps, robots.txt
 
-This document describes, and bounds, what `packages/youst-integrations` does. It is written to be
+This document describes, and bounds, what `packages/rankmadar-integrations` does. It is written to be
 useful to someone who has to *believe* the numbers: every provider answer is one of four typed
 states, and a state that is not `ok` never carries a metric.
 
 | Area | Status | Where |
 |---|---|---|
-| Google Search Console (properties, clicks/impressions/ctr/position, query + page reports, date range) | implemented, transport-injected, offline-tested | `packages/youst-integrations/src/gsc.mjs` |
+| Google Search Console (properties, clicks/impressions/ctr/position, query + page reports, date range) | implemented, transport-injected, offline-tested | `packages/rankmadar-integrations/src/gsc.mjs` |
 | PageSpeed Insights (lab) | implemented, offline-tested | `src/psi.mjs` |
 | Chrome UX Report (field / Core Web Vitals) | implemented, offline-tested | `src/psi.mjs` |
 | IndexNow (key generation, key-file verification, submission, retries, audit) | implemented, offline-tested | `src/indexnow.mjs` |
@@ -15,7 +15,7 @@ states, and a state that is not `ok` never carries a metric.
 | Sitemap image extension | implemented **only** from stored `og.image` | `src/sitemaps.mjs` |
 | Sitemap news / video extensions | **not implementable today** — see below | — |
 | robots.txt generation + validation | implemented, deterministic | `src/robots.mjs` |
-| Opportunity reports over stored GSC data | implemented | `packages/youst-core/src/lib/opportunities.mjs` |
+| Opportunity reports over stored GSC data | implemented | `packages/rankmadar-core/src/lib/opportunities.mjs` |
 | HTTP routes (public + authenticated) | implemented | `server/integrations.mjs`, registered in `server/m2.mjs` |
 | **Real calls to Google / IndexNow** | **BLOCKED in this environment** — no credentials exist | see "External acceptance" |
 
@@ -75,9 +75,9 @@ What you need once:
 
 | Variable | Value |
 |---|---|
-| `YOUST_GSC_SERVICE_ACCOUNT` | path to the JSON key **or** the JSON itself |
+| `RANKMADAR_GSC_SERVICE_ACCOUNT` | path to the JSON key **or** the JSON itself |
 | `GOOGLE_APPLICATION_CREDENTIALS` | path to the JSON key (fallback) |
-| `YOUST_GSC_CLIENT_EMAIL` + `YOUST_GSC_PRIVATE_KEY` | the two fields, PEM with `\n` escapes allowed |
+| `RANKMADAR_GSC_CLIENT_EMAIL` + `RANKMADAR_GSC_PRIVATE_KEY` | the two fields, PEM with `\n` escapes allowed |
 
 Or store it per website in the vault (`kind: gsc_service_account`) through
 `PUT /api/v1/integrations/…` (see §6) — the env form is a process-wide default, the vault form is
@@ -98,7 +98,7 @@ the clock** (`GSC.DATA_LAG_DAYS`) and covers 28 days.
 
 | Variable | Value |
 |---|---|
-| `YOUST_PSI_API_KEY` | a Google Cloud API key with **PageSpeed Insights API** and **Chrome UX Report API** enabled |
+| `RANKMADAR_PSI_API_KEY` | a Google Cloud API key with **PageSpeed Insights API** and **Chrome UX Report API** enabled |
 | `PSI_API_KEY` / `GOOGLE_API_KEY` | accepted fallbacks |
 
 The key has no per-account scope, so it may also be stored per website in the vault
@@ -109,7 +109,7 @@ mitigation.
 
 | Variable | Value |
 |---|---|
-| `YOUST_INDEXNOW_KEY` | 8–128 chars of `[A-Za-z0-9-]`; generate with `POST /api/v1/integrations/indexnow/key` |
+| `RANKMADAR_INDEXNOW_KEY` | 8–128 chars of `[A-Za-z0-9-]`; generate with `POST /api/v1/integrations/indexnow/key` |
 | key file | must be served publicly at `https://<host>/<key>.txt`, containing the key as its only content |
 
 `server/integrations.mjs` serves that file at `GET /<key>.txt` **only when the key matches** the
@@ -145,9 +145,9 @@ exists it is surfaced as `lastKnown` with its `storedAt` and `stale: true`.
 ## 4. Secrets at rest (and what is *not* implemented)
 
 * Scheme: **AES-256-GCM, versioned `vN:` blob** — the same primitives the project already uses for
-  MFA seeds (`packages/youst-auth/src/mfa.mjs`, `docs/SECURITY-MATRIX.md` row 26). No second crypto
+  MFA seeds (`packages/rankmadar-auth/src/mfa.mjs`, `docs/SECURITY-MATRIX.md` row 26). No second crypto
   scheme was invented.
-* Key: `YOUST_INTEGRATIONS_KEY` — base64, exactly 32 bytes. A wrong length is a startup
+* Key: `RANKMADAR_INTEGRATIONS_KEY` — base64, exactly 32 bytes. A wrong length is a startup
   configuration error, not a default.
 * **No key ⇒ no write.** Storing a provider token unencrypted is refused with `ENOKEY` and the route
   answers `409`; there is no "plaintext for development" switch.
@@ -202,7 +202,7 @@ Excluded, each with a reported reason:
 
 **Image extension — implemented, but only from data that exists.** It is emitted when
 `images: true` and the record already stores `og.image` (a string or array; that field is part of the
-record model — see `packages/youst-adapters/src/next.mjs`). Records without `og.image` get no
+record model — see `packages/rankmadar-adapters/src/next.mjs`). Records without `og.image` get no
 `<image:image>` block; nothing is guessed from the body HTML.
 
 **News and video extensions — not implementable today.** The record has no publication date and no
@@ -297,13 +297,13 @@ To run the same code against the real providers, set:
 
 ```bash
 # Search Console
-export YOUST_GSC_SERVICE_ACCOUNT=/path/to/service-account.json   # key added as a Search Console user
+export RANKMADAR_GSC_SERVICE_ACCOUNT=/path/to/service-account.json   # key added as a Search Console user
 # PageSpeed + CrUX (one free API key)
-export YOUST_PSI_API_KEY=…
+export RANKMADAR_PSI_API_KEY=…
 # IndexNow
-export YOUST_INDEXNOW_KEY=$(node -e "console.log(require('crypto').randomBytes(16).toString('hex'))")
+export RANKMADAR_INDEXNOW_KEY=$(node -e "console.log(require('crypto').randomBytes(16).toString('hex'))")
 # Encrypted storage for the per-website secrets
-export YOUST_INTEGRATIONS_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
+export RANKMADAR_INTEGRATIONS_KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")
 ```
 
 and then, from a signed-in session or an API key with the right permissions:

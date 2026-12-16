@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Youst server (M2): REST API v1 + optional static site, fail-closed config.
+ * RankMadar server (M2): REST API v1 + optional static site, fail-closed config.
  *
- *   NODE_ENV=production YOUST_PUBLIC_URL=https://seo.example \
- *   YOUST_ALLOWED_ORIGINS=https://seo.example YOUST_STORAGE=postgres://… \
+ *   NODE_ENV=production RANKMADAR_PUBLIC_URL=https://seo.example \
+ *   RANKMADAR_ALLOWED_ORIGINS=https://seo.example RANKMADAR_STORAGE=postgres://… \
  *   node server/m2.mjs
  */
 import http from 'node:http';
@@ -11,11 +11,11 @@ import path from 'node:path';
 import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
 import { createAdminApi } from './admin.mjs';
-import { openIdentity } from '../packages/youst-auth/src/index.mjs';
-import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
-import { PgRateLimiter } from '../packages/youst-auth/src/pg-rate-limit.mjs';
-import { openStore } from '@youst/store';
-import { editorHtml, editorAsset } from '@youst/editor';
+import { openIdentity } from '../packages/rankmadar-auth/src/index.mjs';
+import { openSqlIdentity } from '../packages/rankmadar-auth/src/sql-identity-repository.mjs';
+import { PgRateLimiter } from '../packages/rankmadar-auth/src/pg-rate-limit.mjs';
+import { openStore } from '@rankmadar/store';
+import { editorHtml, editorAsset } from '@rankmadar/editor';
 import { createIntegrations } from './integrations.mjs';
 
 export async function startServer({ env = process.env } = {}) {
@@ -35,7 +35,7 @@ export async function startServer({ env = process.env } = {}) {
     ? await openSqlIdentity(cfg.storage)
     : await openIdentity(identityDir);
   const store = await openStore(cfg.storageKind === 'postgres' ? cfg.storage : path.resolve(cfg.dataDir, 'seo'),
-    { ensureSchema: env.YOUST_ENSURECHEMA !== '0' });
+    { ensureSchema: envGet('ENSURECHEMA', env) !== '0' });
 
   // PostgreSQL mode must not rely on a process-local limiter
   // A superuser or BYPASSRLS role makes every RLS guarantee meaningless.
@@ -44,7 +44,7 @@ export async function startServer({ env = process.env } = {}) {
     if (role && role.rows.length) {
       const r0 = role.rows[0];
       if (r0.rolsuper || r0.rolbypassrls) {
-        const msg = 'دور القاعدة ' + r0.u + ' هو superuser/BYPASSRLS — RLS غير مُنفَّذ. استخدم youst_runtime.';
+        const msg = 'دور القاعدة ' + r0.u + ' هو superuser/BYPASSRLS — RLS غير مُنفَّذ. استخدم rankmadar_runtime.';
         if (cfg.production) { console.error(msg); process.exit(1); }
         console.warn('[warn] ' + msg);
       }
@@ -56,10 +56,10 @@ export async function startServer({ env = process.env } = {}) {
   // Plugins are opt-in: no directory means no plugin code runs. A broken plugin in
   // an explicit directory is a startup error, never a silent skip.
   let plugins = null;
-  const pluginDirs = String(env.YOUST_PLUGIN_DIRS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const pluginDirs = String(envGet('PLUGIN_DIRS', env) || '').split(',').map((s) => s.trim()).filter(Boolean);
   if (pluginDirs.length) {
-    const { createRegistry, loadPlugin } = await import('../packages/youst-plugin-sdk/src/index.mjs');
-    const allow = String(env.YOUST_PLUGIN_PERMISSIONS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    const { createRegistry, loadPlugin } = await import('../packages/rankmadar-plugin-sdk/src/index.mjs');
+    const allow = String(envGet('PLUGIN_PERMISSIONS', env) || '').split(',').map((s) => s.trim()).filter(Boolean);
     plugins = createRegistry({ allowedPermissions: allow.length ? allow : ['metadata.read'] });
     for (const dir of pluginDirs) {
       try { await loadPlugin({ dir: path.resolve(dir), registry: plugins, allow: allow.length ? allow : ['metadata.read'] }); }
@@ -80,7 +80,7 @@ export async function startServer({ env = process.env } = {}) {
     if (integrations.owns(url.pathname)) return integrations.handle(req, res);
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
     // M9: central multi-site dashboard — inventory API, bulk analysis and the AR/EN UI.
-    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/__youst/admin/') || url.pathname.startsWith('/api/admin')) return admin.handle(req, res);
+    if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/__rankmadar/admin/') || url.pathname.startsWith('/api/admin')) return admin.handle(req, res);
     if (url.pathname === '/healthz') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');
       return res.end(JSON.stringify({ status: 'ok', uptimeSec: Math.round(process.uptime()) }));
@@ -92,15 +92,15 @@ export async function startServer({ env = process.env } = {}) {
     }
     if (url.pathname === '/editor' || url.pathname === '/editor/') {
       // Standalone editor: the page is public, every byte of data behind it is not.
-      const lang = url.searchParams.get('lang') || env.YOUST_EDITOR_LANG || 'ar';
+      const lang = url.searchParams.get('lang') || envGet('EDITOR_LANG', env) || 'ar';
       res.statusCode = 200;
       res.setHeader('content-type', 'text/html; charset=utf-8');
       res.setHeader('cache-control', 'no-store');
       res.setHeader('x-content-type-options', 'nosniff');
-      return res.end(editorHtml({ lang, apiBase: '/api/v1', assetBase: '/__youst/editor' }));
+      return res.end(editorHtml({ lang, apiBase: '/api/v1', assetBase: '/__rankmadar/editor' }));
     }
-    if (url.pathname.startsWith('/__youst/editor/')) {
-      const name = url.pathname.slice('/__youst/editor/'.length);
+    if (url.pathname.startsWith('/__rankmadar/editor/')) {
+      const name = url.pathname.slice('/__rankmadar/editor/'.length);
       try {
         const body = editorAsset(name);
         res.statusCode = 200;
@@ -118,7 +118,7 @@ export async function startServer({ env = process.env } = {}) {
     }
     if (url.pathname === '/') {
       res.statusCode = 200; res.setHeader('content-type', 'application/json');
-      return res.end(JSON.stringify({ service: 'youst', api: '/api/v1', bootstrapped: identity.bootstrapped }));
+      return res.end(JSON.stringify({ service: 'rankmadar', api: '/api/v1', bootstrapped: identity.bootstrapped }));
     }
     res.statusCode = 404; res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'not found' } }));
@@ -130,9 +130,10 @@ export async function startServer({ env = process.env } = {}) {
 }
 
 import { pathToFileURL } from 'node:url';
+import { envGet } from '@rankmadar/brand';
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   startServer().then((s) => {
-    console.log('youst listening on', s.url, '· storage', s.cfg.storageKind, '· production', s.cfg.isProd);
+    console.log('rankmadar listening on', s.url, '· storage', s.cfg.storageKind, '· production', s.cfg.isProd);
     process.on('SIGINT', () => { s.server.close(); s.store.close && s.store.close(); process.exit(0); });
   }).catch((e) => { console.error(e.message); process.exit(1); });
 }

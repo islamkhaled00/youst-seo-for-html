@@ -6,9 +6,9 @@ import { loadWidths, widthOf, verdict, charBudget, MAX_TITLE_PX } from '../lib/t
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 
-const site = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-tw-'));
-fs.mkdirSync(path.join(site, 'youst-data'), { recursive: true });
-fs.writeFileSync(path.join(site, 'youst-data', 'title-width.json'), JSON.stringify({
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-tw-'));
+fs.mkdirSync(path.join(site, 'rankmadar-data'), { recursive: true });
+fs.writeFileSync(path.join(site, 'rankmadar-data', 'title-width.json'), JSON.stringify({
   at: '2026-01-01T00:00:00Z', font: '20px Arial', max: 600,
   pages: {
     '/factories/a/': { px: 420, chars: 48, title: 'short' },
@@ -25,7 +25,7 @@ ok('loadWidths reads the map written by the CLI', () => {
 });
 
 ok('missing site map degrades to "unmeasured", never to "fits"', () => {
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-tw0-'));
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-tw0-'));
   const st = loadWidths(empty);
   const w = widthOf(st, '/factories/x/');
   assert.equal(w.measured, false);

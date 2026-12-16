@@ -1,4 +1,4 @@
-# التركيب — كيف تضيف Youst إلى موقع برمجة خاصة
+# التركيب — كيف تضيف RankMadar إلى موقع برمجة خاصة
 
 ثلاثة أشكال، بنفس المحرك. اختر واحداً:
 
@@ -7,15 +7,15 @@
 ## 1) Next.js — إضافة بناء (بدون تغيير صفحة واحدة)
 
 ```bash
-npm i -D @youst/next        # من هذا المستودع (workspace) حتى يُنشر على npm
+npm i -D @rankmadar/next        # من هذا المستودع (workspace) حتى يُنشر على npm
 ```
 
 `next.config.mjs`:
 
 ```js
-import { withYoust } from '@youst/next';
+import { withRankMadar } from '@rankmadar/next';
 
-export default withYoust({
+export default withRankMadar({
   output: 'export',            // static export
 }, {
   base: 'https://client.example',
@@ -32,25 +32,25 @@ next build
 ```
 
 **مُثبت على Next 15 (`output:'export'`):** خطاف `done` يعمل **قبل** كتابة `out/`،
-فلا يجد ملفات ولا يطبّق شيئاً. لذلك `withYoust` احتياطي فقط والطريق المدعوم هو الأمر بعد البناء:
+فلا يجد ملفات ولا يطبّق شيئاً. لذلك `withRankMadar` احتياطي فقط والطريق المدعوم هو الأمر بعد البناء:
 
 ```bash
-npx youst-next --site out --base https://client.example
+npx rankmadar-next --site out --base https://client.example
 ```
 
 ## 2) أي مولّد (Hugo · 11ty · Jekyll · HTML يدوي · Astro)
 
 ```bash
-npx youst-next --site dist --base https://client.example [--schema] [--overwrite] [--no-sitemap]
+npx rankmadar-next --site dist --base https://client.example [--schema] [--overwrite] [--no-sitemap]
 ```
 
 في GitHub Actions:
 
 ```yaml
 - run: npm ci && npm run build
-- run: npx youst-next --site dist --base ${{ vars.SITE_URL }}
+- run: npx rankmadar-next --site dist --base ${{ vars.SITE_URL }}
 - uses: actions/upload-artifact@v4
-  with: { name: youst-report, path: dist/youst-report.json }
+  with: { name: rankmadar-report, path: dist/rankmadar-report.json }
 ```
 
 ## 3) GitHub App — «إضافة» بلا أي تشغيل عند العميل
@@ -69,7 +69,7 @@ npx youst-next --site dist --base https://client.example [--schema] [--overwrite
 | `link rel=canonical` | `base` + مسار الملف |
 | `og:title/description/type/url` + `twitter:card` | من نفس القيم |
 | `sitemap.xml` | كل `index.html` + `lastmod` من تاريخ الملف |
-| `youst-report.json` | ما تغيّر في كل صفحة |
+| `rankmadar-report.json` | ما تغيّر في كل صفحة |
 
 **لا يفعل:** لا يلمس وسمًا موجودًا (إلا `--overwrite`) · لا يكتب `.bak` (المخرجات تُعاد بناؤها) ·
 لا يعدّل `<body>` · لا يخترع وصفًا من خارج الصفحة.
@@ -81,16 +81,16 @@ npx youst-next --site dist --base https://client.example [--schema] [--overwrite
 | 60 صفحة حقيقية بعد تجريد وسوم SEO (محاكاة تصدير Next خام) | **60/60** تغيّرت · 8 وسوم لكل صفحة · **4.0s** |
 | تشغيل ثانٍ على نفس الملفات | **0** تغييرات (idempotent) |
 | 300 صفحة من موقع محسَّن مسبقاً | **0** تغييرات (لا يعبث بما هو سليم) |
-| الاختبارات | `youst-core` 5 ✓ · `youst-next` 8 ✓ |
+| الاختبارات | `rankmadar-core` 5 ✓ · `rankmadar-next` 8 ✓ |
 
 ---
 
 ## Plugin SDK (M3)
 
-حزمة `@youst/plugin-sdk` تعرّف عقد الإضافة: بيانات (manifest) + معالجات (handlers)، والخطافات ثابتة ومغلقة.
+حزمة `@rankmadar/plugin-sdk` تعرّف عقد الإضافة: بيانات (manifest) + معالجات (handlers)، والخطافات ثابتة ومغلقة.
 
 ```js
-import { definePlugin, createRegistry, loadPlugin } from '@youst/plugin-sdk';
+import { definePlugin, createRegistry, loadPlugin } from '@rankmadar/plugin-sdk';
 
 const registry = createRegistry({ timeoutMs: 2000, maxPlugins: 50 });
 
@@ -120,10 +120,10 @@ const results = await registry.run('metadata:validate', { page: { id: 'p1' } });
 2. **الصلاحيات بلا تفويض:** الإضافة لا تحصل على صلاحية لم يمنحها المضيف (`allowedPermissions`, والافتراضي هو كتالوج محدود).
 3. **الحِمل مجمَّد:** كل معالج يستلم نسخة عميقة مجمَّدة — محاولة التعديل لا تمس حالة المضيف.
 4. **العزل:** إضافة تُرمي استثناءً أو تعلّق ⇒ نتيجة `ok:false` مع `error.code`، وبقية الإضافات والمضيف يكملون العمل (`EPLUGIN_TIMEOUT` عند تجاوز المهلة).
-5. **لا هروب من المسار:** `loadPlugin` يرفض `main` خارج مجلد الإضافة ويقرأ `youst-plugin.json` فقط منه.
+5. **لا هروب من المسار:** `loadPlugin` يرفض `main` خارج مجلد الإضافة ويقرأ `rankmadar-plugin.json` فقط منه.
 6. **الترتيب حتمي:** (`order`, ثم الاسم) — نفس النتيجة في كل تشغيل.
 
-### ملف `youst-plugin.json`
+### ملف `rankmadar-plugin.json`
 
 ```json
 {
@@ -143,13 +143,13 @@ const results = await registry.run('metadata:validate', { page: { id: 'p1' } });
 الإضافات اختيارية تماماً: بلا إعداد لا يُشغَّل أي كود إضافة.
 
 ```bash
-YOUST_PLUGIN_DIRS=/srv/plugins/title-guard,/srv/plugins/link-audit \
-YOUST_PLUGIN_PERMISSIONS=metadata.read,audit.read \
+RANKMADAR_PLUGIN_DIRS=/srv/plugins/title-guard,/srv/plugins/link-audit \
+RANKMADAR_PLUGIN_PERMISSIONS=metadata.read,audit.read \
   node server/m2.mjs
 ```
 
-- **`YOUST_PLUGIN_DIRS`** — قائمة مجلدات؛ كل مجلد فيه `youst-plugin.json` + وحدة المعالجات.
-- **`YOUST_PLUGIN_PERMISSIONS`** — الصلاحيات المسموح بها (القائمة الافتراضية `metadata.read` فقط عند ضبط مجلدات).
+- **`RANKMADAR_PLUGIN_DIRS`** — قائمة مجلدات؛ كل مجلد فيه `rankmadar-plugin.json` + وحدة المعالجات.
+- **`RANKMADAR_PLUGIN_PERMISSIONS`** — الصلاحيات المسموح بها (القائمة الافتراضية `metadata.read` فقط عند ضبط مجلدات).
 - إضافة لا تُحمَّل ⇒ **الخادم لا يبدأ** ويطبع السبب (`plugin "…" refused: …`)، لا تشغيل نصف مسلَّح.
 - عند بدء ناجح: `[plugins] loaded N from M directory(ies)` في السجل.
 
@@ -170,7 +170,7 @@ YOUST_PLUGIN_PERMISSIONS=metadata.read,audit.read \
 
 ## قبول PostgreSQL (M3)
 
-`tests/m3-plugin-pg.test.mjs` يشغّل المضيف الحقيقي بدور `youst_runtime` على جداول حقيقية:
+`tests/m3-plugin-pg.test.mjs` يشغّل المضيف الحقيقي بدور `rankmadar_runtime` على جداول حقيقية:
 
 - **التحميل:** خمس إضافات من خمسة مجلدات تُحمَّل عند البدء.
 - **الاعتراض قبل الحفظ:** إضافة ترتّب أولاً (`order: 1`) ترفض ⇒ **400 `EVALID`** باسمها، وصفر تغيير في السجل،

@@ -2,7 +2,7 @@
 /**
  * WP-B distributed security controls — two independent clients, one database.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=… node scripts/verify-distributed.mjs
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=… node scripts/verify-distributed.mjs
  *
  * Exit 0 pass · 1 fail · 3 not configured / refused.
  */
@@ -15,8 +15,8 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|dist)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|dist)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
@@ -29,15 +29,15 @@ const admin = new Pool({ connectionString: url, max: 1 });
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
 for (const t of ['audit_logs', 'login_attempts', 'sessions', 'password_resets', 'invitations', 'api_keys', 'memberships', 'websites', 'organizations', 'users', 'rate_limits']) {
   await admin.query('TRUNCATE ' + t + ' RESTART IDENTITY CASCADE');
 }
 await admin.query('DELETE FROM security_settings');
 await admin.end();
 
-const { openSqlIdentity } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
-const { PgRateLimiter } = await import(path.join(root, 'packages/youst-auth/src/pg-rate-limit.mjs'));
+const { openSqlIdentity } = await import(path.join(root, 'packages/rankmadar-auth/src/sql-identity-repository.mjs'));
+const { PgRateLimiter } = await import(path.join(root, 'packages/rankmadar-auth/src/pg-rate-limit.mjs'));
 
 const A = await openSqlIdentity(url);
 const B = await openSqlIdentity(url);

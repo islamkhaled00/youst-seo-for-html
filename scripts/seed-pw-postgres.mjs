@@ -3,7 +3,7 @@
  * Seed the real PostgreSQL database used by the browser acceptance suite.
  *
  * tests/browser/pg-persistence.spec.mjs must prove the editor against real PostgreSQL storage,
- * never JSON or SQLite. This script starts the application on `YOUST_PG_URL`, creates the
+ * never JSON or SQLite. This script starts the application on `RANKMADAR_PG_URL`, creates the
  * synthetic account through the real setup route, seeds one website and one analysable page
  * through the same store the server uses, then restarts the server once to prove the seeded
  * record survives a process restart.
@@ -15,23 +15,23 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PG_URL = String(process.env.YOUST_PG_URL || '').trim();
+const PG_URL = String(process.env.RANKMADAR_PG_URL || '').trim();
 const redact = (u) => String(u || '').replace(/:[^:@/]*@/, ':***@');
 
 if (!PG_URL) {
   console.error('');
-  console.error('YOUST_PG_URL is required: the PostgreSQL browser suite never runs against JSON or SQLite.');
-  console.error('  example: YOUST_PG_URL=<postgres url> node scripts/seed-pw-postgres.mjs');
-  console.error('  (the CI "real postgres" job provides this after it creates youst_ci_test)');
+  console.error('RANKMADAR_PG_URL is required: the PostgreSQL browser suite never runs against JSON or SQLite.');
+  console.error('  example: RANKMADAR_PG_URL=<postgres url> node scripts/seed-pw-postgres.mjs');
+  console.error('  (the CI "real postgres" job provides this after it creates rankmadar_ci_test)');
   console.error('');
   process.exit(1);
 }
 if (!/^postgres(ql)?:\/\//i.test(PG_URL)) {
-  console.error('YOUST_PG_URL must be a PostgreSQL connection string (postgres://…); got: ' + redact(PG_URL));
+  console.error('RANKMADAR_PG_URL must be a PostgreSQL connection string (postgres://…); got: ' + redact(PG_URL));
   process.exit(1);
 }
 
-const EMAIL = 'pw@youst.test';
+const EMAIL = 'pw@rankmadar.test';
 const PASS = 'Quartz-Orbit-9n!v';
 const PAGE_ID = 'pw_page';
 const SEEDED_TITLE = 'PET bottles for export';
@@ -40,18 +40,18 @@ const EN = 'The plant ships certified containers to bottlers across Europe every
 // Enough occurrences of the primary keyphrase for a real distribution verdict (not a stub).
 const content = Array.from({ length: 8 }, (_, i) => (i < 6 ? 'PET bottles ' : '') + `Line ${i} — ${EN}`).join('\n\n');
 
-const dataDir = process.env.YOUST_PW_PG_DATA || path.join(root, 'artifacts', 'pw-pg-data');
+const dataDir = process.env.RANKMADAR_PW_PG_DATA || path.join(root, 'artifacts', 'pw-pg-data');
 fs.mkdirSync(dataDir, { recursive: true });
 
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
 const env = {
   ...process.env,
   // The server and this script must agree on both values; the storage is the database itself.
-  YOUST_DATA: dataDir,
-  YOUST_STORAGE: PG_URL,
-  YOUST_IDENTITY: 'postgres',
-  YOUST_PORT: '0',
-  YOUST_HOST: '127.0.0.1',
+  RANKMADAR_DATA: dataDir,
+  RANKMADAR_STORAGE: PG_URL,
+  RANKMADAR_IDENTITY: 'postgres',
+  RANKMADAR_PORT: '0',
+  RANKMADAR_HOST: '127.0.0.1',
   NODE_ENV: 'test',
 };
 
@@ -68,7 +68,7 @@ async function open() {
     });
     for (const c of (res.headers.getSetCookie ? res.headers.getSetCookie() : [])) {
       const kv = c.split(';')[0];
-      if (kv.startsWith('yse_sid=')) session.cookie = kv;
+      if (kv.startsWith('rm_sid=')) session.cookie = kv;
     }
     let json = null;
     try { json = await res.json(); } catch {}
@@ -102,13 +102,13 @@ const setup = await first.call('auth/setup', {
 if (![201, 409].includes(setup.status)) {
   await die(first, 'POST /api/v1/auth/setup returned ' + setup.status + ': '
     + JSON.stringify(setup.json).slice(0, 400)
-    + (setup.status >= 500 ? ' (is the identity schema migrated? run: node packages/youst-auth/src/migrate.mjs --url "$YOUST_PG_URL")' : ''));
+    + (setup.status >= 500 ? ' (is the identity schema migrated? run: node packages/rankmadar-auth/src/migrate.mjs --url "$RANKMADAR_PG_URL")' : ''));
 }
 
 // 2. A real login: the seed writes with the same session shape the editor uses.
 let login = await first.call('auth/login', { method: 'POST', body: { email: EMAIL, password: PASS } });
 if (login.status === 401 && setup.status === 409) {
-  // The database was already claimed by another suite's account (CI shares youst_ci_test between
+  // The database was already claimed by another suite's account (CI shares rankmadar_ci_test between
   // the identity and keyphrase suites). The setup route can only bootstrap an empty database, so
   // the synthetic fixture account is created through the same identity repository — the browser
   // still signs in with the real form; this is fixture data, not a bypass of the login path.

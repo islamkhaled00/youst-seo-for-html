@@ -3,7 +3,7 @@
  * Increment A — PostgresStore.withTenant(): one connection, one transaction,
  * transaction-local tenant context, deny-by-default, no leakage.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=… DATABASE_URL_RUNTIME=… node scripts/verify-store-tenant.mjs
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=… DATABASE_URL_RUNTIME=… node scripts/verify-store-tenant.mjs
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -12,8 +12,8 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|store)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|store)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 
@@ -23,9 +23,9 @@ const admin = new Pool({ connectionString: url, max: 1 });
 await admin.query('DROP TABLE IF EXISTS youst_pages, youst_revisions, youst_meta, youst_schema_versions CASCADE');
 
 // the SEO policies reference websites(org_id) — the identity schema must exist first
-execFileSync('node', ['packages/youst-auth/src/migrate.mjs', '--url', url], { stdio: 'inherit' });
+execFileSync('node', ['packages/rankmadar-auth/src/migrate.mjs', '--url', url], { stdio: 'inherit' });
 
-const { openStore } = await import('../packages/youst-store/src/index.mjs');
+const { openStore } = await import('../packages/rankmadar-store/src/index.mjs');
 const owner = await openStore(url);          // creates the schema
 if (owner.close) await owner.close();
 execFileSync('node', ['scripts/apply-seo-rls.mjs'], { env: Object.assign({}, process.env, { DATABASE_URL: url }), stdio: 'inherit' });

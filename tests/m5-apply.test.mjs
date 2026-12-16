@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * M5/CLI: `youst apply` must write what the resolver resolved from the
+ * M5/CLI: `rankmadar apply` must write what the resolver resolved from the
  * website's own settings — templates, separator, defaults — into real HTML.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { main } from '../packages/youst-cli/src/index.mjs';
+import { main } from '../packages/rankmadar-cli/src/index.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m5-apply-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m5-apply-'));
 const SITE = path.join(W, 'out');
 const STORE = path.join(W, 'data');
 const page = (h1, p) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"></head><body><h1>${h1}</h1><p>${p}</p></body></html>`;
@@ -19,7 +19,7 @@ for (const [url, h1, p] of [['/plain/', 'Plain page', 'A page that never got a t
   fs.mkdirSync(path.join(SITE, url), { recursive: true });
   fs.writeFileSync(path.join(SITE, url, 'index.html'), page(h1, p));
 }
-const dumpPath = STORE + '/youst-seo.json';
+const dumpPath = STORE + '/rankmadar-seo.json';
 const dump = () => JSON.parse(fs.readFileSync(dumpPath, 'utf8'));
 
 try {

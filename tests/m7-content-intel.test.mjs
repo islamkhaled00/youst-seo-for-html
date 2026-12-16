@@ -21,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const MOD = pathToFileURL(path.join(here, '..', 'packages/youst-core/src/lib/content-intel.mjs')).href;
+const MOD = pathToFileURL(path.join(here, '..', 'packages/rankmadar-core/src/lib/content-intel.mjs')).href;
 const ci = await import(MOD);
 
 let n = 0;

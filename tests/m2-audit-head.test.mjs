@@ -3,7 +3,7 @@
  * Security review of the one privileged helper (migration 008):
  * youst_audit_head() must expose the chain head and nothing else.
  *
- *   YOUST_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://youst_runtime… \
+ *   RANKMADAR_TEST_DB=1 DATABASE_URL=postgres://owner… DATABASE_URL_RUNTIME=postgres://rankmadar_runtime… \
  *   node tests/m2-audit-head.test.mjs
  */
 import assert from 'node:assert/strict';
@@ -15,8 +15,8 @@ const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
 {
   const u = new URL(url); const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
-  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.YOUST_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|head)($|_)/i.test(db))) {
-    console.log('REFUSED — needs YOUST_TEST_DB=1 and a disposable database'); process.exit(3);
+  if (!(['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(u.hostname) && process.env.RANKMADAR_TEST_DB === '1' && /(^|_)(test|ci|tmp|scratch|head)($|_)/i.test(db))) {
+    console.log('REFUSED — needs RANKMADAR_TEST_DB=1 and a disposable database'); process.exit(3);
   }
 }
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,8 +24,8 @@ const root = path.resolve(here, '..');
 const runtimeUrl = process.env.DATABASE_URL_RUNTIME;
 if (!runtimeUrl) { console.log('REFUSED — needs DATABASE_URL_RUNTIME (the restricted role)'); process.exit(3); }
 
-execFileSync('node', [path.join(root, 'packages/youst-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
-const { SqlIdentityRepository } = await import(path.join(root, 'packages/youst-auth/src/sql-identity-repository.mjs'));
+execFileSync('node', [path.join(root, 'packages/rankmadar-auth/src/migrate.mjs'), '--url', url], { stdio: 'ignore' });
+const { SqlIdentityRepository } = await import(path.join(root, 'packages/rankmadar-auth/src/sql-identity-repository.mjs'));
 
 const pg = await import('pg');
 const Client = pg.Client || pg.default.Client;
@@ -62,7 +62,7 @@ try {
     assert.equal(r.rows.length, 1, 'exactly one function with that name in the public schema');
     const f = r.rows[0];
     assert.equal(f.prosecdef, true, 'must be SECURITY DEFINER');
-    assert.notEqual(f.owner, 'youst_runtime', 'must never be owned by the runtime role');
+    assert.notEqual(f.owner, 'rankmadar_runtime', 'must never be owned by the runtime role');
     assert.ok(f.rolsuper || f.rolbypassrls, 'the owner must be able to see every row (superuser or BYPASSRLS)');
     assert.equal(f.provolatile, 's', 'must be STABLE — it answers one question and writes nothing');
     assert.equal(f.prokind, 'f', 'a plain SQL function, no procedures');
@@ -129,7 +129,7 @@ try {
   });
 
   await ok('the runtime role has no write path through the function', async () => {
-    const r = await admin.query(`SELECT has_function_privilege('youst_runtime', 'public.youst_audit_head()', 'EXECUTE') AS exec_ok`);
+    const r = await admin.query(`SELECT has_function_privilege('rankmadar_runtime', 'public.youst_audit_head()', 'EXECUTE') AS exec_ok`);
     assert.equal(r.rows[0].exec_ok, true);
     const def = await admin.query(`SELECT pg_get_functiondef(p.oid) AS d FROM pg_proc p WHERE p.proname = 'youst_audit_head' AND p.pronamespace = 'public'::regnamespace`);
     assert.doesNotMatch(def.rows[0].d, /\bLANGUAGE\s+plpgsql/i, 'plain SQL body, no procedural escape hatch');

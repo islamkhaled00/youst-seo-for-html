@@ -10,15 +10,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m4http-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m4http-'));
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { startServer } = await import(pathToFileURL(path.join(root, 'server/m2.mjs')).href);
-const srv = await startServer({ env: { ...process.env, YOUST_DATA: path.join(dir, 'data'), YOUST_PORT: '0', NODE_ENV: 'test' } });
+const srv = await startServer({ env: { ...process.env, RANKMADAR_DATA: path.join(dir, 'data'), RANKMADAR_PORT: '0', NODE_ENV: 'test' } });
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 const PASS = 'Quartz-Orbit-9n!v';
-const EMAIL = 'm4@youst.test';
+const EMAIL = 'm4@rankmadar.test';
 let cookie = '', csrf = '', site = '';
 const post = async (p, body, extra = {}) => {
   const headers = Object.assign({ 'content-type': 'application/json' }, extra);
@@ -26,7 +26,7 @@ const post = async (p, body, extra = {}) => {
   if (cookie) headers.cookie = cookie;
   const res = await fetch(srv.url + '/api/v1/' + p, { method: 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const sc = res.headers.getSetCookie ? res.headers.getSetCookie() : [res.headers.get('set-cookie')].filter(Boolean);
-  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('yse_sid=')) cookie = kv; }
+  for (const c of sc) { const kv = c.split(';')[0]; if (kv.startsWith('rm_sid=')) cookie = kv; }
   let json = null; try { json = await res.json(); } catch {}
   return { status: res.status, json, headers: res.headers };
 };
@@ -47,8 +47,8 @@ try {
     assert.equal(ar.status, 200);
     const html = await ar.text();
     assert.match(html, /<html lang="ar" dir="rtl">/);
-    assert.match(html, /\/__youst\/editor\/editor\.css/);
-    assert.match(html, /\/__youst\/editor\/editor\.js/);
+    assert.match(html, /\/__rankmadar\/editor\/editor\.css/);
+    assert.match(html, /\/__rankmadar\/editor\/editor\.js/);
     assert.doesNotMatch(html, /https?:\/\/(?!127\.0\.0\.1)/, 'no third-party asset may be referenced');
     const en = await (await fetch(srv.url + '/editor?lang=en')).text();
     assert.match(en, /<html lang="en" dir="ltr">/);
@@ -56,14 +56,14 @@ try {
 
   await ok('CSS and JS are served from the package with correct types; nothing else is', async () => {
     for (const [name, type] of [['editor.css', 'text/css'], ['editor.js', 'application/javascript']]) {
-      const r = await fetch(srv.url + '/__youst/editor/' + name);
+      const r = await fetch(srv.url + '/__rankmadar/editor/' + name);
       assert.equal(r.status, 200, name);
       assert.match(r.headers.get('content-type') || '', new RegExp(type));
       assert.equal(r.headers.get('cache-control'), 'no-cache', 'an upgraded editor must not come from a stale cache');
       assert.ok((await r.text()).length > 500, name + ' is not empty');
     }
-    assert.equal((await fetch(srv.url + '/__youst/editor/../src/index.mjs')).status, 404);
-    assert.equal((await fetch(srv.url + '/__youst/editor/nope.js')).status, 404);
+    assert.equal((await fetch(srv.url + '/__rankmadar/editor/../src/index.mjs')).status, 404);
+    assert.equal((await fetch(srv.url + '/__rankmadar/editor/nope.js')).status, 404);
   });
 
   await ok('an anonymous visitor gets no CSRF token; a session gets its own', async () => {

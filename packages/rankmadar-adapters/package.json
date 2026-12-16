@@ -1,0 +1,13 @@
+{
+  "name": "@rankmadar/adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Framework adapters (Next App/Pages Router, Express) for RankMadar resolved metadata",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "dependencies": {
+    "@rankmadar/brand": "^1.0.0"
+  }
+}

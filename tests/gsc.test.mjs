@@ -9,7 +9,7 @@ let n = 0; const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
-const key = { client_email: 'youst@project.iam.gserviceaccount.com', private_key: pem };
+const key = { client_email: 'rankmadar@project.iam.gserviceaccount.com', private_key: pem };
 
 ok('assertion is a three-part JWT with valid RS256 signature', () => {
   const { assertion } = buildAssertion(key);
@@ -43,7 +43,7 @@ ok('a tampered payload no longer verifies', () => {
 });
 
 ok('loadKey accepts a path to a service-account file', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-gsc-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-gsc-'));
   const f = path.join(dir, 'key.json');
   fs.writeFileSync(f, JSON.stringify({ client_email: 'a@b.c', private_key: pem }));
   const k = loadKey(f);

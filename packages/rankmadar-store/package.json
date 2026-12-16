@@ -1,0 +1,40 @@
+{
+  "name": "@rankmadar/store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Persistent, storage-independent SEO metadata repository for RankMadar (JSON/SQLite/Postgres adapters)",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./resolve": "./src/resolve.mjs",
+    "./schema": "./src/schema.mjs",
+    "./migrate": "./src/migrate.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "dependencies": {
+    "@rankmadar/core": "^1.0.0",
+    "@rankmadar/brand": "^1.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/islamkhaled00/youst-seo-for-html.git",
+    "directory": "packages/rankmadar-store"
+  },
+  "keywords": [
+    "seo",
+    "storage",
+    "sqlite",
+    "json",
+    "metadata"
+  ],
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

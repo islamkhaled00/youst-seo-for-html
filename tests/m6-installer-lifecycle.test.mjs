@@ -9,11 +9,11 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { plan, apply, upgrade, rollback, uninstall } from '../packages/youst-installer/src/index.mjs';
+import { plan, apply, upgrade, rollback, uninstall } from '../packages/rankmadar-installer/src/index.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-lifecycle-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-lifecycle-'));
 const APP = path.join(W, 'app');
 fs.mkdirSync(path.join(APP, 'pages'), { recursive: true });
 fs.writeFileSync(path.join(APP, 'package.json'), JSON.stringify({ dependencies: { next: '15.5.0' } }));
@@ -21,8 +21,8 @@ fs.writeFileSync(path.join(APP, 'pages/index.jsx'), 'export default function P()
 fs.writeFileSync(path.join(APP, 'next.config.mjs'), 'export default { trailingSlash: true };\n');
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
-const manifestOf = (root) => JSON.parse(fs.readFileSync(path.join(root, '.youst/manifest.json'), 'utf8'));
-const cfg = () => path.join(APP, '.youst/config.json');   // varies with the language, so an upgrade rewrites it
+const manifestOf = (root) => JSON.parse(fs.readFileSync(path.join(root, '.rankmadar/manifest.json'), 'utf8'));
+const cfg = () => path.join(APP, '.rankmadar/config.json');   // varies with the language, so an upgrade rewrites it
 const read = (p) => fs.readFileSync(p, 'utf8');
 
 try {
@@ -31,7 +31,7 @@ try {
     const res = apply(p, {});
     assert.ok(res);
     const m = manifestOf(APP);
-    const key = '.youst/config.json';
+    const key = '.rankmadar/config.json';
     assert.ok(m.files[key], 'the manifest must record ' + key + ': ' + Object.keys(m.files).join(','));
     assert.equal(m.files[key].sha256, sha(read(cfg())), 'the recorded digest must match the file');
   });
@@ -47,18 +47,18 @@ try {
     assert.ok(replaced, 'the changed file must be in upgraded: ' + JSON.stringify(up.upgraded));
     assert.equal(replaced.reason, 'replaced (backed up)');
 
-    assert.ok(fs.existsSync(path.join(up.backup, '.youst/config.json')), 'the backup must hold the previous file');
-    assert.equal(sha(fs.readFileSync(path.join(up.backup, '.youst/config.json'), 'utf8')), originalDigest, 'the backup must hold the original bytes');
+    assert.ok(fs.existsSync(path.join(up.backup, '.rankmadar/config.json')), 'the backup must hold the previous file');
+    assert.equal(sha(fs.readFileSync(path.join(up.backup, '.rankmadar/config.json'), 'utf8')), originalDigest, 'the backup must hold the original bytes');
     assert.notEqual(read(cfg()), original, 'the live file must actually differ after the upgrade');
   });
 
   await ok('rollback restores the original bytes and repairs the manifest digest', async () => {
     const rb = rollback(APP, {});
-    assert.ok(rb.restored.includes('.youst/config.json'), 'restored: ' + JSON.stringify(rb.restored));
+    assert.ok(rb.restored.includes('.rankmadar/config.json'), 'restored: ' + JSON.stringify(rb.restored));
     assert.equal(read(cfg()), original, 'the file must be byte-identical to the pre-upgrade content');
     assert.equal(sha(read(cfg())), originalDigest);
     const m = manifestOf(APP);
-    assert.equal(m.files['.youst/config.json'].sha256, originalDigest, 'the manifest must describe what is on disk now');
+    assert.equal(m.files['.rankmadar/config.json'].sha256, originalDigest, 'the manifest must describe what is on disk now');
     assert.equal(rb.backup, backupId);
   });
 
@@ -72,7 +72,7 @@ try {
     assert.ok(up.backup || up.upgraded.length || up.kept.length);
     fs.appendFileSync(cfg(), '\n<!-- operator edit after the upgrade -->\n');
     const rb = rollback(APP, {});
-    assert.ok(rb.refused.some((r) => r.path === '.youst/config.json'), 'refused: ' + JSON.stringify(rb.refused));
+    assert.ok(rb.refused.some((r) => r.path === '.rankmadar/config.json'), 'refused: ' + JSON.stringify(rb.refused));
     assert.match(read(cfg()), /operator edit after the upgrade/, 'the operator edit must survive');
   });
 
@@ -80,7 +80,7 @@ try {
     // Clean the dirty file back to the manifest digest, then roll back once more.
     const m = manifestOf(APP);
     fs.writeFileSync(cfg(), read(cfg()).replace(/\n<!-- operator edit after the upgrade -->\n$/, ''));
-    assert.equal(sha(read(cfg())), m.files['.youst/config.json'].sha256);
+    assert.equal(sha(read(cfg())), m.files['.rankmadar/config.json'].sha256);
     const rb = rollback(APP, {});
     assert.ok(rb.restored.length > 0, 'a clean file can be restored');
   });
@@ -88,7 +88,7 @@ try {
   await ok('uninstall removes installer files only, and the app still runs its own source', async () => {
     const res = uninstall(APP, {});
     assert.ok(res);
-    assert.ok(!fs.existsSync(path.join(APP, '.youst/adapters/youst.mjs')));
+    assert.ok(!fs.existsSync(path.join(APP, '.rankmadar/adapters/rankmadar.mjs')));
     assert.ok(fs.existsSync(path.join(APP, 'next.config.mjs')));
     assert.ok(fs.existsSync(path.join(APP, 'pages/index.jsx')));
   });

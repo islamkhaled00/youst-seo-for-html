@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.dirname(here);
-const source = 'E:/_youst_site_out';
+const source = 'E:/_rankmadar_site_out';
 const work = path.join(root, 'reports', '_ovr');
 const site = path.join(work, 'site');
 const overrides = path.join(work, 'seo-overrides.json');

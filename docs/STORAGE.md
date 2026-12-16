@@ -2,17 +2,17 @@
 
 ## 1. الشكل
 
-`youst-seo.json` (أو جدولا `pages`/`revisions` في SQLite) — يعيش **خارج** مخرجات البناء:
+`rankmadar-seo.json` (أو جدولا `pages`/`revisions` في SQLite) — يعيش **خارج** مخرجات البناء:
 
 ```
 project/
 ├─ out/                 ← مخرجات البناء (تُحذف وتُعاد)
-└─ youst-data/
-   ├─ youst-seo.json    ← المصدر الموثوق (لا يُنشر)
-   └─ youst-seo.db      ← بديل SQLite
+└─ rankmadar-data/
+   ├─ rankmadar-seo.json    ← المصدر الموثوق (لا يُنشر)
+   └─ rankmadar-seo.db      ← بديل SQLite
 ```
 
-`.gitignore` يجب أن يضيف `out/` وألا يضيف `youst-data/` (هو الأصل الذي تريد حفظه في Git).
+`.gitignore` يجب أن يضيف `out/` وألا يضيف `rankmadar-data/` (هو الأصل الذي تريد حفظه في Git).
 
 ## 2. السجل
 
@@ -36,8 +36,8 @@ project/
 **لا حذف ولا تعديل**: `rollback` يُنشئ مراجعة جديدة تعيد القيم السابقة.
 
 ```bash
-youst history --store youst-data --page /factories/alpha/
-youst rollback --store youst-data --page /factories/alpha/ --rev r1a2b3c4
+rankmadar history --store rankmadar-data --page /factories/alpha/
+rankmadar rollback --store rankmadar-data --page /factories/alpha/ --rev r1a2b3c4
 ```
 
 ## 4. التقادم (Staleness)
@@ -65,7 +65,7 @@ youst rollback --store youst-data --page /factories/alpha/ --rev r1a2b3c4
 - الكتابة الذرّية: ملف مؤقت + `rename` (نفس الحجم).
 - لا يُقرأ من المخزن إلا ما كُتب عبر الواجهة (لا تنفيذ تعبيرات).
 - المخزن لا يُخدَم ضمن الموقع: `apply` يكتب في `out/` فقط، والمخزن في مجلد آخر.
-- `youst export` يُنتج نسخة JSON كاملة للنسخ الاحتياطي.
+- `rankmadar export` يُنتج نسخة JSON كاملة للنسخ الاحتياطي.
 
 ## 7. القيود الحالية
 

@@ -1,22 +1,22 @@
 #!/usr/bin/env node
 /**
- * build-products.mjs — generate one page per product authored in the Youst panel.
+ * build-products.mjs — generate one page per product authored in the RankMadar panel.
  *
- * Source of truth: <site>/youst-data/products.json  ({ "/factories/<slug>/": [ {id,name,title,desc,keyphrase,slug} ] })
+ * Source of truth: <site>/rankmadar-data/products.json  ({ "/factories/<slug>/": [ {id,name,title,desc,keyphrase,slug} ] })
  * Output:          <site>/products/<slug>/index.html  (site chrome reused from the company page)
  *                  + link injected into the company page product card
  *                  + <site>/sitemaps/products.xml and an entry in <site>/sitemap.xml
  *
  * Only products whose description has >= MIN_WORDS words are published (thin pages are skipped, not faked).
  *
- * Usage: node cli/build-products.mjs --site E:/_youst_site_out [--dry-run] [--min-words 120] [--only /factories/x/]
+ * Usage: node cli/build-products.mjs --site E:/_rankmadar_site_out [--dry-run] [--min-words 120] [--only /factories/x/]
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const args = process.argv.slice(2);
 const argOf = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
-const SITE = path.resolve(argOf('--site', 'E:/_youst_site_out'));
+const SITE = path.resolve(argOf('--site', 'E:/_rankmadar_site_out'));
 const DRY = args.includes('--dry-run');
 const MIN_WORDS = Number(argOf('--min-words', '120'));
 const ONLY = argOf('--only', '');
@@ -31,7 +31,7 @@ const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const stripTags = (s) => String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 
-const prodsFile = path.join(SITE, 'youst-data', 'products.json');
+const prodsFile = path.join(SITE, 'rankmadar-data', 'products.json');
 if (!fs.existsSync(prodsFile)) { console.error('no products.json at ' + prodsFile); process.exit(1); }
 const DB = JSON.parse(fs.readFileSync(prodsFile, 'utf8'));
 

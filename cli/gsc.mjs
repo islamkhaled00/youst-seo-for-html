@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * youst gsc — what Google actually did with the pages.
+ * rankmadar gsc — what Google actually did with the pages.
  *
  *   node cli/gsc.mjs --key key.json --property https://madeinegyptgate.com/ --inspect 25
  *   node cli/gsc.mjs --key key.json --property sc-domain:example.com --sitemaps
@@ -36,7 +36,7 @@ if (LIMIT) {
     (function walk(dir) {
       for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
         if (files.length >= LIMIT) return;
-        if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__youst|youst-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
+        if (e.isDirectory()) { if (!/^(assets|img|media|fonts|data|_seo|__rankmadar|rankmadar-data|downloads)$/i.test(e.name) && !e.name.startsWith('.')) walk(path.join(dir, e.name)); continue; }
         if (/^index\.html?$/i.test(e.name) && /factories/i.test(dir)) { files.push(path.join(dir, e.name)); if (files.length >= LIMIT) return; }
       }
     })(path.resolve(SITE));

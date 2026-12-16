@@ -18,7 +18,7 @@ function walk(dir, acc = []) {
   return acc;
 }
 
-const root = 'E:/_youst_site_out';
+const root = 'E:/_rankmadar_site_out';
 const all = walk(root);
 const fac = all.filter((f) => f.full.replace(/\\/g, '/').includes('/factories/'));
 console.log('total html:', all.length, '| factories:', fac.length);

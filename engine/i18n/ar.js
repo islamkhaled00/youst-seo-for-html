@@ -1,2 +1,2 @@
-// Shim → packages/youst-core/src/engine/i18n/ar.js
-module.exports = require('../../packages/youst-core/src/engine/i18n/ar.js');
+// Shim → packages/rankmadar-core/src/engine/i18n/ar.js
+module.exports = require('../../packages/rankmadar-core/src/engine/i18n/ar.js');

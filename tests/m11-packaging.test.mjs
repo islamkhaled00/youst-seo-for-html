@@ -23,7 +23,7 @@ import { verifyInstall, stripRust } from '../tools/release/verify-install.mjs';
 import { npmTry } from '../tools/release/npm.mjs';
 import { readTarball } from '../tools/release/tar.mjs';
 
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m11-packaging-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m11-packaging-'));
 const REPO_ROOT = path.resolve(REPO);
 const outsideRepo = (p) => !(path.resolve(p) === REPO_ROOT || path.resolve(p).startsWith(REPO_ROOT + path.sep));
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
@@ -38,7 +38,7 @@ async function step(name, fn) {
   } catch (e) {
     results.push({ name, ok: false, error: e });
     console.log('  ✗ ' + name + ' — ' + (e && e.message ? e.message.split('\n')[0] : e));
-    if (process.env.YOUST_TEST_VERBOSE) console.log(e.stack);
+    if (process.env.RANKMADAR_TEST_VERBOSE) console.log(e.stack);
   }
 }
 
@@ -52,7 +52,7 @@ const DIST1 = path.join(W, 'dist');
 const DIST2 = path.join(W, 'dist-again');
 const MANIFEST = path.join(W, 'MANIFEST.json');
 const CHECKSUMS = path.join(W, 'CHECKSUMS.txt');
-const REPO_WASM = path.join(REPO_ROOT, 'packages', 'youst-core', 'wasm', 'youst_keyphrase_distribution.wasm');
+const REPO_WASM = path.join(REPO_ROOT, 'packages', 'rankmadar-core', 'wasm', 'rankmadar_keyphrase_distribution.wasm');
 
 let built = null;
 let again = null;
@@ -101,7 +101,7 @@ await step('CHECKSUMS.txt is sha256sum-compatible and verifies', () => {
 await step('the shipped WASM artifact is inside the tarballs, byte-identical to the committed one', () => {
   const repoWasm = fs.readFileSync(REPO_WASM);
   const repoSha = sha256(repoWasm);
-  const core = built.manifest.artifacts.find((a) => a.name === '@youst/core');
+  const core = built.manifest.artifacts.find((a) => a.name === '@rankmadar/core');
   const root = built.manifest.artifacts.find((a) => a.scope === 'root');
   for (const a of [core, root]) {
     assert.ok(a, 'missing artifact ' + (a && a.name));
@@ -110,7 +110,7 @@ await step('the shipped WASM artifact is inside the tarballs, byte-identical to 
     assert.equal(a.wasm.bytes, repoWasm.length, a.file + ': wasm size differs from the committed artifact');
     assert.ok(a.wasm.bytes > 100000, a.file + ': the wasm artifact is too small to be real');
   }
-  assert.deepEqual(built.manifest.verification.tarballs.wasm.presentIn.sort(), ['@youst/core', 'youst-seo-for-html']);
+  assert.deepEqual(built.manifest.verification.tarballs.wasm.presentIn.sort(), ['@rankmadar/core', 'rankmadar']);
 });
 
 await step('no tarball ships a yoastseo path, and no install-time script needs the Rust toolchain', () => {
@@ -165,7 +165,7 @@ await step('the root source bundle is exactly the tracked tree at its commit —
     assert.ok(!inside.includes(excluded), excluded + ' is inside the source bundle — its digest would depend on itself');
   }
   assert.ok(!inside.some((p) => p.startsWith('node_modules/') || p.includes('/node_modules/')), 'the source bundle carries node_modules');
-  assert.ok(inside.some((p) => p.endsWith('youst_keyphrase_distribution.wasm')), 'the source bundle lost the wasm artifact');
+  assert.ok(inside.some((p) => p.endsWith('rankmadar_keyphrase_distribution.wasm')), 'the source bundle lost the wasm artifact');
 });
 
 await step('the cross-platform claim is backed by a pinned line-ending rule for every extension that ships', () => {
@@ -212,12 +212,12 @@ await step('no shipped tarball carries CRLF inside a text entry (an artifact mus
 });
 
 await step('a tarball with the wasm loader and no artifact is refused by the verifier', () => {
-  const coreTarball = path.resolve(path.dirname(MANIFEST), built.manifest.artifacts.find((a) => a.name === '@youst/core').path);
+  const coreTarball = path.resolve(path.dirname(MANIFEST), built.manifest.artifacts.find((a) => a.name === '@rankmadar/core').path);
   const broken = path.join(W, 'negative', 'no-wasm');
   fs.mkdirSync(broken, { recursive: true });
   const tar = readTarball(coreTarball);
   for (const entry of tar.entries) {
-    if (entry.type !== 'file' || /youst_keyphrase_distribution\.wasm$/.test(entry.path)) continue;
+    if (entry.type !== 'file' || /rankmadar_keyphrase_distribution\.wasm$/.test(entry.path)) continue;
     const target = path.join(broken, entry.path.replace(/^package\//, ''));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, tar.read(entry.path));
@@ -227,7 +227,7 @@ await step('a tarball with the wasm loader and no artifact is refused by the ver
   const packed = npmTry(['pack', '--json', '--pack-destination', out.split(path.sep).join('/')], { cwd: broken });
   assert.equal(packed.status, 0, 'the wasm-less fixture could not be packed: ' + packed.stderr.slice(-400));
   const file = path.join(out, JSON.parse(packed.stdout)[0].filename);
-  const check = verifyTarball(file, { expectWasm: 'package/wasm/youst_keyphrase_distribution.wasm' });
+  const check = verifyTarball(file, { expectWasm: 'package/wasm/rankmadar_keyphrase_distribution.wasm' });
   assert.equal(check.ok, false, 'the verifier accepted a tarball without the wasm artifact');
   assert.ok(check.problems.some((p) => /wasm/i.test(p)), 'the refusal does not name the wasm: ' + check.problems.join(' | '));
   assert.equal(check.wasm, null, 'the verifier claims a wasm artifact that is not there');
@@ -236,7 +236,7 @@ await step('a tarball with the wasm loader and no artifact is refused by the ver
 await step('a tarball that ships a yoastseo directory is refused by the verifier', () => {
   const fixture = path.join(W, 'negative', 'with-yoastseo');
   fs.mkdirSync(path.join(fixture, 'src'), { recursive: true });
-  fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify({ name: '@youst/fake', version: '1.0.0', type: 'module', exports: { '.': './src/index.mjs' } }, null, 2));
+  fs.writeFileSync(path.join(fixture, 'package.json'), JSON.stringify({ name: '@rankmadar/fake', version: '1.0.0', type: 'module', exports: { '.': './src/index.mjs' } }, null, 2));
   fs.writeFileSync(path.join(fixture, 'src', 'index.mjs'), 'export const ok = true;\n');
   fs.mkdirSync(path.join(fixture, 'node_modules', 'yoastseo'), { recursive: true });
   fs.writeFileSync(path.join(fixture, 'node_modules', 'yoastseo', 'index.js'), 'module.exports = {};\n');
@@ -279,7 +279,7 @@ await step('the installed copy proves: analyzer runs, wasm present, yoastseo abs
     'npm install of the workspace tarballs exits 0',
     'node_modules/yoastseo does not exist',
     'package-lock.json does not mention yoastseo',
-    'the WASM artifact is installed at @youst/core/wasm',
+    'the WASM artifact is installed at @rankmadar/core/wasm',
     'installed WASM sha256 matches the committed artifact',
     'no cargo/rustc is resolvable in the environment the analyzer runs in',
     'the packaged analyzer runs with cargo/rustc removed from PATH',
@@ -291,7 +291,7 @@ await step('the installed copy proves: analyzer runs, wasm present, yoastseo abs
     'the installer applies from the installed copy',
     'the SDK registers a plugin and runs its hook',
     'the integrations vault encrypts and decrypts a secret from the installed copy',
-    'the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @youst/core)',
+    'the GitHub PR metadata proposal rewrites a page from the installed copy (patch.js through @rankmadar/core)',
     'no shipped package fails to load from the installed copy (no monorepo-relative imports)',
     'the editor serves its page and assets from the installed copy',
     'the release verifier refuses a tarball with the wasm loader and no artifact',

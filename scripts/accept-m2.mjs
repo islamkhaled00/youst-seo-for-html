@@ -13,13 +13,13 @@ import path from 'node:path';
 import http from 'node:http';
 import { startServer } from '../server/m2.mjs';
 
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-m2-accept-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m2-accept-'));
 const DATA = path.join(W, 'data');
 const results = [];
 const ok = (name, cond, detail = '') => { results.push({ name, ok: !!cond }); console.log((cond ? '✓ ' : '✗ ') + name + (detail ? ' — ' + detail : '')); };
 const PASS = 'Deploy-Accept-Goal-2026';
 
-const env = { ...process.env, YOUST_DATA: DATA, YOUST_PORT: '0', NODE_ENV: 'test' };
+const env = { ...process.env, RANKMADAR_DATA: DATA, RANKMADAR_PORT: '0', NODE_ENV: 'test' };
 let srv = await startServer({ env });
 let base = srv.url;
 
@@ -35,7 +35,7 @@ function req(method, p, { body, cookie = '', csrf = '', key } = {}) {
       let b = '';
       res.on('data', (c) => (b += c));
       res.on('end', () => {
-        const setc = [].concat(res.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('yse_sid=')) || '';
+        const setc = [].concat(res.headers['set-cookie'] || []).map((c) => c.split(';')[0]).find((c) => c.startsWith('rm_sid=')) || '';
         let j = null; try { j = JSON.parse(b); } catch {}
         resolve({ status: res.statusCode, json: j, cookie: setc });
       });

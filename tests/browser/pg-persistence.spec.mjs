@@ -7,7 +7,7 @@
  * analysis reaching the DOM, save, a full page reload, a restore through the revision panel, and
  * a stale save that the server rejects with 409 while the browser shows the conflict notice.
  *
- * Storage is whatever YOUST_PG_URL points at. There is no JSON or SQLite fallback and no mocked
+ * Storage is whatever RANKMADAR_PG_URL points at. There is no JSON or SQLite fallback and no mocked
  * analysis response: the seed script fails loudly without a database, and the assertions read
  * the rendered DOM, the HTTP API and the PostgreSQL rows themselves.
  *
@@ -19,14 +19,14 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const PG_URL = String(process.env.YOUST_PG_URL || '').trim();
+const PG_URL = String(process.env.RANKMADAR_PG_URL || '').trim();
 if (!PG_URL) {
-  throw new Error('YOUST_PG_URL is required: this suite only runs against real PostgreSQL storage.\n'
-    + '  YOUST_PG_URL=<postgres url> npx playwright test tests/browser/pg-persistence.spec.mjs\n'
+  throw new Error('RANKMADAR_PG_URL is required: this suite only runs against real PostgreSQL storage.\n'
+    + '  RANKMADAR_PG_URL=<postgres url> npx playwright test tests/browser/pg-persistence.spec.mjs\n'
     + 'The JSON/SQLite browser suite is the default project; this one never substitutes a file for a database.');
 }
 
-const EMAIL = 'pw@youst.test';
+const EMAIL = 'pw@rankmadar.test';
 const PASS = 'Quartz-Orbit-9n!v';
 const PAGE_ID = 'pw_page';
 const SEEDED_TITLE = 'PET bottles for export';

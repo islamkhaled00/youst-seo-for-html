@@ -7,11 +7,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectProject, plan, apply, upgrade, rollback, uninstall } from '../packages/youst-installer/src/index.mjs';
+import { detectProject, plan, apply, upgrade, rollback, uninstall } from '../packages/rankmadar-installer/src/index.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-inst-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-inst-'));
 const mk = (name, files) => {
   const dir = path.join(W, name);
   for (const [rel, body] of Object.entries(files)) {
@@ -61,39 +61,39 @@ try {
     const before = fs.readFileSync(path.join(NEXT_APP, 'next.config.mjs'), 'utf8');
     const p = plan({ root: NEXT_APP, baseUrl: 'https://client.test', siteName: 'Client', lang: 'ar' });
     apply(p, {});
-    assert.ok(fs.existsSync(path.join(NEXT_APP, '.youst/adapters/youst.mjs')));
-    assert.ok(fs.existsSync(path.join(NEXT_APP, '.youst/adapters/next-app.mjs')));
-    assert.ok(fs.existsSync(path.join(NEXT_APP, '.youst/INTEGRATION.md')));
+    assert.ok(fs.existsSync(path.join(NEXT_APP, '.rankmadar/adapters/rankmadar.mjs')));
+    assert.ok(fs.existsSync(path.join(NEXT_APP, '.rankmadar/adapters/next-app.mjs')));
+    assert.ok(fs.existsSync(path.join(NEXT_APP, '.rankmadar/INTEGRATION.md')));
     assert.equal(fs.readFileSync(path.join(NEXT_APP, 'next.config.mjs'), 'utf8'), before, 'next.config must be byte-identical');
     assert.equal(fs.readFileSync(path.join(NEXT_APP, 'app/page.jsx'), 'utf8'), 'export default function P() { return <main>home</main>; }\n');
   });
 
   await ok('the generated source names the environment and the website, not a secret', async () => {
-    const src = fs.readFileSync(path.join(NEXT_APP, '.youst/adapters/youst.mjs'), 'utf8');
+    const src = fs.readFileSync(path.join(NEXT_APP, '.rankmadar/adapters/rankmadar.mjs'), 'utf8');
     assert.match(src, /createMetadataSource/);
-    assert.match(src, /YOUST_WEBSITE/);
-    assert.match(src, /YOUST_CACHE_TTL_MS/);
+    assert.match(src, /RANKMADAR_WEBSITE/);
+    assert.match(src, /RANKMADAR_CACHE_TTL_MS/);
     assert.doesNotMatch(src, /password|secret\s*=\s*["'][^"']+/i, 'no secrets in generated code');
-    const doc = fs.readFileSync(path.join(NEXT_APP, '.youst/INTEGRATION.md'), 'utf8');
-    assert.match(doc, /YOUST_REVALIDATE_SECRET/);
+    const doc = fs.readFileSync(path.join(NEXT_APP, '.rankmadar/INTEGRATION.md'), 'utf8');
+    assert.match(doc, /RANKMADAR_REVALIDATE_SECRET/);
     assert.match(doc, /ملاحظات|Notes/, 'the instructions carry both languages');
   });
 
   await ok('re-running the installer is idempotent', async () => {
-    const first = fs.readFileSync(path.join(NEXT_APP, '.youst/adapters/youst.mjs'), 'utf8');
+    const first = fs.readFileSync(path.join(NEXT_APP, '.rankmadar/adapters/rankmadar.mjs'), 'utf8');
     apply(plan({ root: NEXT_APP, baseUrl: 'https://client.test', siteName: 'Client', lang: 'ar' }), {});
-    assert.equal(fs.readFileSync(path.join(NEXT_APP, '.youst/adapters/youst.mjs'), 'utf8'), first);
-    const manifest = JSON.parse(fs.readFileSync(path.join(NEXT_APP, '.youst/manifest.json'), 'utf8'));
+    assert.equal(fs.readFileSync(path.join(NEXT_APP, '.rankmadar/adapters/rankmadar.mjs'), 'utf8'), first);
+    const manifest = JSON.parse(fs.readFileSync(path.join(NEXT_APP, '.rankmadar/manifest.json'), 'utf8'));
     assert.ok(Object.keys(manifest.files).length > 0);
   });
 
   await ok('an operator edit survives upgrade (rollback when a backup exists)', async () => {
-    const file = path.join(NEXT_APP, '.youst/INTEGRATION.md');
+    const file = path.join(NEXT_APP, '.rankmadar/INTEGRATION.md');
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8') + '\n<!-- operator note -->\n');
     const up = upgrade(plan({ root: NEXT_APP, baseUrl: 'https://client.test', siteName: 'Client', lang: 'ar' }), {});
     assert.ok(up);
     assert.match(fs.readFileSync(file, 'utf8'), /operator note/, 'upgrade must not clobber an edited file blindly');
-    const backups = path.join(NEXT_APP, '.youst/backups');
+    const backups = path.join(NEXT_APP, '.rankmadar/backups');
     if (fs.existsSync(backups) && fs.readdirSync(backups).length) {
       const rb = rollback(NEXT_APP, {});
       assert.ok(rb);
@@ -105,7 +105,7 @@ try {
   await ok('uninstall removes only installer files', async () => {
     const res = uninstall(NEXT_APP, {});
     assert.ok(res);
-    assert.ok(!fs.existsSync(path.join(NEXT_APP, '.youst/adapters/youst.mjs')));
+    assert.ok(!fs.existsSync(path.join(NEXT_APP, '.rankmadar/adapters/rankmadar.mjs')));
     assert.ok(fs.existsSync(path.join(NEXT_APP, 'next.config.mjs')), 'the operator config must survive');
     assert.ok(fs.existsSync(path.join(NEXT_APP, 'app/page.jsx')), 'the operator source must survive');
   });

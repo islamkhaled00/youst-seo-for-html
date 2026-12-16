@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyzeIndependent } from '@youst/core';
-import { loadDistributionWasm } from '../packages/youst-core/src/lib/keyphrase-distribution-wasm.mjs';
+import { analyzeIndependent } from '@rankmadar/core';
+import { loadDistributionWasm } from '../packages/rankmadar-core/src/lib/keyphrase-distribution-wasm.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 process.chdir(root);
@@ -29,7 +29,7 @@ const OPTIONS = {
   lang: 'en',
 };
 
-const instance = await loadDistributionWasm(path.join(root, 'packages/youst-core/wasm/youst_keyphrase_distribution.wasm'));
+const instance = await loadDistributionWasm(path.join(root, 'packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm'));
 
 await ok('the artifact loads once and exposes the boundary', async () => {
   assert.ok(instance.exports.youst_assess);

@@ -7,7 +7,7 @@
  * Exit 0 pass · 1 fail · 3 not configured.
  */
 import assert from 'node:assert/strict';
-import { openSqlIdentity } from '../packages/youst-auth/src/sql-identity-repository.mjs';
+import { openSqlIdentity } from '../packages/rankmadar-auth/src/sql-identity-repository.mjs';
 
 const url = process.env.DATABASE_URL;
 if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
@@ -20,9 +20,9 @@ if (!url) { console.log('SKIPPED — no DATABASE_URL'); process.exit(3); }
   const db = decodeURIComponent(u.pathname.replace(/^\//, ''));
   const local = ['127.0.0.1', 'localhost', '::1', 'postgres', 'db'].includes(host);
   const disposable = /(^|_)(test|ci|tmp|scratch)($|_)/i.test(db) || db === 'postgres';
-  const authorised = process.env.YOUST_TEST_DB === '1';
+  const authorised = process.env.RANKMADAR_TEST_DB === '1';
   if (!(local && disposable && authorised)) {
-    console.log('REFUSED — destructive suite needs YOUST_TEST_DB=1, a local host and a disposable database name (got ' + host + '/' + db + ')');
+    console.log('REFUSED — destructive suite needs RANKMADAR_TEST_DB=1, a local host and a disposable database name (got ' + host + '/' + db + ')');
     process.exit(3);
   }
 }

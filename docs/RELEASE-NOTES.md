@@ -7,12 +7,12 @@
 - القوالب تُتحقَّق (عناصر نائبة معروفة فقط) وتُطبَّق بالترتيب الصحيح؛ قالب يُنتج فراغاً يسقط للافتراضي بدل أن يهزمه.
 - واجهة إعدادات كاملة داخل المحرّر (عربي/إنجليزي، RTL/LTR، معاينة حيّة، منتقي متغيرات، قراءة فقط بلا `website.manage`).
 - `POST /websites/:wid/settings/preview` للمعاينة الحيّة بنفس المحلّل (لا يكتب)، و`sep` إعداد مخزَّن.
-- `youst apply` يقرأ إعدادات كل موقع على حدة ويطبّقها في HTML الفعلي (JSON + PostgreSQL بموقعين).
+- `rankmadar apply` يقرأ إعدادات كل موقع على حدة ويطبّقها في HTML الفعلي (JSON + PostgreSQL بموقعين).
 - `test:m5-settings` 12/12 · `test:m5-apply` 6/6 · العقد 48/48.
 
-## M4 — المحرّر المدمج (`@youst/editor`)
+## M4 — المحرّر المدمج (`@rankmadar/editor`)
 
-- حزمة محرّر مستقلة (HTML/CSS/JS بلا إطار عمل ولا CDN) تُقدَّم من المضيف على `/editor`، ويكتبها المثبِّت في `.youst/editor*`.
+- حزمة محرّر مستقلة (HTML/CSS/JS بلا إطار عمل ولا CDN) تُقدَّم من المضيف على `/editor`، ويكتبها المثبِّت في `.rankmadar/editor*`.
 - تحليل مباشر من المحرك عبر `POST /analysis` (تأخير 400ms، إلغاء الطلبات القديمة، لا تُكتب بيانات).
 - درجات SEO/قابلية القراءة، فحوص مفصّلة بمؤشرات أخضر/برتقالي/أحمر/معلوماتي، توصيات، طبقة عربية.
 - معاينة مقتطف سطح مكتب/جوال، عدّادات طول، حفظ مع مؤشر تغييرات، تاريخ مراجعات، استعادة بتأكيد.
@@ -22,23 +22,23 @@
 
 ## M3 — Universal Installer + Plugin SDK (branch `m3-installer`)
 
-**المثبِّت (`@youst/installer`)**
+**المثبِّت (`@rankmadar/installer`)**
 - كشف المشروع بدليل: WordPress · Next.js · موقع ثابت · عام.
 - خطة معلنة قبل أي كتابة (`--dry-run` افتراضي)، وتطبيق **إضافي فقط** داخل المشروع.
 - `--apply` · `--upgrade` (يعيد كتابة غير المعدَّل فقط، بنسخة احتياطية) · `--rollback` · `--uninstall` / `--purge`.
-- `.youst/manifest.json` ببصمات SHA-256 لكل ملف كتبه المثبِّت — أساس الترقية والتراجع والإزالة الآمنة.
+- `.rankmadar/manifest.json` ببصمات SHA-256 لكل ملف كتبه المثبِّت — أساس الترقية والتراجع والإزالة الآمنة.
 - `--lang ar|en` · فشل واضح عند غياب `--base` في وضع غير تفاعلي.
 - لا شبكة، لا قاعدة بيانات، لا لمس لملف قائم، ولا كتابة خارج جذر المشروع.
 
-**SDK (`@youst/plugin-sdk`)**
-- `youst-plugin.json` صارم: اسم/إصدار semver/`main`/خطافات من كتالوج مغلق/صلاحيات من كتالوج محدود.
+**SDK (`@rankmadar/plugin-sdk`)**
+- `rankmadar-plugin.json` صارم: اسم/إصدار semver/`main`/خطافات من كتالوج مغلق/صلاحيات من كتالوج محدود.
 - حِمل مجمَّد لكل معالج · ترتيب حتمي (`order`, ثم الاسم) · عزل كامل (رمي/تعليق ⇒ نتيجة، لا استثناء).
 - `metadata:validate` مربوط بالمضيف: رفض ⇒ **400 قبل أي كتابة** (لا نسخة، لا إصدار).
-- `YOUST_PLUGIN_DIRS` / `YOUST_PLUGIN_PERMISSIONS` اختيارية؛ إضافة معطوبة أو تطلب صلاحية غير ممنوحة ⇒ **لا يبدأ الخادم**.
+- `RANKMADAR_PLUGIN_DIRS` / `RANKMADAR_PLUGIN_PERMISSIONS` اختيارية؛ إضافة معطوبة أو تطلب صلاحية غير ممنوحة ⇒ **لا يبدأ الخادم**.
 - الإضافة لا تستلم اتصال قاعدة بيانات ولا مستودعاً — بيانات فقط، والمضيف يكتب.
 
 **الأدلة (CI)**
-- `test:m3-installer` 15/15 · `test:m3-sdk` 10/10 · `test:m3-host` 5/5 (JSON host) · `test:m3-plugin-pg` 5/5 (PostgreSQL + `youst_runtime`) · `test:m3-e2e` 12/12 (حزم محزومة مثبَّتة في مشاريع نظيفة) · `test:m3-install-pg` 3/3.
+- `test:m3-installer` 15/15 · `test:m3-sdk` 10/10 · `test:m3-host` 5/5 (JSON host) · `test:m3-plugin-pg` 5/5 (PostgreSQL + `rankmadar_runtime`) · `test:m3-e2e` 12/12 (حزم محزومة مثبَّتة في مشاريع نظيفة) · `test:m3-install-pg` 3/3.
 
 ## M2.1 — Release candidates
 
@@ -59,7 +59,7 @@
 
 ## Keyphrase Distribution — VERIFIED (independent Rust/WASM)
 
-The verdict shown in the editor is produced by `rust/keyphrase-distribution-rs` through WebAssembly,
+The verdict shown in the editor is produced by `rust/rankmadar-keyphrase-distribution` through WebAssembly,
 not by the legacy analyzer. Evidence, all executed:
 
 | gate | result |

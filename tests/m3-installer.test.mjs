@@ -8,11 +8,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { main, plan, apply, detectProject } from '../packages/youst-installer/src/index.mjs';
+import { main, plan, apply, detectProject } from '../packages/rankmadar-installer/src/index.mjs';
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
-const W = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-inst-'));
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-inst-'));
 const mk = (name) => { const p = path.join(W, name); fs.mkdirSync(p, { recursive: true }); return p; };
 const snapshot = (dir) => {
   const out = [];
@@ -83,16 +83,16 @@ await ok('the CLI is dry-run by default: exit 0 and zero writes', async () => {
   const before = snapshot(WP);
   assert.equal(await main(['--root', WP, '--base', 'https://client.test', '--name', 'Client']), 0);
   assert.deepEqual(snapshot(WP), before);
-  assert.equal(fs.existsSync(path.join(WP, '.youst')), false);
+  assert.equal(fs.existsSync(path.join(WP, '.rankmadar')), false);
 });
 
 await ok('--apply writes the additive files and reports exactly what it wrote', async () => {
   const code = await main(['--root', WP, '--base', 'https://client.test', '--name', 'Client', '--apply']);
   assert.equal(code, 0);
-  const cfg = JSON.parse(fs.readFileSync(path.join(WP, '.youst', 'config.json'), 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync(path.join(WP, '.rankmadar', 'config.json'), 'utf8'));
   assert.equal(cfg.baseUrl, 'https://client.test');
   assert.equal(cfg.kind, 'wordpress');
-  const plugin = fs.readFileSync(path.join(WP, 'wp-content', 'mu-plugins', 'youst-seo', 'youst-seo.php'), 'utf8');
+  const plugin = fs.readFileSync(path.join(WP, 'wp-content', 'mu-plugins', 'rankmadar', 'rankmadar.php'), 'utf8');
   assert.ok(plugin.startsWith('<?php'), 'the mu-plugin must open with a PHP tag');
   assert.ok(plugin.includes("add_action('wp_enqueue_scripts'"), 'the engine is enqueued from a hook');
   assert.ok(plugin.includes('file_exists('), 'the engine tag is skipped when the bundle is absent');
@@ -100,7 +100,7 @@ await ok('--apply writes the additive files and reports exactly what it wrote', 
 });
 
 await ok('the generated mu-plugin passes php -l', async () => {
-  const file = path.join(WP, 'wp-content', 'mu-plugins', 'youst-seo', 'youst-seo.php');
+  const file = path.join(WP, 'wp-content', 'mu-plugins', 'rankmadar', 'rankmadar.php');
   let phpRan = false;
   try { execFileSync('php', ['-l', file], { stdio: 'pipe' }); phpRan = true; }
   catch (e) {
@@ -122,7 +122,7 @@ await ok('a second apply is a no-op: nothing rewritten, nothing refused', async 
 });
 
 await ok('an existing file with different content is refused, never silently replaced', async () => {
-  const cfgPath = path.join(WP, '.youst', 'config.json');
+  const cfgPath = path.join(WP, '.rankmadar', 'config.json');
   fs.writeFileSync(cfgPath, '{"hand":"edited"}\n');
   const p = plan({ root: WP, baseUrl: 'https://client.test', siteName: 'Client' });
   const r = apply(p, { force: false });
@@ -133,7 +133,7 @@ await ok('an existing file with different content is refused, never silently rep
 
 await ok('--force replaces that file, and only that file', async () => {
   assert.equal(await main(['--root', WP, '--base', 'https://client.test', '--name', 'Client', '--apply', '--force']), 0);
-  const cfg = JSON.parse(fs.readFileSync(path.join(WP, '.youst', 'config.json'), 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync(path.join(WP, '.rankmadar', 'config.json'), 'utf8'));
   assert.equal(cfg.baseUrl, 'https://client.test');
 });
 
@@ -150,16 +150,16 @@ await ok('invalid or unsafe inputs exit non-zero and write nothing', async () =>
   assert.equal(await main(['--root', NEXT, '--base', 'ftp://client.test', '--apply']), 1);
   assert.equal(await main(['--root', NEXT, '--apply']), 1, 'missing base URL');
   assert.equal(await main(['--root', path.join(W, 'nope'), '--base', 'https://client.test', '--apply']), 1);
-  assert.equal(fs.existsSync(path.join(NEXT, '.youst')), false);
+  assert.equal(fs.existsSync(path.join(NEXT, '.rankmadar')), false);
 });
 
 await ok('a Next project gets a documented post-build command, not a webpack hook', async () => {
   assert.equal(await main(['--root', NEXT, '--base', 'https://client.test', '--apply']), 0);
-  const cfg = JSON.parse(fs.readFileSync(path.join(NEXT, '.youst', 'config.json'), 'utf8'));
+  const cfg = JSON.parse(fs.readFileSync(path.join(NEXT, '.rankmadar', 'config.json'), 'utf8'));
   assert.equal(cfg.kind, 'next');
-  const readme = fs.readFileSync(path.join(NEXT, '.youst', 'README.md'), 'utf8');
-  assert.ok(readme.includes('npx youst-next --site out'), readme.slice(0, 200));
-  assert.ok(!fs.existsSync(path.join(NEXT, 'next.config.youst.mjs')), 'the installer must not generate a competing next.config');
+  const readme = fs.readFileSync(path.join(NEXT, '.rankmadar', 'README.md'), 'utf8');
+  assert.ok(readme.includes('npx rankmadar-next --site out'), readme.slice(0, 200));
+  assert.ok(!fs.existsSync(path.join(NEXT, 'next.config.rankmadar.mjs')), 'the installer must not generate a competing next.config');
 });
 
 fs.rmSync(W, { recursive: true, force: true });

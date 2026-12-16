@@ -4,7 +4,7 @@
 Scans every index.html under --site and reports, per check id, how many pages
 PASS / FAIL. Every number here is counted from the files on disk.
 
-    python tools/seo-baseline.py --site E:/_youst_site_out --out docs/SEO-BASELINE-AR.md
+    python tools/seo-baseline.py --site E:/_rankmadar_site_out --out docs/SEO-BASELINE-AR.md
 """
 import argparse
 import json
@@ -21,7 +21,7 @@ A_RE = re.compile(r"<a\b[^>]*href=[\"']([^\"']+)[\"']", re.I)
 IMG_RE = re.compile(r"<img\b[^>]*>", re.I)
 ATTR_RE = re.compile(r"([a-zA-Z:-]+)\s*=\s*([\"'])(.*?)\2", re.S)
 
-SKIP_DIRS = {"assets", "img", "media", "fonts", "data", "_seo", "__youst", "youst-data", "downloads"}
+SKIP_DIRS = {"assets", "img", "media", "fonts", "data", "_seo", "__rankmadar", "rankmadar-data", "downloads"}
 
 
 def attrs(tag):

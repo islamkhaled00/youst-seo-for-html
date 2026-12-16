@@ -1,12 +1,12 @@
-# Youst SEO كإضافة لموقع HTML (الإصدار 2)
+# RankMadar SEO كإضافة لموقع HTML (الإصدار 2)
 
-انسخ المجلدات الأربعة (`server/ overlay/ engine/ tests/`) فوق مجلد المشروع `youst plugin for html/` (ملف `engine/schema.js` جديد، والباقي بجانب ملفاتك). تأكد إن `dist/youst-engine.js` مبني.
+انسخ المجلدات الأربعة (`server/ overlay/ engine/ tests/`) فوق مجلد المشروع `rankmadar plugin for html/` (ملف `engine/schema.js` جديد، والباقي بجانب ملفاتك). تأكد إن `dist/youst-engine.js` مبني.
 
 ```
 node server/serve.mjs --site E:/my-site --port 4747
 node tests/schema-bulk.test.mjs        # 12 فحصاً للمولّد والدفعي
 ```
-افتح `http://127.0.0.1:4747/` وزر **Y** على أي صفحة. أضف `?noyoust` لتعطيلها.
+افتح `http://127.0.0.1:4747/` وزر **Y** على أي صفحة. أضف `?norankmadar` لتعطيلها.
 
 ## اللوحة (على نمط ميتابوكس SEO المعروف)
 - **SEO**: العبارة المفتاحية، معاينة جوجل (موبايل/كمبيوتر)، عنوان SEO ووصف مع أزرار المتغيرات وأشرطة التقدم بالبكسل، slug، دائرة حالة + مجموعات (المشاكل / التحسينات / جيد / غير متاح) مع اقتراح الحل، المرادفات والعبارات المرتبطة، ومتقدم (index/follow/canonical).
@@ -16,7 +16,7 @@ node tests/schema-bulk.test.mjs        # 12 فحصاً للمولّد والدف
 ## JSON-LD تلقائي (Schema)
 1. في تبويب Schema ← إعدادات الموقع: ضع رابط الموقع واسمه وشعاره وحساباته.
 2. فعّل «إنشاء JSON-LD عند الحفظ». يُكتب رسم بياني (@graph): Organization · WebSite · WebPage (أو نوع الصفحة المختار) · BreadcrumbList (أسماء المجلدات من صفحات index عندك) · Article (إن اخترت النوع) · Person (من صناديق المؤلف داخل المقال).
-3. الكتلة `id="youst-schema"` فقط تُستبدل؛ أي JSON-LD آخر في الصفحة لا يُمس. لا تُخترع تواريخ: تُقرأ من `article:published_time` إن وُجد.
+3. الكتلة `id="rankmadar-schema"` فقط تُستبدل؛ أي JSON-LD آخر في الصفحة لا يُمس. لا تُخترع تواريخ: تُقرأ من `article:published_time` إن وُجد.
 
 ## التحرير الدفعي لمجلد كامل
 تبويب **دفعي**: حدّد النطاق (مسار يبدأ بـ + regex تضمين/استثناء)، ثم:

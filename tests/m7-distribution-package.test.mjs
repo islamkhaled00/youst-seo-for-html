@@ -14,8 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const core = path.join(root, 'packages/youst-core');
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-pack-'));
+const core = path.join(root, 'packages/rankmadar-core');
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-pack-'));
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log('✓', name); };
@@ -33,7 +33,7 @@ try {
   // bsdtar on Windows reads "E:\..." as a remote host; run it from the directory instead.
   const list = execFileSync('tar', ['-tzf', out], { cwd: core, encoding: 'utf8' });
   ok('the artifact is inside the tarball', () => {
-    assert.match(list, /package\/wasm\/youst_keyphrase_distribution\.wasm/);
+    assert.match(list, /package\/wasm\/rankmadar_keyphrase_distribution\.wasm/);
   });
 
   ok('the loader is exported for consumers', () => {
@@ -42,14 +42,14 @@ try {
   });
 
   const app = path.join(work, 'app');
-  fs.mkdirSync(path.join(app, 'node_modules/@youst/core'), { recursive: true });
+  fs.mkdirSync(path.join(app, 'node_modules/@rankmadar/core'), { recursive: true });
   // bsdtar on Windows cannot resolve absolute `-C`/archive arguments here; keep every operand
   // relative and run from the scratch directory.
-  fs.copyFileSync(tgz, path.join(work, 'youst-core.tgz'));
-  execFileSync('tar', ['-xzf', 'youst-core.tgz', '-C', 'app/node_modules/@youst/core', '--strip-components=1'], { cwd: work });
+  fs.copyFileSync(tgz, path.join(work, 'rankmadar-core.tgz'));
+  execFileSync('tar', ['-xzf', 'rankmadar-core.tgz', '-C', 'app/node_modules/@rankmadar/core', '--strip-components=1'], { cwd: work });
 
   const probe = `
-    import { loadDistributionWasm, assessDistribution } from '@youst/core/lib/keyphrase-distribution-wasm';
+    import { loadDistributionWasm, assessDistribution } from '@rankmadar/core/lib/keyphrase-distribution-wasm';
     const para = 'The plant ships certified containers to bottlers across Europe every week, and each batch is audited before it leaves the warehouse in Alexandria, with the record travelling with the goods.';
     const doc = (kp, n) => Array.from({ length: n }, (_, i) => kp + ' ' + i + ' — ' + para).join('\\n\\n');
     const inst = await loadDistributionWasm();
@@ -73,11 +73,11 @@ try {
   });
 
   ok('a corrupted artifact fails loudly instead of pretending', () => {
-    const wasm = path.join(app, 'node_modules/@youst/core/wasm/youst_keyphrase_distribution.wasm');
+    const wasm = path.join(app, 'node_modules/@rankmadar/core/wasm/rankmadar_keyphrase_distribution.wasm');
     fs.copyFileSync(wasm, wasm + '.good');
     fs.writeFileSync(wasm, 'not wasm at all');
     fs.writeFileSync(path.join(app, 'bad.mjs'), `
-      import { loadDistributionWasm } from '@youst/core/lib/keyphrase-distribution-wasm';
+      import { loadDistributionWasm } from '@rankmadar/core/lib/keyphrase-distribution-wasm';
       try { await loadDistributionWasm(); console.log('LOADED'); } catch (e) { console.log('REJECTED'); }
     `);
     const res = execFileSync(process.execPath, ['bad.mjs'], { cwd: app, encoding: 'utf8' }).trim();

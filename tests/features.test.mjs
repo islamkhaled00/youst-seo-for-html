@@ -14,7 +14,7 @@ const root = path.resolve(here, '..');
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
 /* ---------- fixture site ---------- */
-const site = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-feat-'));
+const site = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-feat-'));
 const page = (o) => `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>${o.title || ''}</title><meta name="description" content="${o.desc || ''}">
 <link rel="canonical" href="https://example.test${o.url}">${o.alt || ''}</head>
@@ -39,8 +39,8 @@ await ok('map: defaults load, unknown site still works, typeOf resolves a sectio
   assert.equal(typeOf(map, '/factories/one/').key, 'page'); // no types until init writes them
 });
 
-await ok('cli/init writes youst.map.json with sections and markers', async () => {
-  const out = path.join(site, 'youst.map.json');
+await ok('cli/init writes rankmadar.map.json with sections and markers', async () => {
+  const out = path.join(site, 'rankmadar.map.json');
   const r = spawnSync(process.execPath, [path.join(root, 'cli/init.mjs'), '--site', site, '--out', out], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   const m = JSON.parse(fs.readFileSync(out, 'utf8'));
@@ -85,7 +85,7 @@ await ok('fetch-page: records 301 chain, x-robots-tag and canonical verdict', as
 /* ---------- server integration on the fixture ---------- */
 const PORT = 4791;
 const proc = spawn(process.execPath, [path.join(root, 'server/serve.mjs'), '--site', site, '--port', String(PORT)], { stdio: ['ignore', 'pipe', 'pipe'] });
-const base = 'http://127.0.0.1:' + PORT + '/__youst/';
+const base = 'http://127.0.0.1:' + PORT + '/__rankmadar/';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function up() {
@@ -99,7 +99,7 @@ await up();
 const js = await (await fetch(base + 'admin.js')).text();
 const TOKEN = (js.match(/TOKEN\s*=\s*['"]([a-f0-9]+)['"]/i) || [])[1];
 const post = (route, body) => fetch(base + 'api/' + route, {
-  method: 'POST', headers: { 'content-type': 'application/json', 'x-youst-token': TOKEN }, body: JSON.stringify(body || {}),
+  method: 'POST', headers: { 'content-type': 'application/json', 'x-rankmadar-token': TOKEN }, body: JSON.stringify(body || {}),
 });
 
 await ok('api: token is required for writes', async () => {
@@ -133,7 +133,7 @@ await ok('404 log: a missing page is recorded, an asset is not', async () => {
   await fetch('http://127.0.0.1:' + PORT + '/does-not-exist/');
   await fetch('http://127.0.0.1:' + PORT + '/image-missing.png');
   await wait(400);
-  const log = JSON.parse(fs.readFileSync(path.join(site, 'youst-data/404.json'), 'utf8'));
+  const log = JSON.parse(fs.readFileSync(path.join(site, 'rankmadar-data/404.json'), 'utf8'));
   assert.ok(log.some((x) => x.url === '/does-not-exist/'));
   assert.ok(!log.some((x) => /image-missing\.png/.test(x.url)), 'assets are not logged');
 });
@@ -146,7 +146,7 @@ await ok('rollback: .bak restored byte-for-byte and logged', async () => {
   const r = await post('rollback', { file: 'factories/one/index.html' });
   assert.equal(r.status, 200);
   assert.ok(fs.readFileSync(target, 'utf8').includes('<!--ORIGINAL-->'));
-  const changes = JSON.parse(fs.readFileSync(path.join(site, 'youst-data/changes.json'), 'utf8'));
+  const changes = JSON.parse(fs.readFileSync(path.join(site, 'rankmadar-data/changes.json'), 'utf8'));
   assert.ok(changes.some((c) => c.action === 'rollback'));
 });
 

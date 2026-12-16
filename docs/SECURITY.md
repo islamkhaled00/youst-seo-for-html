@@ -5,7 +5,7 @@
 ## 1. SSRF — مُصلَح ومُختبر (أخطر ثغرة كانت مفتوحة)
 
 `lib/fetch-page.mjs` كان يجلب أي URL (بما فيها `http://169.254.169.254/`).
-الآن التنفيذ في `packages/youst-core/src/lib/ssrf-fetch.mjs`:
+الآن التنفيذ في `packages/rankmadar-core/src/lib/ssrf-fetch.mjs`:
 
 | الحماية | التفاصيل |
 |---|---|
@@ -23,13 +23,13 @@
 
 ## 2. الكتابة على الملفات
 
-- `youst apply` يكتب فقط داخل `--site`، بملف مؤقت + `rename` (ذرّي لكل صفحة).
-- لا يكتب في المصدر ولا في `youst-data/` أثناء التطبيق.
-- `youst export` يُنتج نسخة للقراءة فقط؛ `import` لا ينفّذ أي محتوى.
+- `rankmadar apply` يكتب فقط داخل `--site`، بملف مؤقت + `rename` (ذرّي لكل صفحة).
+- لا يكتب في المصدر ولا في `rankmadar-data/` أثناء التطبيق.
+- `rankmadar export` يُنتج نسخة للقراءة فقط؛ `import` لا ينفّذ أي محتوى.
 
 ## 3. الأسرار
 
-- لا مفاتيح في المستودع؛ `.gitignore` يستثني `youst-data/` و`reports/`.
+- لا مفاتيح في المستودع؛ `.gitignore` يستثني `rankmadar-data/` و`reports/`.
 - Google (GSC/PSI) تُمرَّر كملفات/متغيّرات بيئة وتُحجب في التوثيق.
 
 ## 4. المخاطر المتبقية (مفتوحة — لا تخفِها)
