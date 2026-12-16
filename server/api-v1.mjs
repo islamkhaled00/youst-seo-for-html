@@ -14,6 +14,9 @@ import { resolveMetadata } from '@youst/store';
 // Heading outline conversion: the stored `[{level, text}]` → the analyzer's `'## Title'` strings.
 import { headingLines, headingText } from '../packages/youst-core/src/lib/headings.mjs';
 // Pure localisation hint (no assessment code): the editor's own wording for a check id.
+import { isNoindex } from '../packages/youst-integrations/src/sitemaps.mjs';
+import { validateLd } from '../packages/youst-core/src/lib/schema-validate.mjs';
+import { validateHreflang } from '../packages/youst-core/src/lib/content-intel.mjs';
 import i18n from '../packages/youst-core/src/engine/i18n.js';
 import { RateLimiter } from '../packages/youst-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/youst-auth/src/sanitize.mjs';
@@ -1504,3 +1507,67 @@ function body(req, limit = 1024 * 256) {
 }
 
 export default { createApi, SESSION_COOKIE };
+
+
+function technicalRow(rec, resolveSite) {
+  const resolved = resolveMetadata(rec, resolveSite, {});
+  const title = typeof rec.title === 'string' ? rec.title : '';
+  const description = typeof rec.description === 'string' ? rec.description : '';
+  const schemaBlock = rec.schema && typeof rec.schema === 'object' ? rec.schema : null;
+  // The engine's validator wants the <script> element it would have seen. Serialising the stored
+  // block into that element runs the SAME REQUIRED-property table — no second rulebook here.
+  const jsonLd = schemaBlock
+    ? validateLd('<script type="application/ld+json">' + JSON.stringify(schemaBlock) + '</script>')
+    : null;
+  const hreflangEntries = Array.isArray(rec.hreflang) ? rec.hreflang : [];
+  const hreflang = validateHreflang(hreflangEntries, { selfUrl: rec.url || '', pageLang: rec.locale || '' });
+  const analysis = rec.analysis && typeof rec.analysis === 'object' ? rec.analysis : null;
+  const packChecks = (rows) => (Array.isArray(rows) ? rows : []).map((r) => ({
+    id: r.id,
+    rating: r.rating || null,
+    score: typeof r.score === 'number' ? r.score : null,
+    hasScore: r.hasScore !== false,
+    state: r.state || null,
+    text: typeof r.text === 'string' ? r.text : null,
+    source: r.source || null,
+  }));
+  return {
+    id: rec.id,
+    url: rec.url || null,
+    status: rec.status || null,
+    version: rec.version == null ? null : rec.version,
+    contentType: rec.contentType || 'page',
+    locale: rec.locale || null,
+    modifiedAt: isoUtc(rec.modifiedAt),
+    analyzedAt: isoUtc(analysis && analysis.at),
+    stale: rec.analysisStale === true || !analysis,
+    title: { value: rec.title == null ? null : String(rec.title), length: title.length },
+    description: { value: rec.description == null ? null : String(rec.description), length: description.length },
+    canonical: { value: resolved.canonical.value, state: resolved.canonical.state, from: resolved.canonical.from, stored: rec.canonical == null ? null : String(rec.canonical) },
+    robots: { value: resolved.robots.value, state: resolved.robots.state, from: resolved.robots.from, noindex: isNoindex(rec) },
+    hreflang: {
+      count: hreflang.entries.length,
+      state: hreflang.state,
+      ok: hreflang.ok,
+      problems: hreflang.problems,
+      entries: hreflang.entries,
+      findings: hreflang.findings.map((f) => ({ id: f.id, state: f.state, detail: f.detail, count: f.count })),
+    },
+    jsonLd: jsonLd
+      ? { stored: true, blocks: jsonLd.blocks, nodes: jsonLd.nodes, types: jsonLd.types, issues: jsonLd.issues, valid: jsonLd.valid }
+      : { stored: false },
+    analysis: analysis
+      ? {
+        language: analysis.language || null,
+        engine: analysis.engine || null,
+        scores: {
+          seo: analysis.scores && typeof analysis.scores.seo === 'number' ? analysis.scores.seo : null,
+          readability: analysis.scores && typeof analysis.scores.readability === 'number' ? analysis.scores.readability : null,
+        },
+        scoring: analysis.scoring || null,
+        seo: packChecks(analysis.seo),
+        readability: packChecks(analysis.readability),
+      }
+      : null,
+  };
+}

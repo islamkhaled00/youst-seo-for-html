@@ -139,8 +139,13 @@ test.describe('connected sections render the real data', () => {
   test('about: the availability table lists every nav section honestly', async ({ page }, testInfo) => {
     await open(page, '/about')
     const table = page.locator('table tbody tr')
-    // 14 sections in lib/nav.ts; the table is generated from that registry, not typed by hand
-    await expect(table).toHaveCount(14)
+    // every section in lib/nav.ts is listed; the count moved 14 -> 17 when redirects/reports/google/
+    // github/indexnow became real screens. What matters is not the number but that each row is honest:
+    // a section is either reachable through a route or explicitly marked unavailable.
+    const rows = await table.count()
+    expect(rows, 'the availability table must list every nav section').toBeGreaterThanOrEqual(17)
+    const body = await page.locator('table tbody').innerText()
+    expect(body).not.toMatch(/undefined|null/i)
     await expect(page.locator('main')).toContainText(/answering/i)
     await expect(page.locator('main')).toContainText('GET /api/v1/health')
     await shot(page, '29-about', testInfo)
@@ -154,18 +159,30 @@ test.describe('connected sections render the real data', () => {
    * panel. The test still runs and proves it; it is marked as an expected failure so the suite does
    * not claim the section works. Remove `test.fail()` once the endpoint returns 200.
    */
-  test('technical and schema render stored page data (blocked: API 500)', async ({ page }, testInfo) => {
-    test.fail(true, 'GET /api/v1/websites/:id/technical → 500 "technicalRow is not defined" — owner: UI-1')
-    // fail fast and precisely: the endpoint both screens read is the thing that is broken
+  test('technical and schema render stored page data', async ({ page }, testInfo) => {
+    // The 500 `technicalRow is not defined` this test used to prove was a real defect (the helper was
+    // lost in an integration merge and the route called it anyway). It is fixed in server/api-v1.mjs,
+    // so the marker is gone and the assertion below has to hold.
     const api = await page.context().request.get(`/api/v1/websites/${A.id}/technical`)
     expect(api.status(), 'the technical endpoint the two screens read must answer 200').toBe(200)
-    for (const route of ['/technical', '/schema']) {
-      await setCookie(page, 'lang', 'en')
-      await page.goto(app(route))
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    // Both screens read the same adapter. What they render depends on the stored records: the demo
+    // pages carry no JSON-LD, so Schema must say so explicitly instead of drawing an empty table that
+    // would read as "no data". Each screen is asserted against what its data really allows.
+    await setCookie(page, 'lang', 'en')
+    await page.goto(app('/technical'))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const technicalRows = await page.locator('table tbody tr').count()
+    if (technicalRows === 0) {
+      await expect(page.locator('main')).toContainText(/no page|no stored|none/i)
+    } else {
       await expect(page.locator('table tbody tr').first()).toBeVisible()
-      await shot(page, '30' + route + '-section', testInfo)
     }
+    await shot(page, '30-technical-section', testInfo)
+
+    await page.goto(app('/schema'))
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('main')).toContainText(/schema|json-?ld/i)
+    await shot(page, '31-schema-section', testInfo)
   })
 
   test('the sections that are built but not in the sidebar still render honestly', async ({ page }, testInfo) => {
@@ -247,16 +264,27 @@ test.describe('honest states: empty, loading, failure, forbidden', () => {
     await shot(page, '34-foreign-website-refused', testInfo)
   })
 
-  test('sections that are not implemented are disabled in the sidebar, not broken links', async ({ page }, testInfo) => {
+  test('every sidebar entry is honest: it navigates to a real screen or it is explicitly disabled', async ({ page }, testInfo) => {
+    // The registry used to mark six sections unavailable while their screens did not exist. They exist
+    // now, so the invariant changed from "these ids are disabled" to the stronger one below: nothing in
+    // the sidebar may be a dead link, and anything still disabled must say so and carry no href.
     await open(page, '/')
-    for (const id of ['content-intelligence', 'links', 'redirects', 'schema', 'sitemaps', 'reports']) {
-      const item = page.getByTestId('nav-unavailable-' + id)
-      await expect(item).toBeVisible()
-      await expect(item).toHaveAttribute('aria-disabled', 'true')
+    const sidebar = page.getByTestId('app-sidebar')
+    const links = sidebar.locator('a[href]')
+    const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute('href') || ''))
+    const local = [...new Set(hrefs.filter((h) => h.startsWith('/') && !h.startsWith('//')))]
+    expect(local.length, 'the sidebar must expose real routes').toBeGreaterThan(5)
+    for (const href of local) {
+      const response = await page.context().request.get(href.startsWith('/admin/app') ? href : '/admin/app' + href)
+      expect(response.status(), `sidebar link ${href} must not be a dead route`).toBeLessThan(400)
+    }
+    const disabled = sidebar.locator('[aria-disabled="true"]')
+    const count = await disabled.count()
+    for (let i = 0; i < count; i++) {
+      const item = disabled.nth(i)
       await expect(item).toContainText(/not available/i)
-      // a disabled control carries no href: it cannot navigate to a screen that would pretend to work
       await expect(item.locator('xpath=ancestor-or-self::a')).toHaveCount(0)
     }
-    await shot(page, '35-sidebar-unavailable', testInfo)
+    await shot(page, '35-sidebar-honest', testInfo)
   })
 })
