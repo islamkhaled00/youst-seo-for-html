@@ -26,6 +26,8 @@ Running 45 tests using 1 worker
 * One of them is a `test.fail()` marker: it executes, proves a **known defect** (`/technical` 500),
   and shows as `x` in the list output. It does not claim the section works. See *Known defect*.
 * 49 screenshots in this directory, one per operational screen/state (JPEG q=62, 4.7 MB).
+  Re-running the suite rewrites them (timestamps inside some screens change a few pixels), so a
+  re-run shows them as modified in `git status` — that is expected, not drift.
 
 ## The disposable environment (and how it is provisioned)
 
