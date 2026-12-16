@@ -82,6 +82,18 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
 .ya-metric[data-rating="ok"] .ya-n { color: var(--ya-ok); }
 .ya-metric[data-rating="bad"] .ya-n { color: var(--ya-bad); }
 .ya-metric[data-rating="none"] .ya-n { color: var(--ya-muted); }
+.ya-metric[data-rating="unavailable"] .ya-n { color: var(--ya-muted); font-size: 14px; font-weight: 600; }
+
+/* states breakdown (the same four buckets the editor uses) */
+.ya-states { display: flex; flex-wrap: wrap; gap: 6px; }
+.ya-state-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--ya-line); background: #fbfcfb; color: var(--ya-muted); }
+.ya-state-chip b { color: var(--ya-ink); font-variant-numeric: tabular-nums; }
+.ya-state-chip[data-rating="good"] { color: var(--ya-good); border-color: #c6e9d8; background: #e8f6ef; }
+.ya-state-chip[data-rating="ok"] { color: var(--ya-ok); border-color: #f3ddb4; background: #fdf3e2; }
+.ya-state-chip[data-rating="bad"] { color: var(--ya-bad); border-color: #f5c6c0; background: #fdecea; }
+.ya-hint { margin: 8px 2px; padding: 8px 10px; border-radius: 8px; font-size: 13px; color: #7a4a00; background: #fdf3e2; border: 1px solid #f3ddb4; }
+.ya-link { color: var(--ya-brand); text-decoration: none; border-color: var(--ya-line); }
+.ya-link:hover { text-decoration: underline; }
 
 .ya-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ya-muted); }
 .ya-meta b { color: var(--ya-ink); font-weight: 600; }
@@ -89,9 +101,9 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
 
 /* ---------- bulk bar ---------- */
 .ya-bulk { position: sticky; inset-block-end: 12px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--ya-line); border-radius: var(--ya-radius); background: #fff; box-shadow: var(--ya-shadow); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; z-index: 5; }
-.ya-bar { flex: 1 1 220px; block-size: 9px; border-radius: 999px; background: var(--ya-panel); overflow: hidden; border: 1px solid var(--ya-line); }
-.ya-bar > span { display: block; block-size: 100%; inline-size: 0; background: var(--ya-brand); transition: inline-size .25s ease; }
-.ya-bar[data-indeterminate="1"] > span { inline-size: 100% !important; opacity: .35; }
+.ya-progress { flex: 1 1 200px; block-size: 10px; inline-size: auto; accent-color: var(--ya-brand); }
+.ya-progress::-webkit-progress-bar { background: var(--ya-panel); border: 1px solid var(--ya-line); border-radius: 999px; }
+.ya-progress::-webkit-progress-value { background: var(--ya-brand); border-radius: 999px; }
 
 /* ---------- detail ---------- */
 .ya-detail-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 16px 0 12px; }
@@ -115,6 +127,10 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
 .ya-table tr:last-child td { border-block-end: 0; }
 .ya-table td.ya-num { font-variant-numeric: tabular-nums; text-align: end; }
 .ya-table td.ya-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; direction: ltr; text-align: start; }
+.ya-id-cell { display: grid; gap: 2px; }
+.ya-assess-name { font-weight: 600; font-size: 13px; }
+.ya-assess-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--ya-muted); direction: ltr; text-align: start; }
+.ya-assess-kp { font-size: 11.5px; color: var(--ya-info); overflow-wrap: anywhere; }
 .ya-table td.ya-bad { color: var(--ya-bad); font-weight: 600; }
 .ya-table td.ya-good { color: var(--ya-good); }
 .ya-table td.ya-ok { color: var(--ya-ok); }
@@ -146,6 +162,19 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
   .ya-detail-head h1 { font-size: 17px; }
   .ya-bulk { inset-block-end: 8px; }
   .ya-table th, .ya-table td { padding: 6px; }
+  /* the page sample becomes a list of cards, so nothing is clipped on a phone */
+  .ya-table-cards thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .ya-table-cards, .ya-table-cards tbody, .ya-table-cards tr, .ya-table-cards td { display: block; inline-size: 100%; }
+  .ya-table-cards tr { border: 1px solid var(--ya-line); border-radius: 9px; padding: 8px 10px; margin-block-end: 8px; }
+  .ya-table-cards td { border: 0; padding: 3px 0; display: flex; gap: 8px; align-items: baseline; }
+  .ya-table-cards td::before { content: attr(data-label); flex: 0 0 88px; font-size: 11.5px; color: var(--ya-muted); }
+  .ya-table-cards td.ya-num { text-align: start; }
+}
+@media (max-width: 420px) {
+  .ya-states { gap: 4px; }
+  .ya-state-chip { font-size: 11px; padding: 1px 7px; }
+  .ya-detail-head { gap: 8px; }
+  .ya-detail-head .ya-btn { flex: 1 1 auto; }
 }
 @media (max-width: 380px) {
   .ya-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
