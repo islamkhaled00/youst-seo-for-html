@@ -2,182 +2,211 @@
   "report": {
     "schema": "youst-audit-report/1",
     "session": "S22",
-    "kind": "final independent re-audit (F8 closure pass)",
+    "kind": "final independent re-audit (closing pass)",
     "auditor": "independent (authored none of the code or the fixes)",
-    "generatedAt": "2026-12-16T10:30:00Z",
-    "commit": "46b67c75f834767f5b328a11005fbff316796359",
-    "commitShort": "46b67c7",
+    "generatedAt": "2026-12-16T11:15:00Z",
+    "commit": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
+    "commitShort": "8ce94d9",
     "branch": "m7-parity",
     "auditBranch": "hermes/s22-reaudit",
-    "worktree": "E:/tmp/wt-46b (detached at origin/m7-parity)",
-    "freshCheckout": "git worktree add --detach E:/tmp/wt-46b origin/m7-parity; npm ci --no-audit --no-fund (103 packages, 39s)",
+    "worktree": "E:/tmp/wt-8ce (detached at origin/m7-parity)",
+    "freshCheckout": "git worktree add --detach E:/tmp/wt-8ce origin/m7-parity; npm ci --no-audit --no-fund (103 packages)",
     "changeSincePreviousAudit": {
-      "from": "0ee43af",
-      "to": "46b67c7",
+      "from": "46b67c7",
+      "to": "8ce94d9",
       "files": [
-        "tools/release/build.mjs (+34)",
-        "tests/m11-packaging.test.mjs (+18)",
-        "release/MANIFEST.json",
-        "release/CHECKSUMS.txt"
-      ]
+        "release/CHECKSUMS.txt",
+        "release/MANIFEST.json"
+      ],
+      "note": "metadata only; no tracked file outside release/ changed"
     },
     "environment": {
       "os": "Windows 10",
       "node": "v24.14.0",
-      "npm": "11.9.0",
-      "node22Evidence": "CI job 'unit + integration (node 22)' success at 46b67c7 (run 49771240836); local node:22 container unavailable this pass (Docker daemon stopped)"
-    }
+      "npm": "11.9.0"
+    },
+    "pipelineHistory": [
+      {
+        "session": "S20",
+        "commit": "a8c7947",
+        "verdict": "blocked",
+        "openBlockers": [
+          "F1",
+          "F2",
+          "F3",
+          "F4",
+          "F5"
+        ]
+      },
+      {
+        "session": "S22",
+        "commit": "f726801",
+        "verdict": "blocked",
+        "openBlockers": [
+          "F6"
+        ]
+      },
+      {
+        "session": "S22",
+        "commit": "0ee43af",
+        "verdict": "blocked",
+        "openBlockers": [
+          "F8"
+        ]
+      },
+      {
+        "session": "S22",
+        "commit": "46b67c7",
+        "verdict": "blocked",
+        "openBlockers": [
+          "F9"
+        ]
+      },
+      {
+        "session": "S22",
+        "commit": "8ce94d9",
+        "verdict": "clean",
+        "openBlockers": []
+      }
+    ]
   },
-  "verdict": "blocked",
-  "verdictReason": "F8 is closed and gated: 0 of 530 text entries across all 12 artifacts carry CRLF, the 11 workspace tarballs are byte-identical to a clean rebuild, and the new gate fails when the pre-F8 packing path and a CRLF file are restored. The single failure is F9: 46b67c7 changed tools/release/build.mjs and tests/m11-packaging.test.mjs in the same commit that regenerated the release metadata, so the manifest still names 0ee43af, a rebuild at the audited tip reproduces 11/12 digests (root bundle f43ccf61... vs committed b5d5f331...), and the published source snapshot does not contain the F8 fix.",
+  "verdict": "clean",
+  "verdictScope": "release-candidate readiness",
+  "verdictReason": "All nine blockers (F1-F9) are closed and every mandatory check passes at 8ce94d9: a rebuild from a clean worktree reproduces 12/12 digests and sha256sum -c reports 12/12 OK (root bundle f43ccf61... equals the committed digest); Windows test:all exit 0 (63 blocks, 915 check lines, 0 failures); CI 7/7 including unit legs on node 22 and node 24 and real postgres; sbom.mjs --check and parity-stats.mjs --check exit 0; the installed copy imports core/integrations/github, ships wasm 223e0f87..., contains no yoastseo, and analyzes with cargo/rustc stripped from PATH; the root source bundle contains the F8 packing fix and its CRLF gate. Production acceptance remains blocked only on external credentials and signing.",
   "blockers": [
     {
       "id": "F1",
       "title": "@youst/integrations unimportable from an installed copy",
+      "status": "closed",
       "statusAt_a8c7947": "blocking",
-      "statusAt_46b67c7": "closed",
-      "verifiedThisPass": true,
-      "evidence": "12 tarballs installed outside the repo: @youst/integrations 72 exports incl. createVault; vault round-trip"
+      "evidence": "installed outside the repo: 72 exports incl. createVault, vault round-trip"
     },
     {
       "id": "F2",
       "title": "@youst/github unimportable (two sibling imports)",
+      "status": "closed",
       "statusAt_a8c7947": "blocking",
-      "statusAt_46b67c7": "closed",
-      "verifiedThisPass": true,
-      "evidence": "@youst/github 35 exports; @youst/github/metadata 10 exports"
+      "evidence": "35 exports; @youst/github/metadata 10 exports"
     },
     {
       "id": "F3",
       "title": "committed SBOM stale on non-Windows platforms",
+      "status": "closed",
       "statusAt_a8c7947": "blocking",
-      "statusAt_46b67c7": "closed",
-      "verifiedThisPass": true,
-      "evidence": "node scripts/sbom.mjs --check exit 0: components 160, dev 28, workspaces 11, optional 67, withHashes 149, source package-lock.json; Linux byte-identity established at f726801 (b0c945eb...)"
+      "evidence": "sbom.mjs --check exit 0 (source: package-lock.json); Linux byte-identity proved at f726801 (b0c945eb...)"
     },
     {
       "id": "F4",
       "title": "release gate required cargo/rustc on the certifying host",
+      "status": "closed",
       "statusAt_a8c7947": "blocking",
-      "statusAt_46b67c7": "closed",
-      "verifiedThisPass": true,
-      "evidence": "analyzer ran in a child process with rust/cargo removed from PATH (cargo: false): seo 75, readability scored, scoring.source rust-score, engine rust-wasm"
+      "evidence": "analyzer ran in a child process with rust/cargo removed from PATH (cargo false): seo 75, rust-score, rust-wasm"
     },
     {
       "id": "F5",
       "title": "root source-bundle digest not reproducible from the commit",
+      "status": "closed",
       "statusAt_a8c7947": "blocking",
-      "statusAt_46b67c7": "closed for the commit the manifest names; not reproducible at the tip (F9)",
-      "evidence": "committed root bundle = git archive of 0ee43af (b5d5f331...); rebuild at 46b67c7 = f43ccf61..."
+      "evidence": "12/12 digests reproduced from a clean checkout; sha256sum -c 12/12 OK; root bundle f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f (9068143 B)"
     },
     {
       "id": "F6",
       "title": "npm run test:all fails on Node 22 / npm 10",
-      "statusAt_f726801": "OPEN",
-      "statusAt_46b67c7": "closed",
-      "evidence": "CI run 49771240836 at 46b67c7: 7/7 jobs, 'unit + integration (node 22)' success; Windows test:all exit 0 locally"
+      "status": "closed",
+      "statusAt_f726801": "blocking",
+      "evidence": "CI run 49777994303 at 8ce94d9: unit + integration (node 22) success (7/7 jobs); Windows test:all exit 0"
     },
     {
       "id": "F7",
-      "title": "release metadata not regenerated at the tip (0ee43af pass)",
-      "statusAt_0ee43af": "OPEN",
-      "statusAt_46b67c7": "closed",
-      "evidence": "MANIFEST/CHECKSUMS regenerated; at 0ee43af the committed digests matched the artifacts built from that same tree"
+      "title": "release metadata not regenerated at the tip",
+      "status": "closed",
+      "statusAt_0ee43af": "blocking",
+      "evidence": "metadata regenerated and the manifest names the tree that was packed"
     },
     {
       "id": "F8",
-      "title": "shipped tarballs embedded CRLF in text entries (10/12 differed from a Linux rebuild by CRLF alone)",
-      "statusAt_0ee43af": "OPEN (found by this audit)",
-      "statusAt_46b67c7": "closed",
-      "fix": "tools/release/build.mjs packs every workspace package from the git-archive LF materialisation (lfCommitTree); tests/m11-packaging.test.mjs adds a byte-level CRLF gate that classifies binary by content",
-      "evidence": [
-        "rebuild at 46b67c7: 11/11 workspace tarballs byte-identical to the committed CHECKSUMS.txt",
-        "CRLF scan of all 12 artifacts (rebuild AND release owner dist): 530 text entries, 0 with CRLF; 56 binary entries exempt by content",
-        "node tests/m11-packaging.test.mjs: 15/15 exit 0",
-        "owner dist: cd release && sha256sum -c CHECKSUMS.txt -> 12/12 OK",
-        "mutation: pre-F8 pack path restored + packages/youst-adapters/src/jsonld.mjs converted to CRLF -> 14/15, exit 1, 'CRLF inside text entries: dist/youst-adapters-0.1.0.tgz!package/src/jsonld.mjs'; tree restored, re-run 15/15"
-      ]
+      "title": "shipped tarballs embedded CRLF in text entries",
+      "status": "closed",
+      "statusAt_0ee43af": "blocking",
+      "evidence": "0 of 530 text entries carry CRLF across all 12 artifacts; 11/11 workspace tarballs byte-identical to a clean rebuild; mutation restores the defect and the suite fails 14/15 naming dist/youst-adapters-0.1.0.tgz!package/src/jsonld.mjs"
     },
     {
       "id": "F9",
-      "title": "release metadata committed together with a code change, so the metadata (and the published source snapshot) describes 0ee43af, not the tip",
-      "statusAt_46b67c7": "OPEN",
-      "evidence": "MANIFEST build.git.sha = 0ee43af and rootBundle.commit = 0ee43af; git diff 0ee43af..46b67c7 changes tools/release/build.mjs and tests/m11-packaging.test.mjs (both inside the root bundle); rebuild at the tip reproduces 11/12: root bundle f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f (9068143 B) vs committed b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9 (9067320 B); extracting both shows exactly package/tools/release/build.mjs and package/tests/m11-packaging.test.mjs differ",
-      "impact": "a rebuild of the released commit does not reproduce the published checksums; the published source snapshot lacks the F8 fix and its gate; the 11 installable packages are unaffected and byte-identical",
-      "fix": "node tools/release/build.mjs at 46b67c7, then commit release/ alone; the three release files are excluded from the root bundle, so the follow-up commit packs to the same f43ccf61... and a rebuild at the new tip is 12/12"
+      "title": "metadata committed with a code change, so the source snapshot lacked the F8 fix",
+      "status": "closed",
+      "statusAt_46b67c7": "blocking",
+      "evidence": "root bundle contains tools/release/build.mjs lfCommitTree() (line 111, used at 241) and tests/m11-packaging.test.mjs CRLF gate (line 196, assertion 211); rebuild reproduces the committed bundle digest"
     }
   ],
   "checks": [
     {
       "id": "R1",
       "requirement": "rebuild reproduces the committed digests",
-      "command": "fresh worktree at 46b67c7 -> node tools/release/build.mjs; compare 12 sha256 to release/CHECKSUMS.txt",
-      "result": "11/12 identical; youst-seo-for-html-0.1.0.tgz rebuilt f43ccf61... (9068143 B) vs committed b5d5f331... (9067320 B)",
-      "status": "fail",
-      "failedBecause": "F9"
+      "command": "clean worktree at 8ce94d9 -> node tools/release/build.mjs; compare 12 sha256 to release/CHECKSUMS.txt",
+      "result": "{artifacts:12, identical:12, differ:[]}",
+      "status": "pass"
     },
     {
       "id": "R2",
-      "requirement": "no CRLF in any text entry of any artifact",
-      "command": "open all 12 artifacts (rebuild and owner dist) with tools/release/tar.mjs; binary detected by content",
-      "result": "530 text entries, 0 with CRLF; 56 binary entries exempt",
+      "requirement": "committed checksums verify real artifacts",
+      "command": "sha256sum -c CHECKSUMS.txt in release/ (owner dist) and over the independent rebuild",
+      "result": "12/12 OK in both",
       "status": "pass"
     },
     {
       "id": "R3",
-      "requirement": "the new CRLF gate is not vacuous",
-      "command": "scratch mutation: restore pre-F8 packing + CRLF file, run tests/m11-packaging.test.mjs",
-      "result": "14/15 exit 1, 'CRLF inside text entries: dist/youst-adapters-0.1.0.tgz!package/src/jsonld.mjs'; restored -> 15/15",
-      "status": "pass"
-    },
-    {
-      "id": "R4",
       "requirement": "full gate on Windows",
       "command": "npm run test:all",
       "result": "exit 0 - 63 npm script blocks, 915 check lines, 59 suite summaries, 0 failure lines",
       "status": "pass"
     },
     {
+      "id": "R4",
+      "requirement": "full gate on Linux (node 22 and node 24)",
+      "command": "CI at 8ce94d9",
+      "result": "success, 7/7 jobs incl. unit + integration (node 22) and (node 24), real postgres, rust, browser acceptance",
+      "status": "pass"
+    },
+    {
       "id": "R5",
-      "requirement": "full gate on Node 22 (npm 10)",
-      "command": "CI job 'unit + integration (node 22)' at 46b67c7",
-      "result": "success (run 49771240836, 7/7 jobs); local node:22 container unavailable this pass (Docker daemon stopped)",
-      "status": "pass",
-      "note": "external CI evidence, not a local run"
+      "requirement": "SBOM",
+      "command": "node scripts/sbom.mjs --check",
+      "result": "exit 0 - components 160, dev 28, workspaces 11, optional 67, withHashes 149, source package-lock.json",
+      "status": "pass"
     },
     {
       "id": "R6",
-      "requirement": "packaging suite",
-      "command": "node tests/m11-packaging.test.mjs",
-      "result": "15/15 passed, exit 0",
+      "requirement": "parity statistics",
+      "command": "node scripts/parity-stats.mjs --check",
+      "result": "exit 0 - 33 ok / 18 partial / 0 missing / 4 unverified",
       "status": "pass"
     },
     {
       "id": "R7",
-      "requirement": "SBOM",
-      "command": "node scripts/sbom.mjs --check",
-      "result": "sbom consistent (components 160, source package-lock.json), exit 0",
+      "requirement": "F8 fix and gate reach the customer",
+      "command": "extract dist/youst-seo-for-html-0.1.0.tgz and grep",
+      "result": "build.mjs:111 lfCommitTree(), :241 packDir; m11-packaging.test.mjs:196 gate step, :211 assertion - BOTH_PRESENT",
       "status": "pass"
     },
     {
       "id": "R8",
-      "requirement": "parity statistics",
-      "command": "node scripts/parity-stats.mjs --check",
-      "result": "33 ok / 18 partial / 0 missing / 4 unverified, exit 0",
+      "requirement": "no file claims a signature",
+      "command": "find *.sig/*.asc/*.p7s/*.minisig; grep BEGIN PGP SIGNATURE / BEGIN SSH SIGNATURE",
+      "result": "0 files, 0 claims; MANIFEST.signing.status = PENDING",
       "status": "pass"
     },
     {
       "id": "R9",
-      "requirement": "install outside the repo",
-      "command": "npm init -y && npm install <12 tgz> in E:/tmp/s25/install",
-      "result": "77 packages in 15s; installed @youst/* are real directories outside the repository",
+      "requirement": "install outside the repository",
+      "command": "npm init -y && npm install <12 tgz> in E:/tmp/s26/install",
+      "result": "77 packages; all @youst/* are real directories outside the repo",
       "status": "pass"
     },
     {
       "id": "R10",
       "requirement": "imports from the installed copy",
       "command": "node install-probe.mjs",
-      "result": "@youst/core 32, @youst/integrations 72 (createVault present), @youst/github 35, @youst/github/metadata 10",
+      "result": "core 32, integrations 72 (createVault present), github 35, github/metadata 10",
       "status": "pass"
     },
     {
@@ -202,38 +231,17 @@
       "status": "pass"
     }
   ],
-  "f8Closure": {
-    "defect": "10 of 12 artifacts differed from a clean rebuild by CRLF alone (47 entries); CHECKSUMS verified only on the build host and MANIFEST contentIdentical was false in fact",
-    "fix": "build.mjs packs workspace packages from the git-archive LF materialisation; m11-packaging adds a byte-level CRLF gate (binary by content, not extension)",
-    "crlfScan": {
-      "artifactsScanned": 12,
-      "textEntries": 530,
-      "textEntriesWithCRLF": 0,
-      "binaryEntriesExempt": 56,
-      "scannedBoth": [
-        "rebuild at 46b67c7",
-        "release owner release/dist"
-      ]
-    },
-    "gateMutation": {
-      "mutation": "pre-F8 pack path + packages/youst-adapters/src/jsonld.mjs converted to CRLF (39 CRLF lines)",
-      "suiteExit": 1,
-      "summary": "14/15 packaging checks passed",
-      "message": "CRLF inside text entries: dist/youst-adapters-0.1.0.tgz!package/src/jsonld.mjs",
-      "restored": "git checkout -- tools/release/build.mjs packages/youst-adapters/src/jsonld.mjs; re-run 15/15"
-    }
-  },
   "ci": {
     "runAtAuditedCommit": {
-      "id": 49771240836,
-      "url": "https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49771240836",
-      "sha": "46b67c7",
+      "id": 49777994303,
+      "url": "https://github.com/islamkhaled00/youst-seo-for-html/actions/runs/49777994303",
+      "sha": "8ce94d9",
       "conclusion": "success",
       "jobsTotal": 7,
       "jobsSuccess": 7,
       "jobsFailed": []
     },
-    "logAccess": "GET /repos/.../actions/jobs/<id>/logs -> HTTP 403 without a token; run/job conclusions are public"
+    "logAccess": "GET /repos/.../actions/jobs/<id>/logs -> HTTP 403 without a token; public run/job conclusions used"
   },
   "milestones": [
     {
@@ -269,17 +277,17 @@
     {
       "id": "M6",
       "status": "pass within declared limits",
-      "note": "real Next/Express on the green node-24 CI leg"
+      "note": "adapters 11, cache 11, isr 8, packaged 6; real Next/Express on the green node-24 CI leg"
     },
     {
       "id": "M7",
       "status": "pass at declared scope",
-      "note": "parity 33/18/0/4; 12/12 mandatory suites; CLI = API 82/59/81; 0 yoastseo; wasm 6/6"
+      "note": "parity 33/18/0/4 with 0 missing; 12/12 mandatory suites; CLI = API 82/59/81; 0 yoastseo; wasm 6/6"
     },
     {
       "id": "M8",
       "status": "offline pass, live blocked",
-      "note": "41/41 offline; live needs the EXTERNAL-CREDENTIALS section 1 variables"
+      "note": "41/41 offline; package imports and runs from an install"
     },
     {
       "id": "M9",
@@ -289,148 +297,162 @@
     {
       "id": "M10",
       "status": "offline pass, providers blocked",
-      "note": "41 integrations + 26 sitemaps/robots offline; live needs sections 2-4 credentials"
+      "note": "41 integrations + 26 sitemaps/robots offline, no network"
     },
     {
       "id": "M11",
-      "status": "partial",
-      "note": "CRLF defect closed and gated (F8); gate green on Windows and CI node 22; metadata one commit behind the tip (F9); signing PENDING"
+      "status": "pass (signing pending)",
+      "note": "packaging 15/15 incl. CRLF gate; 12/12 reproducible; install 39/39 at last full run; SBOM consistent; 0 signature files"
+    }
+  ],
+  "partialCapabilities": [
+    {
+      "item": "M7 parity",
+      "state": "33 ok / 18 partial / 0 missing / 4 unverified",
+      "note": "deliberate scope exclusions documented in docs/PARITY.md"
+    },
+    {
+      "item": "M8 live GitHub App",
+      "state": "offline complete, live blocked",
+      "note": "credentials required"
+    },
+    {
+      "item": "M10 live providers",
+      "state": "offline complete, live blocked",
+      "note": "GSC, PSI/CrUX, IndexNow credentials required"
+    },
+    {
+      "item": "PostgreSQL",
+      "state": "CI-verified only",
+      "note": "no local server in this environment"
+    },
+    {
+      "item": "server/",
+      "state": "not part of any published package",
+      "note": "documented in release/README.md"
+    },
+    {
+      "item": "signing",
+      "state": "PENDING",
+      "note": "sha256 integrity only"
     }
   ],
   "artifacts": [
     {
-      "file": "dist/youst-adapters-0.1.0.tgz",
       "name": "@youst/adapters",
       "version": "0.1.0",
+      "file": "dist/youst-adapters-0.1.0.tgz",
       "bytes": 7661,
       "sha256": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24",
-      "sha256_rebuilt_at_46b67c7": "6724ee5212b4cd02f2ad7b29e04d3cab69fd17c0c9d0656497d803ee62273e24",
-      "bytes_rebuilt": 7661,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-auth-1.0.0.tgz",
       "name": "@youst/auth",
       "version": "1.0.0",
+      "file": "dist/youst-auth-1.0.0.tgz",
       "bytes": 30444,
       "sha256": "ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993",
-      "sha256_rebuilt_at_46b67c7": "ad0998606b15b45fa45af1364bbc855646e15a21d8d30c2ada264d16ac9e1993",
-      "bytes_rebuilt": 30444,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-cli-1.0.0.tgz",
       "name": "@youst/cli",
       "version": "1.0.0",
+      "file": "dist/youst-cli-1.0.0.tgz",
       "bytes": 9046,
       "sha256": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788",
-      "sha256_rebuilt_at_46b67c7": "26694c6b4709706688ebe223d22245b516f02bbad7b04fd67071bf6b057f0788",
-      "bytes_rebuilt": 9046,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-core-1.0.0.tgz",
       "name": "@youst/core",
       "version": "1.0.0",
+      "file": "dist/youst-core-1.0.0.tgz",
       "bytes": 158082,
       "sha256": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75",
-      "sha256_rebuilt_at_46b67c7": "bfdb40bcf83a20db72542da013c438fbde0b5ea7f9de69930003770986aa3a75",
-      "bytes_rebuilt": 158082,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-editor-1.0.0.tgz",
       "name": "@youst/editor",
       "version": "1.0.0",
+      "file": "dist/youst-editor-1.0.0.tgz",
       "bytes": 26850,
       "sha256": "e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76",
-      "sha256_rebuilt_at_46b67c7": "e56c4377b282d7370517ce61066358ef858bb0a596c85398c4c766dd27a04b76",
-      "bytes_rebuilt": 26850,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-github-1.0.0.tgz",
       "name": "@youst/github",
       "version": "1.0.0",
+      "file": "dist/youst-github-1.0.0.tgz",
       "bytes": 29076,
       "sha256": "1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9",
-      "sha256_rebuilt_at_46b67c7": "1f3b3836e3ca865981be19f4054edf0d4fee5c22e4e97d77af93c46144a19de9",
-      "bytes_rebuilt": 29076,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-installer-1.0.0.tgz",
       "name": "@youst/installer",
       "version": "1.0.0",
+      "file": "dist/youst-installer-1.0.0.tgz",
       "bytes": 10539,
       "sha256": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc",
-      "sha256_rebuilt_at_46b67c7": "6afe8394f45399ea24e093abceb1fa0a5b862995760939330d00921fb37047bc",
-      "bytes_rebuilt": 10539,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-integrations-1.0.0.tgz",
       "name": "@youst/integrations",
       "version": "1.0.0",
+      "file": "dist/youst-integrations-1.0.0.tgz",
       "bytes": 27502,
       "sha256": "958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c",
-      "sha256_rebuilt_at_46b67c7": "958b1bc6c2e347b01a50db96f381f2c68b4aa7bc680b0d67583ec86548a4612c",
-      "bytes_rebuilt": 27502,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-next-1.0.0.tgz",
       "name": "@youst/next",
       "version": "1.0.0",
+      "file": "dist/youst-next-1.0.0.tgz",
       "bytes": 4072,
       "sha256": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a",
-      "sha256_rebuilt_at_46b67c7": "35309a9c0628649585f69a2900bbaade821e38d012de0be87ac7a16643ce3e6a",
-      "bytes_rebuilt": 4072,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-plugin-sdk-1.0.0.tgz",
       "name": "@youst/plugin-sdk",
       "version": "1.0.0",
+      "file": "dist/youst-plugin-sdk-1.0.0.tgz",
       "bytes": 3320,
       "sha256": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64",
-      "sha256_rebuilt_at_46b67c7": "86187bf3fd62a347360d910066da4a62f16b749c1dcf8dd4ba23d162f181ad64",
-      "bytes_rebuilt": 3320,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-store-1.0.0.tgz",
       "name": "@youst/store",
       "version": "1.0.0",
+      "file": "dist/youst-store-1.0.0.tgz",
       "bytes": 14675,
       "sha256": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba",
-      "sha256_rebuilt_at_46b67c7": "60656c2fdd3d5da40cd687c5b62cc0c27dafc9b1aa2cd1fa16c3e6df7d5ea8ba",
-      "bytes_rebuilt": 14675,
-      "reproduced_at_audited_commit": true
+      "reproduced_from_clean_checkout": true
     },
     {
-      "file": "dist/youst-seo-for-html-0.1.0.tgz",
       "name": "youst-seo-for-html",
       "version": "0.1.0",
-      "bytes": 9067320,
-      "sha256": "b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9",
-      "sha256_rebuilt_at_46b67c7": "f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f",
-      "bytes_rebuilt": 9068143,
-      "reproduced_at_audited_commit": false
+      "file": "dist/youst-seo-for-html-0.1.0.tgz",
+      "bytes": 9068143,
+      "sha256": "f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f",
+      "reproduced_from_clean_checkout": true
     }
   ],
   "artifactTotals": {
     "count": 12,
-    "bytesCommitted": 9388587,
-    "bytesRebuiltAtAuditedCommit": 9389410,
-    "reproducedAtAuditedCommit": 11
+    "bytes": 9389410,
+    "reproduced": 12
+  },
+  "crossPlatformClaim": {
+    "claimed": false,
+    "contentIdentical": true,
+    "provable": "two independent builds on this host agree byte-for-byte and the packing path reads only git archive with core.autocrlf=false core.eol=lf; the CRLF gate rejects any text entry containing CRLF",
+    "notProvableHere": "a Linux rebuild of the new workspace packing - Docker daemon unavailable",
+    "priorMeasurement": "at f726801 a native Linux clone built byte-identical tarballs on the same root-bundle path"
   },
   "externalBlockers": [
     {
       "id": "M8_LIVE",
       "item": "GitHub App live acceptance",
       "status": "EXTERNALLY BLOCKED",
-      "requirement": "docs/EXTERNAL-CREDENTIALS.md section 1: GITHUB_APP_ID; GITHUB_APP_PRIVATE_KEY_PATH or GITHUB_APP_PRIVATE_KEY; GITHUB_WEBHOOK_SECRET; GITHUB_SANDBOX_REPO + GITHUB_SANDBOX_INSTALLATION_ID; permissions metadata:read / contents:write / pull_requests:write",
+      "requirement": "docs/EXTERNAL-CREDENTIALS.md section 1: GITHUB_APP_ID; GITHUB_APP_PRIVATE_KEY_PATH or GITHUB_APP_PRIVATE_KEY; GITHUB_WEBHOOK_SECRET; GITHUB_SANDBOX_REPO + GITHUB_SANDBOX_INSTALLATION_ID; permissions metadata:read / contents:write / pull_requests:write; events installation, installation_repositories, repository",
       "blocksReleaseCandidateReadiness": false,
       "blocksProductionAcceptance": true
     },
@@ -438,7 +460,7 @@
       "id": "GSC",
       "item": "Google Search Console live",
       "status": "EXTERNALLY BLOCKED",
-      "requirement": "section 2: YOUST_GSC_SERVICE_ACCOUNT (or GOOGLE_APPLICATION_CREDENTIALS, or YOUST_GSC_CLIENT_EMAIL + YOUST_GSC_PRIVATE_KEY); a property; the service account added as Restricted user",
+      "requirement": "section 2: YOUST_GSC_SERVICE_ACCOUNT (or GOOGLE_APPLICATION_CREDENTIALS, or YOUST_GSC_CLIENT_EMAIL + YOUST_GSC_PRIVATE_KEY); a chosen property; the service-account e-mail added as Restricted user",
       "blocksReleaseCandidateReadiness": false,
       "blocksProductionAcceptance": true
     },
@@ -454,7 +476,7 @@
       "id": "INDEXNOW",
       "item": "IndexNow live submission",
       "status": "EXTERNALLY BLOCKED",
-      "requirement": "section 4: YOUST_INDEXNOW_KEY (8-128 chars [A-Za-z0-9-]) and the key file served at https://<host>/<key>.txt on an externally verified host",
+      "requirement": "section 4: YOUST_INDEXNOW_KEY (8-128 chars [A-Za-z0-9-]); key file served at https://<host>/<key>.txt; host verified by the search engine",
       "blocksReleaseCandidateReadiness": false,
       "blocksProductionAcceptance": true
     },
@@ -462,30 +484,63 @@
       "id": "VAULT_KEY",
       "item": "per-website provider secret vault",
       "status": "PENDING",
-      "requirement": "section 5: YOUST_INTEGRATIONS_KEY (base64, 32 bytes); without it only process-wide env credentials work",
+      "requirement": "section 5: YOUST_INTEGRATIONS_KEY (base64, 32 bytes)",
       "blocksReleaseCandidateReadiness": false,
       "blocksProductionAcceptance": true
     },
     {
-      "id": "POSTGRES_LOCAL",
+      "id": "POSTGRES_TARGET",
       "item": "PostgreSQL on the target server",
       "status": "CI-BOUND",
-      "requirement": "a reachable server + DATABASE_URL; CI job real postgres green at 46b67c7",
+      "requirement": "reachable server + DATABASE_URL; CI job real postgres green at 8ce94d9",
       "blocksReleaseCandidateReadiness": false,
-      "blocksProductionAcceptance": false
+      "blocksProductionAcceptance": false,
+      "note": "operational: the deployment must run its own PG acceptance"
     },
     {
       "id": "SIGNING",
       "item": "release signing",
       "status": "PENDING",
-      "requirement": "a signing key and a detached signature over the 12 artifacts; MANIFEST.signing.status = PENDING, 0 signature files in the tree",
+      "requirement": "a signing key and a detached signature over the 12 artifacts; MANIFEST.signing.status = PENDING today",
       "blocksReleaseCandidateReadiness": false,
       "blocksProductionAcceptance": true
     }
   ],
+  "ownerApprovalsRequired": [
+    {
+      "id": "MERGE_MAIN",
+      "approval": "merge m7-parity to main",
+      "state": "not merged; main at dca7344, m7-parity at 8ce94d9"
+    },
+    {
+      "id": "TAG",
+      "approval": "create the release tag",
+      "state": "no tag at this commit; v1.0.0 points at f06db71"
+    },
+    {
+      "id": "PUBLISH",
+      "approval": "publish the packages",
+      "state": "nothing published; 9/11 packages private, @youst/core and @youst/next private:false with public publishConfig"
+    },
+    {
+      "id": "DEPLOY",
+      "approval": "deploy the HTTP service",
+      "state": "not performed; server/ is outside the published packages"
+    },
+    {
+      "id": "LICENSING",
+      "approval": "confirm licensing",
+      "state": "root GPL-3.0 with LICENSE; packages GPL-3.0-or-later; @youst/adapters declares no licence"
+    },
+    {
+      "id": "SIGNING",
+      "approval": "sign the artifacts",
+      "state": "PENDING, no key"
+    }
+  ],
   "couldNotVerify": [
-    "Node 22 test:all locally at 46b67c7 - Docker daemon stopped (npipe dockerDesktopLinuxEngine not found); CI node-22 leg success at this SHA is the evidence",
-    "npm run test:rust locally - no installed rustup toolchain; CI job rust component green at 46b67c7",
+    "Linux rebuild of the new workspace packing - Docker daemon unavailable on this host (npipe dockerDesktopLinuxEngine not found); byte-identity across platforms is not claimed, and content identity is structurally enforced",
+    "npm run test:rust locally - no installed rustup toolchain; CI job rust component green at 8ce94d9",
     "Real PostgreSQL locally - no server on 127.0.0.1:5432; CI job real postgres green",
     "Live M8 / M10 provider acceptance - no credentials",
     "Release signature - no signing key",
