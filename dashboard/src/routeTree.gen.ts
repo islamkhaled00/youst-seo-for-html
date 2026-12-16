@@ -20,6 +20,7 @@ import { Route as AuthenticatedContentRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated/editor'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
+import { Route as AuthenticatedRedirectsRouteImport } from './routes/_authenticated/redirects'
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
 import { Route as AuthenticatedSchemaRouteImport } from './routes/_authenticated/schema'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -85,6 +86,11 @@ const AuthenticatedLinksRoute = AuthenticatedLinksRouteImport.update({
   path: '/links',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRedirectsRoute = AuthenticatedRedirectsRouteImport.update({
+  id: '/redirects',
+  path: '/redirects',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRevisionsRoute = AuthenticatedRevisionsRouteImport.update({
   id: '/revisions',
   path: '/revisions',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/editor': typeof AuthenticatedEditorRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+  '/redirects': typeof AuthenticatedRedirectsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/editor': typeof AuthenticatedEditorRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
+  '/redirects': typeof AuthenticatedRedirectsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
   '/settings': typeof AuthenticatedSettingsRoute
@@ -188,6 +196,7 @@ export interface FileRoutesById {
   '/_authenticated/editor': typeof AuthenticatedEditorRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
+  '/_authenticated/redirects': typeof AuthenticatedRedirectsRoute
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
   '/_authenticated/schema': typeof AuthenticatedSchemaRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -212,6 +221,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/integrations'
     | '/links'
+    | '/redirects'
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -232,6 +242,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/integrations'
     | '/links'
+    | '/redirects'
     | '/revisions'
     | '/schema'
     | '/settings'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/_authenticated/editor'
     | '/_authenticated/integrations'
     | '/_authenticated/links'
+    | '/_authenticated/redirects'
     | '/_authenticated/revisions'
     | '/_authenticated/schema'
     | '/_authenticated/settings'
@@ -353,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLinksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/redirects': {
+      id: '/_authenticated/redirects'
+      path: '/redirects'
+      fullPath: '/redirects'
+      preLoaderRoute: typeof AuthenticatedRedirectsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/revisions': {
       id: '/_authenticated/revisions'
       path: '/revisions'
@@ -425,6 +444,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEditorRoute: typeof AuthenticatedEditorRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
+  AuthenticatedRedirectsRoute: typeof AuthenticatedRedirectsRoute
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
   AuthenticatedSchemaRoute: typeof AuthenticatedSchemaRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
@@ -443,6 +463,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEditorRoute: AuthenticatedEditorRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
+  AuthenticatedRedirectsRoute: AuthenticatedRedirectsRoute,
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
   AuthenticatedSchemaRoute: AuthenticatedSchemaRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,

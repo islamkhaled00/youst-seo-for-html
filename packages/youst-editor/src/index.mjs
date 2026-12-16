@@ -25,7 +25,7 @@ export function editorAsset(name) {
 }
 
 /** The page shell. Language and direction are decided here, not in the browser. */
-export function editorHtml({ lang = 'ar', title = 'Youst SEO', apiBase = '/api/v1', assetBase = '/__youst/editor' } = {}) {
+export function editorHtml({ lang = 'ar', title = 'RankMadar', apiBase = '/api/v1', assetBase = '/__youst/editor' } = {}) {
   const l = lang === 'en' ? 'en' : 'ar';
   const dir = l === 'ar' ? 'rtl' : 'ltr';
   return `<!DOCTYPE html>
