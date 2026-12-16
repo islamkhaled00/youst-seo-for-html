@@ -167,6 +167,22 @@ paths:
         - { name: websiteId, in: path, required: true, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, maximum: 500 } }
       responses: { '200': { description: ok }, '403': { description: forbidden }, '404': { description: not found } }
+  /websites/{websiteId}/content-intel:
+    get:
+      summary: content intelligence over stored page records (coverage, segmentation, duplication, cannibalisation candidates) with confirmed/heuristic/needs_site states
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, maximum: 500 } }
+      responses: { '200': { description: ok }, '403': { description: forbidden }, '404': { description: not found } }
+  /websites/{websiteId}/links:
+    get:
+      summary: internal link structure derived from stored pages (outbound/inbound counts, orphans, canonical and hreflang tallies) — computed, never crawled
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, maximum: 500 } }
+      responses: { '200': { description: ok }, '403': { description: forbidden }, '404': { description: not found } }
   /websites/{websiteId}/pages/{pageId}/revisions:
     get:
       summary: immutable revision history
