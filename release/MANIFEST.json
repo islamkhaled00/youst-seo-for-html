@@ -4,19 +4,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-15T20:54:06.619Z",
+    "at": "2026-12-16T10:04:02.261Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
-      "branch": "hermes/s21-blocker-fixes",
-      "sha": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
-      "short": "2a31cb9",
-      "dirty": false
+      "branch": "m7-parity",
+      "sha": "0ee43afa6a6dd799921e55a3e10cb13297bcad72",
+      "short": "0ee43af",
+      "dirty": true
     },
     "rootBundle": {
-      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
-      "commit": "2a31cb99d5d063b91536f12eee4faa8f4ae4324c",
+      "source": "git archive 0ee43afa6a6dd799921e55a3e10cb13297bcad72 (tracked files only, materialised outside the working tree)",
+      "commit": "0ee43afa6a6dd799921e55a3e10cb13297bcad72",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -342,10 +342,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive 2a31cb99d5d063b91536f12eee4faa8f4ae4324c (tracked files only, materialised outside the working tree)",
-      "bytes": 9067101,
-      "sha256": "6a0997e3112aab945171550c62b4fa4a50030b7bddf0724ef9f6d9b9988c3fd5",
-      "npmIntegrity": "sha512-7ESXyOFngPZNHZOwtkfU0BhmAhQKtsSEayFFhteXjRbr6vgKAs6b4rbZJ5ZgrQ3OSxnS/RrafreXNpX+GsWUKw==",
+      "source": "git archive 0ee43afa6a6dd799921e55a3e10cb13297bcad72 (tracked files only, materialised outside the working tree)",
+      "bytes": 9067320,
+      "sha256": "b5d5f331939d80e9bbbfda48191e5f268d1c01659c1e9362c2e9ff6607683de9",
+      "npmIntegrity": "sha512-ZQaEUnayFql0H1Y4AsjYZg88T9bvtxFs0aOTt+s6lVKgJeNCQS5iCIU2/YRRzyDJN/AjEGl5oP/H9s7pJvjUtA==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -504,7 +504,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9388368,
+    "bytes": 9388587,
     "workspace": 11,
     "root": 1
   },
@@ -536,24 +536,8 @@
       "note": "the build fails if any tarball lifecycle script names cargo/rustc, so a manifest only exists when none do"
     },
     "install": {
-      "status": "VERIFIED",
-      "at": "2026-12-15T20:54:26.181Z",
-      "workDirOutsideRepo": true,
-      "workDir": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25",
-      "node": "v24.14.0",
-      "platform": "win32-x64",
-      "tarballsInstalled": 12,
-      "checksPassed": 39,
-      "checksTotal": 39,
-      "failed": [],
-      "defects": [],
-      "rustOnPathBefore": {
-        "cargo": true,
-        "rustc": true
-      },
-      "rustRemovedFromPath": 2,
-      "command": "node tools/release/verify-install.mjs",
-      "evidence": "E:/HermesWorkspace/Temp/youst-rc-verify-mxp6j0yd-b38c25/verify-report.json"
+      "status": "NOT_RUN",
+      "note": "run node tools/release/verify-install.mjs --manifest release/MANIFEST.json"
     }
   }
 }
