@@ -1,0 +1,22 @@
+{
+  "label": "08-site-settings",
+  "method": "GET",
+  "url": "/api/v1/websites/web_iNoEzTBVYD3b/settings",
+  "status": 200,
+  "ms": 2,
+  "body": {
+    "settings": {
+      "name": "madeinegyptgate.com",
+      "baseUrl": "https://madeinegyptgate.com/",
+      "defaults": {
+        "title": "https://madeinegyptgate.com/"
+      },
+      "templates": {
+        "page": {
+          "description": "%%keyphrase%%%%excerpt%%"
+        }
+      },
+      "sep": " – "
+    }
+  }
+}

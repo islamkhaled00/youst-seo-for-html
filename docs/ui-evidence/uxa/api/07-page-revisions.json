@@ -1,0 +1,320 @@
+{
+  "label": "07-page-revisions",
+  "method": "GET",
+  "url": "/api/v1/websites/web_iNoEzTBVYD3b/pages/2b22af320e63a36a6905d38f/revisions",
+  "status": 200,
+  "ms": 4,
+  "body": {
+    "rows": [
+      {
+        "id": "rb245d655d9e0",
+        "seq": 3,
+        "revisionId": 3,
+        "pageId": "2b22af320e63a36a6905d38f",
+        "websiteId": "web_iNoEzTBVYD3b",
+        "op": "update",
+        "actor": "usr_cITcQMJBRzEq",
+        "source": "rollback:r0faade39e222",
+        "at": "2026-12-16T12:54:51.649Z",
+        "fromVersion": 4,
+        "toVersion": 5,
+        "previous": {
+          "title": "عنوان مؤقت للتجربة | مصنع النيل",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          },
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "next": {
+          "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          },
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "diff": {
+          "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك"
+        }
+      },
+      {
+        "id": "r11bd2b8851e5",
+        "seq": 2,
+        "revisionId": 2,
+        "pageId": "2b22af320e63a36a6905d38f",
+        "websiteId": "web_iNoEzTBVYD3b",
+        "op": "update",
+        "actor": "usr_cITcQMJBRzEq",
+        "source": "api",
+        "at": "2026-12-16T12:53:57.683Z",
+        "fromVersion": 3,
+        "toVersion": 4,
+        "previous": {
+          "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          },
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "next": {
+          "title": "عنوان مؤقت للتجربة | مصنع النيل",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          },
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "diff": {
+          "title": "عنوان مؤقت للتجربة | مصنع النيل"
+        }
+      },
+      {
+        "id": "r0faade39e222",
+        "seq": 1,
+        "revisionId": 1,
+        "pageId": "2b22af320e63a36a6905d38f",
+        "websiteId": "web_iNoEzTBVYD3b",
+        "op": "update",
+        "actor": "usr_cITcQMJBRzEq",
+        "source": "api",
+        "at": "2026-12-16T12:48:29.126Z",
+        "fromVersion": 1,
+        "toVersion": 2,
+        "previous": {
+          "title": "مصنع النيل للبلاستيك | تصنيع بلاستيك في مصر",
+          "description": "مصنع النيل للبلاستيك يصنع العبوات والحاويات البلاستيكية في مصر بخطوط حقن نفخ وتشكيل بالحقن، مع شهادات ISO 9001.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {},
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "next": {
+          "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "canonical": "https://nileplast.example/",
+          "robots": null,
+          "keyphrase": "مصنع بلاستيك في مصر",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "relatedKeyphrases": [],
+          "synonyms": [],
+          "og": {},
+          "twitter": {},
+          "schema": null,
+          "hreflang": [],
+          "cornerstone": false,
+          "locale": "ar",
+          "contentType": "page",
+          "slug": "home",
+          "url": "/",
+          "status": "published",
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          },
+          "websiteId": "web_iNoEzTBVYD3b",
+          "sourceId": "/"
+        },
+        "diff": {
+          "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+          "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+          "keyphrases": [
+            {
+              "phrase": "حاويات صناعية",
+              "synonyms": [
+                "حاويات",
+                "containers"
+              ]
+            },
+            {
+              "phrase": "عبوات بلاستيكية",
+              "synonyms": [
+                "packaging"
+              ]
+            }
+          ],
+          "states": {
+            "title": "override",
+            "description": "override",
+            "keyphrase": "override",
+            "keyphrases": "override",
+            "slug": "override"
+          }
+        }
+      }
+    ]
+  }
+}

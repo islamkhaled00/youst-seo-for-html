@@ -1,0 +1,22 @@
+{
+  "label": "09-github-installations",
+  "method": "GET",
+  "url": "/api/v1/github/installations",
+  "status": 200,
+  "ms": 2,
+  "body": {
+    "configured": false,
+    "storage": {
+      "kind": "json",
+      "from": "json"
+    },
+    "permissions": {
+      "metadata": "read",
+      "contents": "write",
+      "pull_requests": "write"
+    },
+    "rows": [],
+    "total": 0,
+    "pending": 0
+  }
+}

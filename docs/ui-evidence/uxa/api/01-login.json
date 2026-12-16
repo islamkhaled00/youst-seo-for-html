@@ -1,0 +1,20 @@
+{
+  "label": "01-login",
+  "method": "POST",
+  "url": "/api/v1/auth/login",
+  "status": 200,
+  "ms": 135,
+  "body": {
+    "user": {
+      "id": "usr_cITcQMJBRzEq",
+      "email": "admin@youst-demo.local",
+      "name": "Demo Administrator",
+      "status": "active",
+      "createdAt": "2026-12-16T12:13:20.676Z",
+      "lastLoginAt": "2026-12-16T16:43:48.694Z",
+      "totpEnabled": false
+    },
+    "csrf": "[redacted]",
+    "session": "ses_jrY_lObtRiBs"
+  }
+}

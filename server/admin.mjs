@@ -7,6 +7,11 @@
  *   /api/admin/sites/:wid                  per-site detail: settings, health by assessment, revisions
  *   /api/admin/sites/:wid/bulk-analysis    bounded, resumable bulk run of the existing engine
  *   /admin, /__youst/admin/*               the vanilla AR/EN dashboard bundle
+ *   /admin/app, /admin/app/*               the built RankMadar SPA (dashboard/dist), history fallback
+ *
+ * The SPA is static output from `npm run build` inside `dashboard/`; this server is the only
+ * thing that serves it, so production needs no second dev server. Its data all comes from the
+ * same-origin /api/v1 and /api/admin endpoints below — the page itself is public, the data is not.
  *
  * Design rules, the same ones the REST API enforces:
  *   • identity comes from the session cookie or an API key — never from the request body;
@@ -44,6 +49,110 @@ const ASSETS = Object.freeze({
   'admin.css': 'text/css; charset=utf-8',
   'admin.js': 'application/javascript; charset=utf-8',
 });
+
+/* ---------------------------------------------------------------- RankMadar SPA */
+
+/**
+ * The dashboard is built by Vite into `dashboard/dist` and served here under /admin/app.
+ * Its router basepath is compiled in, so the mount point must match `vite.config.ts` `base`.
+ */
+const SPA_PREFIX = '/admin/app';
+const SPA_DIR = path.resolve(here, '..', 'dashboard', 'dist');
+
+const SPA_TYPES = Object.freeze({
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.map': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+});
+
+/** The SPA needs its own CSP: scripts and styles are same-origin files, nothing is remote. */
+const SPA_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+function spaFileFor(pathname) {
+  const rel = pathname.slice(SPA_PREFIX.length);
+  const clean = decodeURIComponent(rel || '/');
+  const candidate = path.resolve(SPA_DIR, '.' + (clean.startsWith('/') ? clean : '/' + clean));
+  // never serve outside the built directory, whatever the request said
+  if (!candidate.startsWith(SPA_DIR + path.sep) && candidate !== SPA_DIR) return null;
+  return candidate;
+}
+
+/** JSON for the SPA's own error paths (module scope: the API's `json()` lives inside the factory). */
+function spaJson(res, status, payload) {
+  if (res.writableEnded) return;
+  res.statusCode = status;
+  res.setHeader('content-type', 'application/json; charset=utf-8');
+  res.setHeader('cache-control', 'no-store');
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.end(JSON.stringify(payload));
+}
+
+function serveSpa(req, res, url) {
+  if (!fs.existsSync(SPA_DIR)) {
+    return spaJson(res, 503, {
+      error: {
+        code: 'SPA_NOT_BUILT',
+        message: 'dashboard/dist is missing — run `npm run build` in dashboard/',
+      },
+    });
+  }
+
+  let file = null;
+  try { file = spaFileFor(url.pathname); } catch { file = null; }      // bad %-escape
+  if (!file) return spaJson(res, 400, { error: { code: 'EVALID', message: 'invalid path' } });
+
+  const isAsset = url.pathname.startsWith(SPA_PREFIX + '/assets/') || /\.(png|svg|ico|webp|jpe?g|woff2?)$/i.test(url.pathname);
+  const exists = fs.existsSync(file) && fs.statSync(file).isFile();
+
+  // history fallback: an unknown path WITHOUT a file extension is a client route, not a missing
+  // asset — a missing .js must 404 rather than answer with index.html and break the module graph
+  const wantsHtml = !exists && !/\.[a-z0-9]+$/i.test(url.pathname);
+  if (!exists && !wantsHtml) return spaJson(res, 404, { error: { code: 'NOT_FOUND', message: 'no such asset' } });
+
+  const target = exists ? file : path.join(SPA_DIR, 'index.html');
+  let body;
+  try { body = fs.readFileSync(target); } catch { return spaJson(res, 404, { error: { code: 'NOT_FOUND', message: 'not found' } }); }
+
+  const ext = path.extname(target).toLowerCase();
+  res.statusCode = 200;
+  res.setHeader('content-type', SPA_TYPES[ext] || 'application/octet-stream');
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('x-frame-options', 'DENY');
+  if (ext === '.html') {
+    res.setHeader('cache-control', 'no-store');           // an upgraded UI must never come from cache
+    res.setHeader('content-security-policy', SPA_CSP);
+  } else if (isAsset) {
+    // vite fingerprints every asset name, so a long cache is safe for those and only those
+    res.setHeader('cache-control', 'public, max-age=31536000, immutable');
+  } else {
+    res.setHeader('cache-control', 'no-cache');
+  }
+  if (req.method === 'HEAD') return res.end();
+  return res.end(body);
+}
 
 /** Detail view: how many pages are listed, and how many are scanned for revisions. */
 const DETAIL_PAGE_ROWS = 20;
@@ -461,6 +570,11 @@ export function createAdminApi({ identity, store, config = {}, limiter = null })
 
     if (url.pathname.startsWith('/api/admin/') || url.pathname === '/api/admin') {
       return handleApi(req, res, url, requestId);
+    }
+
+    // RankMadar SPA: the built dashboard, mounted under /admin/app (history fallback included).
+    if (url.pathname === SPA_PREFIX || url.pathname.startsWith(SPA_PREFIX + '/')) {
+      return serveSpa(req, res, url);
     }
 
     if (url.pathname === '/admin' || url.pathname === '/admin/') {

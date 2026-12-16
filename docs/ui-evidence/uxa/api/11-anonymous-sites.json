@@ -1,0 +1,14 @@
+{
+  "label": "11-anonymous-sites",
+  "method": "GET",
+  "url": "/api/admin/sites?limit=1",
+  "status": 401,
+  "ms": 2,
+  "body": {
+    "error": {
+      "code": "UNAUTHENTICATED",
+      "message": "login required",
+      "requestId": "140bd2a4-fa0a-46be-a7c2-5d1c42f11ddd"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "label": "10-health",
+  "method": "GET",
+  "url": "/api/v1/health",
+  "status": 200,
+  "ms": 2,
+  "body": {
+    "status": "ok",
+    "uptimeSec": 45
+  }
+}
