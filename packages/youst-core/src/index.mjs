@@ -21,7 +21,9 @@ import ar from './engine/ar.js';
 import htmlFields from './engine/html.js';
 
 // ESM libraries
-export { measure, measurePage, htmlToText, countWords, decodeEntities } from './lib/render-text.mjs';
+export { measure, measurePage, htmlToText, countWords, decodeEntities, stripHidden, dropChrome } from './lib/render-text.mjs';
+// Heading outline: HTML → [{level, text}] and the analyzer's `'## Title'` form, in one place.
+export { headingOutline, normaliseHeadings, headingLines, headingText, MAX_HEADINGS, MAX_HEADING_LEN } from './lib/headings.mjs';
 export { findRegion, regionMetrics } from './lib/content-region.mjs';
 export { loadMap, typeOf, DEFAULT_MAP } from './lib/map.mjs';
 export { crossAudit, indexSite } from './lib/cross.mjs';

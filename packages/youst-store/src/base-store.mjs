@@ -11,8 +11,11 @@
  * Adapters only implement `_load()` and `_persist()`. Keep this class boring:
  * that is what makes JSON, SQLite and Postgres interchangeable.
  */
+// Narrow subpath import: the store needs one pure function, not the whole engine (the wasm loader
+// must never be pulled in by opening a store).
+import { normaliseHeadings } from '@youst/core/lib/headings.mjs';
 import { SCHEMA_VERSION, ENGINE_VERSION, emptyRecord, pageIdFor, newRevisionId, changedFields, WRITABLE,
-  newWebsiteId, normaliseBaseUrl, websiteSlug, normaliseRoot } from './schema.mjs';
+  ANALYSIS_INPUTS, newWebsiteId, normaliseBaseUrl, websiteSlug, normaliseRoot } from './schema.mjs';
 
 /** Pagination defaults for `selectPages`, shared by the API and the CLI. */
 export const DEFAULT_PAGE_LIMIT = 50;
@@ -455,6 +458,9 @@ export class BaseStore {
 
     const next = Object.assign(emptyRecord(), prev || {}, input, {
       id, websiteId, sourceId: input.sourceId || (prev && prev.sourceId) || sourceId,
+      // One canonical outline shape whatever the writer supplied (objects from the scanner,
+      // `'## Title'` strings from the editor) — every adapter then persists the same thing.
+      headings: input.headings !== undefined ? normaliseHeadings(input.headings) : ((prev && prev.headings) || []),
       version: (prev ? prev.version : 0) + 1,
       modifiedAt: new Date().toISOString(),
       createdAt: prev ? prev.createdAt : new Date().toISOString(),
@@ -467,6 +473,16 @@ export class BaseStore {
     }
     if (prev && next.contentHash && prev.contentHash && next.contentHash !== prev.contentHash) {
       next.analysisStale = true;
+    } else if (prev && !input.analysis) {
+      // No new analysis came with this write: if an input the analysis was computed from moved
+      // (title, description, keyphrase, slug, content hash, heading outline), the stored numbers no
+      // longer describe the record. A writer that DOES bring an analysis (analyze, bulk) sets
+      // `analysisStale` itself and is never second-guessed here.
+      // `headings` is normalised to `[]` before comparing: a record written before the field
+      // existed has no outline rather than an empty one, and that is not a change.
+      const value = (rec, k) => (k === 'headings' ? (rec.headings || []) : (rec[k] ?? null));
+      const moved = ANALYSIS_INPUTS.filter((k) => JSON.stringify(value(prev, k)) !== JSON.stringify(value(next, k)));
+      if (moved.length) next.analysisStale = true;
     }
     for (const k of WRITABLE) if (!(k in next)) next[k] = prev ? prev[k] : emptyRecord()[k];
 
@@ -597,6 +613,7 @@ export class BaseStore {
     for (const rec of Object.values(payload.pages || {})) {
       const prev = this.state.pages[rec.id];
       this.state.pages[rec.id] = Object.assign(emptyRecord(), rec, {
+        headings: normaliseHeadings(rec.headings),
         version: prev ? Math.max(prev.version, rec.version || 0) : rec.version || 1,
         createdAt: rec.createdAt || new Date().toISOString(),
         modifiedAt: new Date().toISOString(),
@@ -704,7 +721,7 @@ function pageComparator(sort) {
 
 function pick(rec) {
   const out = {};
-  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId']) {
+  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId', 'headings']) {
     if (rec[k] !== undefined) out[k] = rec[k];
   }
   return out;

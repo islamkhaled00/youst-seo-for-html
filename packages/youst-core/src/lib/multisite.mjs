@@ -22,6 +22,7 @@
  */
 
 import { analyzeIndependent } from './independent-analysis.mjs';
+import { headingLines, headingText } from './headings.mjs';
 
 export const MULTISITE_VERSION = '1.0.0';
 
@@ -548,6 +549,11 @@ export async function runBulkAnalysis(store, {
     try {
       const result = await analyze({
         content,
+        // The outline the scan stored with the page. Analysing only the text made every page look
+        // like a page without headings; a record written before headings existed passes an empty
+        // list, which is reported as "no H1" rather than guessed at from the title.
+        headings: headingLines(rec.headings),
+        headingsText: headingText(rec.headings),
         title: rec.title || '',
         description: rec.description || '',
         slug: rec.slug || '',

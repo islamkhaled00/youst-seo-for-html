@@ -295,6 +295,7 @@ place and verification still fails — the mode bits are not the ACL.
 | `selectPagesTenant` | delegates | delegates | `withTenant` (RLS) |
 | `adoptOrphanPages` (re-key + history) | in-memory | in-memory, revisions re-pointed in `_persist` | one tenant transaction |
 | `byUrl(url, websiteId)` scoped URL index | yes | yes | yes |
+| heading outline `headings: [{level, text}]` | record JSON | record JSON | record JSONB |
 
 Proven in this session: JSON and SQLite, by `node tests/m11-scan-inventory.test.mjs` (including a
 SQLite reopen that must still show the adopted page and its `adopt` revision) and by
@@ -313,10 +314,91 @@ implemented but not executed here. Two things to know when a CI job with `YOUST_
 
 ---
 
-## 6. Tests
+## 6. Heading outline: the false `h1: bad` finding
+
+### What was observed
+
+The demo reported `{"id":"h1","bad":5,"total":5}` for five pages that each contain exactly one
+`<h1>` (`E:/youst-demo/site/index.html:29`, line 25 on the other four). The finding was produced by
+our own import path, not by the site.
+
+### Root cause
+
+`scan` stored `url`/`slug`/`contentHash` and nothing else; `import` stored `content` as flattened
+text (`htmlToText`). The analyzed text has no way to say "this line is an H1" — `htmlToText` turns
+`<h1>Title</h1>` into a line like any other — and no heading list was ever sent to the engine. The
+structure assessment therefore counted zero headings (`detail: "0 h1 · 0 headings"`) and reported
+`h1: missing` on every page. The engine was right; the input was wrong.
+
+### What changed
+
+* `packages/youst-core/src/lib/headings.mjs` — one place that owns the outline:
+  `headingOutline(html)` parses `<h1>…<h6>` from the same region the text comes from (hidden nodes
+  and header/nav/footer chrome dropped, tags stripped, entities decoded, document order kept),
+  `normaliseHeadings`, `headingLines` (the engine's `'# Title' / '## Sub'` form) and `headingText`.
+* The record carries `headings: [{level, text}]` in document order — `emptyRecord`, `WRITABLE`, the
+  revision snapshot, and every adapter (JSON, SQLite, PostgreSQL) persist the same shape. An empty
+  heading is kept as `{level: n, text: ''}`: it is a defect of the page and `emptyHeadings` counts
+  it.
+* `youst scan` stores `content` (the visible text) **and** `headings`, so the record is analysable
+  without the HTML files — the undocumented `youst import` is no longer needed for that either.
+* `youst analyze` extracts the outline from the HTML it is already reading and passes
+  `headings`/`headingsText` to `analyzeIndependent`; it also refreshes the record's outline.
+* `youst import` derives the outline when the dump kept markup in `content`; a dump of flattened
+  text cannot be recovered that way — re-scan the site (`youst scan`).
+* `runBulkAnalysis` (the admin dashboard's path) passes the stored outline, and the analysis
+  endpoint (`POST /websites/:wid/pages/:pid/analysis`) falls back to it when the editor sends no
+  headings — the request still wins, because the editor analyses what is being typed now.
+* `headings` joined `ANALYSIS_INPUTS`: refreshing the outline marks the stored analysis stale, so the
+  next bulk run re-scores the page. A write that brings its own analysis is never second-guessed.
+
+No scoring rule, threshold or weight was touched, and no raw HTML is injected into `content` — the
+outline is stored beside the text and converted to the engine's string form at analysis time.
+
+### Before / after on a copy of the demo site
+
+Same five pages, same page ids (`2b22af320e63a36a6905d38f`, `1fc60a8113afdd1f05dbf617`,
+`7d5e78018e3df25feab64c06`, `1abd5a10408f50a2804cb3df`, `4f403eadcc8ce1dcf94804f5`), same files.
+
+```
+BEFORE — the demo store as imported (text only, no outline)
+  /            id 2b22af320e63a36a6905d38f | headings: [] | h1: missing "0 h1 · 0 headings"
+  /about/      id 1fc60a8113afdd1f05dbf617 | headings: [] | h1: missing "0 h1 · 0 headings"
+  /products/   id 7d5e78018e3df25feab64c06 | headings: [] | h1: missing "0 h1 · 0 headings"
+  /quality/    id 1abd5a10408f50a2804cb3df | headings: [] | h1: missing "0 h1 · 0 headings"
+  /contact/    id 4f403eadcc8ce1dcf94804f5 | headings: [] | h1: missing "0 h1 · 0 headings"
+  site-wide h1 aggregate: {"id":"h1","bad":5,"ok":0,"good":0,"total":5}
+
+$ youst scan --site …/site --store …/data/seo
+SCAN — website web_iNoEzTBVYD3b (root · identity youst-identity.json) · created 5 · updated 0
+  /about/      id 1fc60a8113afdd1f05dbf617 | headings: [{"level":1,"text":"من نحن"},{"level":2,"text":"فريق العمل"},…]
+
+BULK — analysed 5 · skipped [] · errors [] · site-wide h1 aggregate: {"id":"h1","bad":0,"ok":0,"good":5,"total":5}
+
+AFTER — the same five pages
+  /            id 2b22af320e63a36a6905d38f | h1: good "1 h1 · 3 headings"
+  /about/      id 1fc60a8113afdd1f05dbf617 | h1: good "1 h1 · 3 headings"
+  /products/   id 7d5e78018e3df25feab64c06 | h1: good "1 h1 · 4 headings"
+  /quality/    id 1abd5a10408f50a2804cb3df | h1: good "1 h1 · 4 headings"
+  /contact/    id 4f403eadcc8ce1dcf94804f5 | h1: good "1 h1 · 3 headings"
+```
+
+`youst analyze` (reading the same HTML) produces the same rows, and a bulk run over the same records
+reproduces them from the stored outline.
+
+### Legacy records
+
+A record without an outline is **not** given one by guesswork: it analyses with an empty heading
+list, which the engine reports as `h1: missing` — the truth about what is stored — and the fixture
+in `tests/m11-scan-inventory.test.mjs` pins that (`0 h1 · 0 headings`, never `# Title` invented from
+the record title). Re-scanning the site writes the outline for every page whose markup it can read,
+keeps the page id, and marks the now-invalid analysis stale so the next bulk run re-scores it.
+
+## 7. Tests
 
 ```bash
-node tests/m11-scan-inventory.test.mjs   # 24 checks: inventory, adoption, page selection, ACL, dates, SQLite
+node tests/m11-scan-inventory.test.mjs   # 29 checks: inventory, adoption, page selection, ACL, dates,
+                                          #            heading outline → analyzer row, SQLite
 node packages/youst-store/test/store.test.mjs
 node packages/youst-cli/test/cli.test.mjs
 npm run test:all
