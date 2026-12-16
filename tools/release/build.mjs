@@ -100,6 +100,31 @@ export function materialiseCommit(commit, dest, { exclude = ROOT_BUNDLE_EXCLUDED
   return { files, excluded, unsupported, entries: tar.entries.length };
 }
 
+/**
+ * A materialised, LF-canonicalised copy of the tracked tree at HEAD, created once per build.
+ *
+ * `materialiseCommit` runs `git archive` with core.autocrlf=false / core.eol=lf, so the bytes here are
+ * a function of the commit and not of the platform that checked it out. Workspace packages are packed
+ * from this copy rather than the working tree (F8); the directory is removed when the build finishes.
+ */
+let lfTree = null;
+function lfCommitTree() {
+  if (lfTree) return lfTree;
+  const commit = gitCommit();
+  if (!commit) {
+    throw Object.assign(new Error('packing workspace packages needs a commit (they are packed from the canonical tree, not the working tree) — run this inside the repository'), { code: 'ENOGIT' });
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'youst-lf-tree-'));
+  materialiseCommit(commit, dir, { exclude: [] });
+  lfTree = dir;
+  return dir;
+}
+
+/** Remove the canonical copy, if one was created. */
+export function releaseLfTree() {
+  if (lfTree) { fs.rmSync(lfTree, { recursive: true, force: true }); lfTree = null; }
+}
+
 /** Every directory under packages/ that has its own package.json, plus the root package. */
 export function packageTargets() {
   const out = fs.readdirSync(PKG_DIR, { withFileTypes: true })
@@ -208,6 +233,13 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
   for (const target of packageTargets()) {
     let packDir = target.dir;
     let staging = null;
+    if (target.scope !== 'root') {
+      // F8: pack workspace packages from the LF-canonicalised content of the COMMIT, not the working
+      // tree. With core.autocrlf=true every text file on disk carries CRLF, `npm pack` embeds it
+      // verbatim, and the resulting artifacts only verified against the checksums on the machine that
+      // built them — 10 of 12 differed from a Linux rebuild by CRLF alone.
+      packDir = path.join(lfCommitTree(), path.relative(REPO, target.dir).split(path.sep).join('/'));
+    }
     if (target.scope === 'root') {
       // The root bundle is a SOURCE SNAPSHOT: it is defined as the files tracked at HEAD, so its
       // bytes are a function of the commit and not of what happens to be on disk. Packing the
@@ -283,6 +315,8 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
     if (!a.wasm) problems.push(a.file + ': no wasm artifact');
     else if (a.wasm.sha256 !== repoWasmSha) problems.push(a.file + ': wasm sha256 ' + a.wasm.sha256 + ' does not match the committed artifact ' + repoWasmSha);
   }
+
+  releaseLfTree();
 
   const manifest = {
     schemaVersion: 1,

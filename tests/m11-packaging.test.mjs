@@ -193,6 +193,24 @@ await step('the cross-platform claim is backed by a pinned line-ending rule for 
   assert.deepEqual(unpinned, [], 'shipped extensions not pinned to LF (their tarballs differ across platforms): ' + unpinned.join(', '));
 });
 
+await step('no shipped tarball carries CRLF inside a text entry (an artifact must not depend on the build host)', () => {
+  // F8: the artifacts used to be packed from the working tree, so a Windows checkout embedded CRLF and
+  // ten of twelve tarballs differed from a Linux rebuild by that alone — the checksums then verified only
+  // on the machine that produced them. Byte-level gate, because a pinned extension list did not catch it.
+  const offenders = [];
+  for (const a of built.manifest.artifacts) {
+    const tar = readTarball(path.resolve(path.dirname(MANIFEST), a.path));
+    for (const entry of tar.entries) {
+      if (entry.type !== 'file') continue;
+      const bytes = tar.read(entry.path);
+      if (!bytes || !bytes.length) continue;
+      if (bytes.subarray(0, 8000).includes(0)) continue; // binary payload (wasm/png/ico): \r\n is data, not a line ending
+      if (bytes.includes(Buffer.from('\r\n'))) offenders.push(a.path + '!' + entry.path);
+    }
+  }
+  assert.deepEqual(offenders.slice(0, 5), [], 'CRLF inside text entries: ' + offenders.slice(0, 5).join(', '));
+});
+
 await step('a tarball with the wasm loader and no artifact is refused by the verifier', () => {
   const coreTarball = path.resolve(path.dirname(MANIFEST), built.manifest.artifacts.find((a) => a.name === '@youst/core').path);
   const broken = path.join(W, 'negative', 'no-wasm');
