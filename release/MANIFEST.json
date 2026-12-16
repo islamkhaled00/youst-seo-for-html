@@ -4,20 +4,20 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-16T10:42:40.540Z",
+    "at": "2026-12-16T11:06:02.321Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "m7-parity",
-      "sha": "46b67c75f834767f5b328a11005fbff316796359",
-      "short": "46b67c7",
-      "dirty": false,
-      "shaRole": "the tree that was packed (see commitRoles.sourceSha)"
+      "sha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
+      "short": "33c24a5",
+      "dirty": true,
+      "shaRole": "tree packed (see commitRoles.sourceSha)"
     },
     "rootBundle": {
-      "source": "git archive 46b67c75f834767f5b328a11005fbff316796359 (tracked files only, materialised outside the working tree)",
-      "commit": "46b67c75f834767f5b328a11005fbff316796359",
+      "source": "git archive 33c24a5b07f185f71dfa32c65acbac40c5de3eb0 (tracked files only, materialised outside the working tree)",
+      "commit": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
       "files": 483,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -343,10 +343,10 @@
       "scope": "root",
       "file": "youst-seo-for-html-0.1.0.tgz",
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "source": "git archive 46b67c75f834767f5b328a11005fbff316796359 (tracked files only, materialised outside the working tree)",
-      "bytes": 9068143,
-      "sha256": "f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f",
-      "npmIntegrity": "sha512-C4fKgaukxlGef+sNNAqctotwrs92/TKVy8xi7Qgmw7kbj4dIMNC8jHstk6VeV+WZyC4aDlVr5543cIL6VQhjGA==",
+      "source": "git archive 33c24a5b07f185f71dfa32c65acbac40c5de3eb0 (tracked files only, materialised outside the working tree)",
+      "bytes": 9060192,
+      "sha256": "a82422357b87c5151d253662170d6119da17a91e3af0fedb4eb87507d8a90c1e",
+      "npmIntegrity": "sha512-uBTcZKoGqByGDHImShlf0vgggdd2p9PGbDtIQ0hlV0giZcTLxZplVtgybGWd+cHhf+dZuA8ZGDLIi4QaQL20Pg==",
       "private": true,
       "license": "GPL-3.0",
       "entries": 478,
@@ -505,7 +505,7 @@
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9389410,
+    "bytes": 9381459,
     "workspace": 11,
     "root": 1
   },
@@ -542,11 +542,10 @@
     }
   },
   "commitRoles": {
-    "sourceSha": "46b67c75f834767f5b328a11005fbff316796359",
-    "sourceShaNote": "the commit whose tracked tree was packed. It contains the F8 fix (workspace packages packed from the canonical LF tree) and its regression gate; the root source bundle in this manifest was built from exactly this tree.",
-    "deliverySha": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
-    "deliveryShaNote": "the commit that carries this metadata. Because the manifest states the SHA of its own commit, it cannot name the commit that contains it; it names the tree it packed instead. A later documentation-only commit does not change any artifact digest — proven by rebuilding at 8ce94d9 and comparing CHECKSUMS.txt byte for byte (identical).",
-    "artifactDigests": "artifacts[].sha256 below, mirrored in CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`",
-    "distinction": "source = code that was packed · delivery = commit carrying the release metadata · artifact = sha256 of each produced tarball. Third-party consumer verifies artifacts, not commits."
+    "sourceSha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
+    "sourceShaNote": "the commit whose tracked tree was packed into the artifacts below; it carries the F8 fix and its regression gate",
+    "deliveryShaNote": "the manifest names the tree it packed, not the commit that stores this file, because a file cannot contain its own commit hash. release/ is excluded from the source bundle, so the metadata-only commit that ships these numbers does not change any digest — that is why the twelve digests below verify from a fresh checkout.",
+    "artifactDigests": "artifacts[].sha256, mirrored in CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`",
+    "distinction": "source SHA = code packed · delivery commit = the metadata commit · artifact sha256 = what a consumer verifies"
   }
 }

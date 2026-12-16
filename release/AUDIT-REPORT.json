@@ -4,7 +4,7 @@
     "product": "youst-seo-for-html",
     "version": "0.1.0",
     "candidate": true,
-    "sourceSha": "46b67c75f834767f5b328a11005fbff316796359",
+    "sourceSha": "33c24a5b07f185f71dfa32c65acbac40c5de3eb0",
     "deliverySha": "8ce94d9f7b5a0429eb1eda90f15271988cccd1ad",
     "ci": {
       "run": 49777994303,
@@ -223,13 +223,13 @@
     },
     {
       "path": "dist/youst-seo-for-html-0.1.0.tgz",
-      "bytes": 9068143,
-      "sha256": "f43ccf61bf036d6f187ad736c15ce60779576844c7e3bf46204c561316be5e7f"
+      "bytes": 9060192,
+      "sha256": "a82422357b87c5151d253662170d6119da17a91e3af0fedb4eb87507d8a90c1e"
     }
   ],
   "totals": {
     "artifacts": 12,
-    "bytes": 9389410
+    "bytes": 9381459
   },
   "requiredOwnerApprovals": [
     "merge m7-parity into main",
