@@ -1,0 +1,58 @@
+{
+  "label": "05-pages",
+  "method": "GET",
+  "url": "/api/v1/websites/web_iNoEzTBVYD3b/pages?limit=500",
+  "status": 200,
+  "ms": 3,
+  "body": {
+    "rows": [
+      {
+        "id": "2b22af320e63a36a6905d38f",
+        "url": "/",
+        "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+        "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+        "version": 6,
+        "stale": false,
+        "websiteId": "web_iNoEzTBVYD3b"
+      },
+      {
+        "id": "1fc60a8113afdd1f05dbf617",
+        "url": "/about/",
+        "title": "من نحن | مصنع النيل للبلاستيك",
+        "description": "تعرف على تاريخ مصنع النيل للبلاستيك وفريقه وقدراته التصنيعية في مصر، من ورشة صغيرة عام 2004 إلى خطوط إنتاج آلية.",
+        "version": 4,
+        "stale": false,
+        "websiteId": "web_iNoEzTBVYD3b"
+      },
+      {
+        "id": "4f403eadcc8ce1dcf94804f5",
+        "url": "/contact/",
+        "title": "Contact the factory | Nile Plastics",
+        "description": "Contact Nile Plastics for packaging quotations, mould projects and factory visits. Sales office hours and address in 10th of Ramadan City, Egypt.",
+        "version": 4,
+        "stale": false,
+        "websiteId": "web_iNoEzTBVYD3b"
+      },
+      {
+        "id": "7d5e78018e3df25feab64c06",
+        "url": "/products/",
+        "title": "Products | Custom injection molding at Nile Plastics",
+        "description": "Custom injection molding, blow molding and film extrusion for food, pharma and construction packaging, produced in Egypt with short lead times.",
+        "version": 4,
+        "stale": false,
+        "websiteId": "web_iNoEzTBVYD3b"
+      },
+      {
+        "id": "1abd5a10408f50a2804cb3df",
+        "url": "/quality/",
+        "title": "Quality and ISO 9001 certification | Nile Plastics",
+        "description": "How Nile Plastics tests every production batch: dimensional checks, pressure tests, food contact compliance and ISO 9001 certification.",
+        "version": 4,
+        "stale": false,
+        "websiteId": "web_iNoEzTBVYD3b"
+      }
+    ],
+    "total": 7,
+    "websiteId": "web_iNoEzTBVYD3b"
+  }
+}

@@ -1,0 +1,408 @@
+{
+  "label": "06-page",
+  "method": "GET",
+  "url": "/api/v1/websites/web_iNoEzTBVYD3b/pages/2b22af320e63a36a6905d38f",
+  "status": 200,
+  "ms": 3,
+  "body": {
+    "record": {
+      "id": "2b22af320e63a36a6905d38f",
+      "websiteId": "web_iNoEzTBVYD3b",
+      "contentType": "page",
+      "sourceId": "/",
+      "url": "/",
+      "historicalUrls": [],
+      "slug": "home",
+      "locale": "ar",
+      "keyphrase": "مصنع بلاستيك في مصر",
+      "keyphrases": [
+        {
+          "phrase": "حاويات صناعية",
+          "synonyms": [
+            "حاويات",
+            "containers"
+          ]
+        },
+        {
+          "phrase": "عبوات بلاستيكية",
+          "synonyms": [
+            "packaging"
+          ]
+        }
+      ],
+      "relatedKeyphrases": [],
+      "synonyms": [],
+      "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+      "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+      "canonical": "https://nileplast.example/",
+      "robots": null,
+      "og": {},
+      "twitter": {},
+      "schema": null,
+      "hreflang": [],
+      "cornerstone": false,
+      "states": {
+        "title": "override",
+        "description": "override",
+        "keyphrase": "override",
+        "keyphrases": "override",
+        "slug": "override"
+      },
+      "analysis": {
+        "engine": "rust-wasm",
+        "engineVersion": "youst-core@1.0.0",
+        "seo": [
+          {
+            "id": "keyphrase:مصنع بلاستيك في مصر",
+            "rating": "good",
+            "hasScore": true,
+            "text": "العبارة موزّعة توزيعًا جيدًا؛ حافظ على التوازن دون إفراط.",
+            "score": 72,
+            "state": "even",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "keyphrase:حاويات صناعية",
+            "rating": "ok",
+            "hasScore": true,
+            "text": "أضف العبارة إلى عنوان SEO.",
+            "score": 44,
+            "state": "uneven",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "keyphrase:عبوات بلاستيكية",
+            "rating": "ok",
+            "hasScore": true,
+            "text": "أضف العبارة إلى عنوان SEO.",
+            "score": 44,
+            "state": "uneven",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "title",
+            "rating": "good",
+            "hasScore": true,
+            "text": "العنوان يحمل العبارة ويتّسع له نتيجة البحث.",
+            "score": 90,
+            "state": "good",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "description",
+            "rating": "good",
+            "hasScore": true,
+            "text": "الوصف داخل حدود العرض ويستخدم العبارة.",
+            "score": 90,
+            "state": "good",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "contentLength",
+            "rating": "ok",
+            "hasScore": true,
+            "text": "الصفحة تحتوي محتوى كافيًا للتقييم.",
+            "score": 65,
+            "state": "ok",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "h1",
+            "rating": "bad",
+            "hasScore": true,
+            "text": "لا يوجد عنوان H1 في الصفحة.",
+            "score": 40,
+            "state": "missing",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "emptyHeadings",
+            "rating": "good",
+            "hasScore": true,
+            "text": "لا عناوين فارغة.",
+            "score": 90,
+            "state": "good",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "images",
+            "rating": "ok",
+            "hasScore": false,
+            "text": "المحرّر لم يوفّر صور الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+            "score": 0,
+            "state": "needs_site",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "links",
+            "rating": "ok",
+            "hasScore": false,
+            "text": "المحرّر لم يوفّر روابط الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+            "score": 0,
+            "state": "needs_site",
+            "source": "rust-wasm"
+          },
+          {
+            "id": "siteWideChecks",
+            "rating": "ok",
+            "hasScore": false,
+            "text": "الفحوص على مستوى الموقع تحتاج جرد الموقع كاملًا؛ هذه الصفحة لا تستطيع الإجابة.",
+            "score": 0,
+            "state": "needs_site",
+            "source": "rust-wasm"
+          }
+        ],
+        "readability": [
+          {
+            "id": "readability",
+            "rating": "ok",
+            "hasScore": true,
+            "text": "عدة جمل تبدأ بالكلمة نفسها.",
+            "score": 70,
+            "state": "ok",
+            "source": "rust-wasm"
+          }
+        ],
+        "scores": {
+          "seo": 67,
+          "readability": 70,
+          "seoState": "scored",
+          "readabilityState": "scored"
+        },
+        "scoring": {
+          "source": "rust-score",
+          "seo": {
+            "score": 67,
+            "state": "scored",
+            "counted": [
+              "keyphraseDistribution",
+              "title",
+              "description",
+              "contentLength",
+              "h1",
+              "emptyHeadings"
+            ],
+            "excluded": [
+              "images:needs_site",
+              "links:needs_site",
+              "siteWideChecks:needs_site"
+            ]
+          },
+          "readability": {
+            "score": 70,
+            "state": "scored",
+            "counted": [
+              "readability"
+            ],
+            "excluded": []
+          },
+          "legacyContributions": false,
+          "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+        },
+        "distribution": {
+          "engine": "rust-wasm",
+          "state": "concentrated",
+          "applicable": true,
+          "score": 35,
+          "regionsWithHit": 1,
+          "regionsTotal": 11,
+          "busiestShare": 100,
+          "hits": 1,
+          "words": 169,
+          "recommendation": "العبارة متركزة في فقرة واحدة (100% من التكرارات)؛ وزّعها على فقرات أخرى دون حشو."
+        },
+        "keyphrases": [
+          {
+            "phrase": "مصنع بلاستيك في مصر",
+            "state": "even",
+            "score": 72,
+            "hits": 1,
+            "density": 0.6,
+            "inTitle": true,
+            "inDescription": true,
+            "inIntroduction": true,
+            "inHeadings": false,
+            "inSlug": false,
+            "inAlt": false,
+            "length": "good",
+            "recommendation": "العبارة موزّعة توزيعًا جيدًا؛ حافظ على التوازن دون إفراط."
+          },
+          {
+            "phrase": "حاويات صناعية",
+            "state": "uneven",
+            "score": 44,
+            "hits": 1,
+            "density": 0.6,
+            "inTitle": false,
+            "inDescription": false,
+            "inIntroduction": true,
+            "inHeadings": false,
+            "inSlug": false,
+            "inAlt": false,
+            "length": "good",
+            "recommendation": "أضف العبارة إلى عنوان SEO."
+          },
+          {
+            "phrase": "عبوات بلاستيكية",
+            "state": "uneven",
+            "score": 44,
+            "hits": 1,
+            "density": 0.6,
+            "inTitle": false,
+            "inDescription": false,
+            "inIntroduction": true,
+            "inHeadings": false,
+            "inSlug": false,
+            "inAlt": false,
+            "length": "good",
+            "recommendation": "أضف العبارة إلى عنوان SEO."
+          }
+        ],
+        "contentAssessments": [
+          {
+            "id": "title",
+            "state": "good",
+            "score": 90,
+            "detail": "42 chars · 282 px · kp=1",
+            "recommendation": "العنوان يحمل العبارة ويتّسع له نتيجة البحث.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "description",
+            "state": "good",
+            "score": 90,
+            "detail": "106 chars · 718 px · kp=1",
+            "recommendation": "الوصف داخل حدود العرض ويستخدم العبارة.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "contentLength",
+            "state": "ok",
+            "score": 65,
+            "detail": "170 words · 11 paragraphs",
+            "recommendation": "الصفحة تحتوي محتوى كافيًا للتقييم.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "h1",
+            "state": "missing",
+            "score": 40,
+            "detail": "0 h1 · 0 headings",
+            "recommendation": "لا يوجد عنوان H1 في الصفحة.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "emptyHeadings",
+            "state": "good",
+            "score": 90,
+            "detail": "0 empty",
+            "recommendation": "لا عناوين فارغة.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "images",
+            "state": "needs_site",
+            "score": 0,
+            "detail": "alt inventory not supplied",
+            "recommendation": "المحرّر لم يوفّر صور الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "links",
+            "state": "needs_site",
+            "score": 0,
+            "detail": "link inventory not supplied",
+            "recommendation": "المحرّر لم يوفّر روابط الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "readability",
+            "state": "ok",
+            "score": 70,
+            "detail": "14 sentences · avg 12.1 words · 0 long · 2 repeated openings · 0 transitions · 5.9% complex words",
+            "recommendation": "عدة جمل تبدأ بالكلمة نفسها.",
+            "engine": "rust-wasm"
+          },
+          {
+            "id": "siteWideChecks",
+            "state": "needs_site",
+            "score": 0,
+            "detail": "duplicate titles · broken links · orphans",
+            "recommendation": "الفحوص على مستوى الموقع تحتاج جرد الموقع كاملًا؛ هذه الصفحة لا تستطيع الإجابة.",
+            "engine": "rust-wasm"
+          }
+        ],
+        "language": "ar",
+        "languageSource": "document",
+        "languageDeclared": "ar",
+        "words": 169,
+        "at": "2026-12-16T13:06:49.082Z",
+        "contentHash": "c6dc7f7325ddee026b12fe23d6a3edfa"
+      },
+      "analysisStale": false,
+      "contentHash": "c6dc7f7325ddee026b12fe23d6a3edfa",
+      "engineVersion": "youst-core@1.0.0",
+      "version": 6,
+      "status": "published",
+      "origin": "manual",
+      "createdAt": "2026-12-16T12:17:47.354Z",
+      "modifiedAt": "2026-12-16T13:06:49.082Z",
+      "content": "مصنع النيل للبلاستيك: تصنيع بلاستيك في مصر\nمصنع النيل للبلاستيك هو مصنع بلاستيك في مصر متخصص في تصنيع العبوات البلاستيكية والحاويات الصناعية منذ عام 2004. نخدم مصانع الأغذية وشركات الأدوية ومصانع مواد البناء في القاهرة والإسكندرية والمنصورة، ونشحن إلى ليبيا والسودان ودول الخليج.\nخطوط الإنتاج في المصنع\nيعمل المصنع بخطين للحقن وخظ نفخ واحد وخط سحب للأفلام، بطاقة إنتاجية تبلغ 18 طناً يومياً. يشغّل خط الحقن ماكينات بقوة 180 طناً إلى 650 طناً، وينتج العبوات من البولي إيثيلين والبولي بروبيلين والبولي إيثيلين تيريفثاليت.\nعبوات بلاستيكية للمواد الغذائية بسعات من 250 مل إلى 20 لتراً.\nحاويات صناعية ثقيلة مقاومة للصدمات وللأحماض.\nأغطية وأطواق محكمة الإغلاق بخطوط إنتاج مخصصة.\nلماذا يختار العملاء هذا المصنع\nكل دفعة إنتاج تُختبر في معمل المصنع قبل الشحن، ويحصل كل عميل على تقرير قياسات للسمك والوزن ومقاومة الضغط. يتابع فريق الجودة الشكاوى خلال أربع ساعات عمل، ويستبدل المصنع أي عبوة تخرج عن المواصفات المتفق عليها بدون تكلفة إضافية.\nلمزيد من التفاصيل اقرأ قصة المصنع وتاريخه أو راجع شهادات الجودة ."
+    },
+    "resolved": {
+      "title": {
+        "value": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+        "state": "override",
+        "from": "page"
+      },
+      "description": {
+        "value": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+        "state": "override",
+        "from": "page"
+      },
+      "canonical": {
+        "value": "https://nileplast.example/",
+        "state": "source",
+        "from": "page"
+      },
+      "robots": {
+        "value": null,
+        "state": "generated",
+        "from": "none"
+      },
+      "og": {
+        "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+        "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+        "image": null,
+        "type": "website",
+        "url": null
+      },
+      "twitter": {
+        "card": "summary_large_image",
+        "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+        "description": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+        "image": null
+      },
+      "schema": null,
+      "hreflang": [],
+      "provenance": {
+        "title": {
+          "state": "override",
+          "from": "page"
+        },
+        "description": {
+          "state": "override",
+          "from": "page"
+        },
+        "canonical": {
+          "state": "source",
+          "from": "page"
+        },
+        "robots": {
+          "state": "generated",
+          "from": "none"
+        }
+      }
+    }
+  }
+}

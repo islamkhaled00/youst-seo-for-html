@@ -1,0 +1,319 @@
+{
+  "baseUrl": "http://127.0.0.1:4391",
+  "email": "admin@youst-demo.local",
+  "at": "2026-12-16T16:43:46.668Z",
+  "checks": [
+    {
+      "check": "anonymous /pages lands on /sign-in",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "sign-in screen dir (Arabic default)",
+      "expected": "rtl",
+      "actual": "rtl",
+      "ok": true
+    },
+    {
+      "screenshot": "01-signin-anonymous-1440-ar-light",
+      "bytes": 119433
+    },
+    {
+      "check": "rejected sign-in shows the server code",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "rejected sign-in keeps the user out",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "02-signin-rejected-1440-ar-light",
+      "bytes": 125548
+    },
+    {
+      "check": "post-login honours the requested redirect",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "signed in dir",
+      "expected": "rtl",
+      "actual": "rtl",
+      "ok": true
+    },
+    {
+      "check": "signed in lang",
+      "expected": "ar",
+      "actual": "ar",
+      "ok": true
+    },
+    {
+      "check": "dashboard heading",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "dashboard lists the server inventory rows",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "footer attribution (Arabic)",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "03-dashboard-1440-ar-light",
+      "bytes": 85753
+    },
+    {
+      "screenshot": "03b-dashboard-1440-ar-light-full",
+      "bytes": 85753
+    },
+    {
+      "check": "unavailable sections rendered as disabled controls",
+      "expected": "6",
+      "actual": "6",
+      "ok": true
+    },
+    {
+      "check": "no anchor wraps an unavailable section",
+      "expected": "0",
+      "actual": "0",
+      "ok": true
+    },
+    {
+      "check": "available sections are links",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "EN dir",
+      "expected": "ltr",
+      "actual": "ltr",
+      "ok": true
+    },
+    {
+      "check": "EN heading translated",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "EN footer attribution",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "04-dashboard-1440-en-light",
+      "bytes": 92869
+    },
+    {
+      "check": "dark class applied",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "05-dashboard-1440-en-dark",
+      "bytes": 91835
+    },
+    {
+      "screenshot": "06-dashboard-1440-ar-dark",
+      "bytes": 85192
+    },
+    {
+      "check": "sidebar collapses on Ctrl+B",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "07-sidebar-collapsed-1440-ar-dark",
+      "bytes": 61116
+    },
+    {
+      "check": "site switcher lists the inventory rows",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "08-site-switcher-1440-en-light",
+      "bytes": 98789
+    },
+    {
+      "check": "site switcher changes the selected website",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "selection persisted in the cookie",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "page palette lists real pages",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "page palette filters as you type (\"a\")",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "09-page-search-1440-en-light",
+      "bytes": 94179
+    },
+    {
+      "check": "page detail opened",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "10-page-detail-1440-en-light",
+      "bytes": 103191
+    },
+    {
+      "check": "page list renders stored pages",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "page list filters",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "11-pages-1440-en-light",
+      "bytes": 71283
+    },
+    {
+      "check": "website inventory lists rows",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "19-websites-1440-en-light",
+      "bytes": 80617
+    },
+    {
+      "check": "website detail shows assessment health",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "20-website-detail-1440-en-light",
+      "bytes": 105335
+    },
+    {
+      "screenshot": "12-settings-1440-en-light",
+      "bytes": 88448
+    },
+    {
+      "check": "about shows the founder attribution",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "about shows the Arabic name",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "about logo loaded",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "check": "served logo sha256 equals the locked master",
+      "expected": "306b67114ad411749187df0c71ed93f8418686614664e46339d72c8954ea2832",
+      "actual": "306b67114ad411749187df0c71ed93f8418686614664e46339d72c8954ea2832",
+      "ok": true
+    },
+    {
+      "screenshot": "13-about-1440-en-light",
+      "bytes": 191952
+    },
+    {
+      "screenshot": "14-about-1440-ar-dark",
+      "bytes": 185153
+    },
+    {
+      "check": "mobile dir",
+      "expected": "rtl",
+      "actual": "rtl",
+      "ok": true
+    },
+    {
+      "check": "mobile has no horizontal page scroll",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "15-dashboard-390-ar-light",
+      "bytes": 33461
+    },
+    {
+      "screenshot": "16-sidebar-mobile-390-ar-light",
+      "bytes": 40953
+    },
+    {
+      "check": "mobile page list has no horizontal page scroll",
+      "expected": "true",
+      "actual": "true",
+      "ok": true
+    },
+    {
+      "screenshot": "17-pages-390-ar-light",
+      "bytes": 28857
+    },
+    {
+      "screenshot": "18-pages-1440-ar-dark",
+      "bytes": 73265
+    },
+    {
+      "check": "no uncaught page errors",
+      "expected": "0",
+      "actual": "0",
+      "ok": true
+    },
+    {
+      "check": "no unexpected console errors",
+      "expected": "0",
+      "actual": "0",
+      "ok": true
+    }
+  ],
+  "problems": [],
+  "console": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "unexpectedConsole": [],
+  "pageerrors": []
+}

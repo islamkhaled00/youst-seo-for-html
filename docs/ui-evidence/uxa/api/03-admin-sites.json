@@ -1,0 +1,118 @@
+{
+  "label": "03-admin-sites",
+  "method": "GET",
+  "url": "/api/admin/sites?limit=100",
+  "status": 200,
+  "ms": 3,
+  "body": {
+    "rows": [
+      {
+        "id": "web_iNoEzTBVYD3b",
+        "orgId": "org_-8qPf6L9ZByD",
+        "name": "madeinegyptgate.com",
+        "baseUrl": "https://madeinegyptgate.com/",
+        "root": "E:/youst-demo/site",
+        "createdAt": "2026-12-16T12:13:20.616Z",
+        "status": "ok",
+        "pages": {
+          "total": 5,
+          "analysed": 5,
+          "unanalysed": 0,
+          "stale": 0,
+          "truncated": false
+        },
+        "scores": {
+          "seo": 65,
+          "readability": 74,
+          "seoPages": 5,
+          "readabilityPages": 5
+        },
+        "issues": {
+          "bad": 7,
+          "ok": 31,
+          "good": 14,
+          "total": 52
+        },
+        "states": {
+          "even": 1,
+          "uneven": 4,
+          "good": 13,
+          "ok": 10,
+          "missing": 5,
+          "needs_site": 15,
+          "not_applicable": 2,
+          "bad": 2
+        },
+        "lastAnalysedAt": "2026-12-16T13:29:17.930Z",
+        "modifiedAt": "2026-12-16T13:29:17.930Z",
+        "capabilities": {
+          "read": true,
+          "analyse": true,
+          "selectable": true
+        }
+      },
+      {
+        "id": "web_eWWLhjFZjoij",
+        "orgId": "org_-8qPf6L9ZByD",
+        "name": "Delta Packaging",
+        "baseUrl": "https://deltapack.example",
+        "root": "E:/youst-demo/site-2",
+        "createdAt": "2026-12-16T13:08:40.166Z",
+        "status": "ok",
+        "pages": {
+          "total": 2,
+          "analysed": 2,
+          "unanalysed": 0,
+          "stale": 0,
+          "truncated": false
+        },
+        "scores": {
+          "seo": 68,
+          "readability": 70,
+          "seoPages": 2,
+          "readabilityPages": 2
+        },
+        "issues": {
+          "bad": 4,
+          "ok": 10,
+          "good": 6,
+          "total": 20
+        },
+        "states": {
+          "not_applicable": 2,
+          "good": 6,
+          "bad": 2,
+          "missing": 2,
+          "needs_site": 6,
+          "ok": 2
+        },
+        "lastAnalysedAt": "2026-12-16T13:29:18.092Z",
+        "modifiedAt": "2026-12-16T13:29:18.092Z",
+        "capabilities": {
+          "read": true,
+          "analyse": true,
+          "selectable": true
+        }
+      }
+    ],
+    "total": 2,
+    "limit": 100,
+    "offset": 0,
+    "hasMore": false,
+    "counts": {
+      "sites": 2,
+      "filtered": 2,
+      "byStatus": {
+        "ok": 2,
+        "partial": 0,
+        "stale": 0,
+        "empty": 0
+      }
+    },
+    "limits": {
+      "defaultLimit": 20,
+      "maxLimit": 100
+    },
+    "generatedAt": "2026-12-16T16:43:48.712Z"
+  }
+}
