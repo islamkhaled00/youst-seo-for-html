@@ -1,0 +1,24 @@
+{
+  "name": "@rankmadar/images",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Image SEO for stored pages: deterministic discovery, alt/filename/dimension assessments, and local optimisation with measured before/after bytes",
+  "license": "GPL-3.0-or-later",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./extract": "./src/extract.mjs",
+    "./discover": "./src/discover.mjs",
+    "./assess": "./src/assess.mjs",
+    "./audit": "./src/audit.mjs",
+    "./optimise": "./src/optimise.mjs",
+    "./security": "./src/security.mjs"
+  },
+  "files": ["src"],
+  "keywords": ["seo", "images", "alt-text", "webp", "avif", "sharp", "core-web-vitals"],
+  "engines": { "node": ">=22.5.0" },
+  "optionalDependencies": {
+    "sharp": "^0.35.6"
+  }
+}

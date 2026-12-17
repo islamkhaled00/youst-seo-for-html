@@ -17,6 +17,7 @@ import { PgRateLimiter } from '../packages/rankmadar-auth/src/pg-rate-limit.mjs'
 import { openStore } from '@rankmadar/store';
 import { editorHtml, editorAsset } from '@rankmadar/editor';
 import { createIntegrations } from './integrations.mjs';
+import { createImages } from './images.mjs';
 
 export async function startServer({ env = process.env } = {}) {
   const cfg = loadConfig(env);
@@ -75,9 +76,14 @@ export async function startServer({ env = process.env } = {}) {
   // /api/v1/integrations/* (deny-by-default). Dispatched before the JSON API owns the path.
   const integrations = createIntegrations({ store, identity, config: cfg, env, dataDir: path.resolve(cfg.dataDir) });
 
+  // M12 image SEO: the audit, the served bytes and local optimisation. Dispatched ahead of the
+  // JSON API because it owns its paths, its authentication and its refusals.
+  const images = createImages({ store, identity, config: cfg, env, dataDir: path.resolve(cfg.dataDir) });
+
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://local');
     if (integrations.owns(url.pathname)) return integrations.handle(req, res);
+    if (images.owns(url.pathname)) return images.handle(req, res);
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
     // M9: central multi-site dashboard — inventory API, bulk analysis and the AR/EN UI.
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/__rankmadar/admin/') || url.pathname.startsWith('/api/admin')) return admin.handle(req, res);
@@ -126,7 +132,7 @@ export async function startServer({ env = process.env } = {}) {
 
   await new Promise((resolve) => server.listen(cfg.port, cfg.host, resolve));
   const addr = server.address();
-  return { server, api, identity, store, limiter, cfg, integrations, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
+  return { server, api, identity, store, limiter, cfg, integrations, images, url: 'http://' + (addr.address === '::' ? '127.0.0.1' : addr.address) + ':' + addr.port };
 }
 
 import { pathToFileURL } from 'node:url';

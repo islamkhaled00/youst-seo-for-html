@@ -68,7 +68,12 @@ export const WRITABLE = ['title', 'description', 'canonical', 'robots', 'keyphra
   // The heading outline is page structure the text cannot carry. It is writable so a revision
   // records it and `changedFields` notices a refresh; it is NOT in ANALYSIS_INPUTS because the
   // content hash already covers "the markup changed".
-  'headings'];
+  'headings',
+  // The images the page declares (`{src, alt, title, width, height, role, decorative}`), written by
+  // the image scan. Writable so an image can be fixed through the same audited write path, and so a
+  // revision records the change — see packages/rankmadar-images. A record written before this field
+  // existed has `[]`, which the audit reads as "not scanned yet" rather than "a page without images".
+  'images'];
 
 /**
  * Extra keyphrases are stored beside the primary one, so a record written before this field
@@ -119,6 +124,9 @@ export function emptyRecord(over = {}) {
     // `[]` means "no headings stored yet", not "a page without headings": a record written before
     // this field existed has no outline, and callers must extract or re-scan rather than assume.
     headings: [],
+    // Same contract for images: `[]` is "not scanned yet", and the audit re-reads the page's HTML
+    // when it can. A stored list is the durable form (see packages/rankmadar-images).
+    images: [],
     relatedKeyphrases: [],
     synonyms: [],
     title: null,

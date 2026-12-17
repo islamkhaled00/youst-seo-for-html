@@ -721,7 +721,7 @@ function pageComparator(sort) {
 
 function pick(rec) {
   const out = {};
-  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId', 'headings']) {
+  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId', 'headings', 'images']) {
     if (rec[k] !== undefined) out[k] = rec[k];
   }
   return out;
