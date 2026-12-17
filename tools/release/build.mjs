@@ -95,7 +95,18 @@ export function materialiseCommit(commit, dest, { exclude = ROOT_BUNDLE_EXCLUDED
     const target = path.join(dest, ...rel.split('/'));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     const bytes = tar.read(entry.path);
-    if (bytes) { fs.writeFileSync(target, bytes); files++; }
+    if (bytes) {
+      // Canonical newlines for TEXT files, decided by content (a NUL byte means binary), not by
+      // extension: `git archive` honours .gitattributes, but a file committed before the rule — or a
+      // generated `dashboard/dist/index.html` written on Windows — can still carry CRLF into the
+      // tarball and make the artifact depend on the build host.
+      const text = !bytes.subarray(0, 8000).includes(0);
+      const normalised = text && bytes.includes(Buffer.from('\r\n'))
+        ? Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8')
+        : bytes;
+      fs.writeFileSync(target, normalised);
+      files++;
+    }
   }
   return { files, excluded, unsupported, entries: tar.entries.length };
 }

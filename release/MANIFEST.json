@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "commitRoles": {
-    "sourceSha": "d3dca8f9c0d2864a1a75fd356297a8703ca5cfc3",
+    "sourceSha": "6f918be4846b49fc25242db6f5b1b8f0fc4516b5",
     "sourceShaNote": "the commit whose tracked tree was packed into these artifacts; it carries the F8 packing fix and its regression gate",
     "deliveryNote": "release/ is excluded from the source bundle, so the metadata commit that stores these numbers does not change any artifact digest — a file cannot contain the hash of the commit that contains it",
     "artifactDigests": "see artifacts[].sha256 and CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`"
@@ -10,20 +10,20 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-17T17:51:50.913Z",
+    "at": "2026-12-17T18:10:54.248Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "youst-product-ux",
-      "sha": "d3dca8f9c0d2864a1a75fd356297a8703ca5cfc3",
-      "short": "d3dca8f",
+      "sha": "6f918be4846b49fc25242db6f5b1b8f0fc4516b5",
+      "short": "6f918be",
       "dirty": false
     },
     "rootBundle": {
-      "source": "git archive d3dca8f9c0d2864a1a75fd356297a8703ca5cfc3 (tracked files only, materialised outside the working tree)",
-      "commit": "d3dca8f9c0d2864a1a75fd356297a8703ca5cfc3",
-      "files": 1001,
+      "source": "git archive 6f918be4846b49fc25242db6f5b1b8f0fc4516b5 (tracked files only, materialised outside the working tree)",
+      "commit": "6f918be4846b49fc25242db6f5b1b8f0fc4516b5",
+      "files": 1002,
       "excluded": [
         "release/CHECKSUMS.txt",
         "release/MANIFEST.json",
@@ -195,9 +195,9 @@
       "file": "rankmadar-editor-1.0.0.tgz",
       "path": "dist/rankmadar-editor-1.0.0.tgz",
       "source": "packages/rankmadar-editor",
-      "bytes": 87488,
-      "sha256": "9e04b517a9311fd7f823aa3450826a07e456af3d6c00fbe9d8309be044f4d15f",
-      "npmIntegrity": "sha512-ebj+q9AUNTSyZaKBXMHE2VQBdBt79D8PVOu8ckXJxUPN513tl60cdjwK+orEQM0+zq4cvVEI3R9S/hF2Mgky0Q==",
+      "bytes": 87770,
+      "sha256": "656763a5fd66e7c9cb632086f1190b6386eae31c57feab633cb83f6ab4b19581",
+      "npmIntegrity": "sha512-l+Fk+Q0FjgAE7TCvi2hczTMHd0Qsz1yxN9FVA7p+PQ1sHWphxSnGZnfR0AVGEEstOn8yem2gDvl5J8y42sJQCg==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 10,
@@ -399,13 +399,13 @@
       "scope": "root",
       "file": "rankmadar-0.1.0.tgz",
       "path": "dist/rankmadar-0.1.0.tgz",
-      "source": "git archive d3dca8f9c0d2864a1a75fd356297a8703ca5cfc3 (tracked files only, materialised outside the working tree)",
-      "bytes": 32011920,
-      "sha256": "94fd2bb91bf555f7978198e3cad6be218f11777303172397befb2b43cac41dee",
-      "npmIntegrity": "sha512-pvo6bRh9bYJtXBhs8l5uaLJi3F+r2ERBkl01LJy8CFd1Nwmb/Q1mS7KelCcXfPwRa2o+aFgLhzOFfHddQxzX+A==",
+      "source": "git archive 6f918be4846b49fc25242db6f5b1b8f0fc4516b5 (tracked files only, materialised outside the working tree)",
+      "bytes": 32129133,
+      "sha256": "eb1437e53dcb53607930b4a44e0a078f5a24d45f4af8bff3e8933e196560071a",
+      "npmIntegrity": "sha512-hJ9G3E/f9IeDznFhZVkNLSoxQGgksHFKLb3k+VEQvgq3gCXvEYfNnZPmjsxUvYDVrOjfAJaSj61dBGSemUwGig==",
       "private": true,
       "license": "GPL-3.0",
-      "entries": 1133,
+      "entries": 1134,
       "topLevel": [
         ".gitattributes",
         ".github",
@@ -574,7 +574,7 @@
   ],
   "totals": {
     "artifacts": 14,
-    "bytes": 32447026,
+    "bytes": 32564521,
     "workspace": 13,
     "root": 1
   },
