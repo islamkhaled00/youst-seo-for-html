@@ -6,7 +6,7 @@
  *
  * - serves the site folder; the overlay <script> is injected into HTML responses ON THE FLY
  *   (files on disk are never touched until you press Save);
- * - Save writes <head> tags (patchHtml) and/or the article body, with a one-time .bak per page;
+ * - Save writes <head> tags (patchHtml) and/or the article body, with a .bak of the bytes it replaced;
  * - uploads (author photos, images) go to <site>/assets/rankmadar/; author profiles live in
  *   <site>/rankmadar-data/authors.json;
  * - binds to 127.0.0.1 only and every write needs the per-run token injected into the overlay.
@@ -111,9 +111,15 @@ export function findRegion(html) {
   return tryTag('article', true) || tryTag('main', true) || tryTag('body', true);
 }
 
+/**
+ * Every write keeps a `.bak` holding exactly the bytes it replaced. The copy is refreshed on each
+ * write rather than made once: a `.bak` left behind by an earlier edit is not the file this save
+ * replaced, and "restore the original" would then silently revert the page to a version this write
+ * never touched.
+ */
 function writeWithBackup(file, content) {
   const bak = file + '.bak';
-  if (!fs.existsSync(bak)) fs.copyFileSync(file, bak);
+  fs.copyFileSync(file, bak);
   const tmp = file + '.rankmadar-tmp';
   fs.writeFileSync(tmp, content);
   fs.renameSync(tmp, file);

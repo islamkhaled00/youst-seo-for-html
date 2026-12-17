@@ -516,6 +516,7 @@ button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
 .ye-ring-n { position: absolute; inset-block-start: 4px; inset-inline-start: 4px; inline-size: 40px; block-size: 40px; display: grid; place-items: center; font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ye-ring-l { font-size: 12px; font-weight: 600; line-height: 1.2; }
 .ye-ring-r { font-size: 10.5px; color: var(--muted-foreground); line-height: 1.2; }
+.ye-score-src { grid-column: 2; font-size: 9.5px; line-height: 1.15; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ye-ring[data-rating='good'] .ye-ring-r { color: var(--status-good); }
 .ye-ring[data-rating='ok'] .ye-ring-r { color: var(--status-warning); }
 .ye-ring[data-rating='bad'] .ye-ring-r { color: var(--status-bad); }

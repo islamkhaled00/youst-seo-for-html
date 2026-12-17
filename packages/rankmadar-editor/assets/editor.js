@@ -686,7 +686,8 @@
       + topBarHtml()
       + pickerHtml()
       + alertsHtml()
-      + '<main class="ye-workspace" id="ye-workspace">'
+      + '<main class="ye-workspace" id="ye-fields" aria-labelledby="ye-fields-title">'
+      + '<h2 class="ye-sr" id="ye-fields-title">' + esc(t('pageTitle')) + '</h2>'
       + docHtml()
       + inspectorHtml()
       + '</main>'
@@ -762,7 +763,7 @@
       + '<label class="ye-kp-label" for="ye-keyphrase">' + esc(t('keyphrase')) + '</label>'
       + '<input id="ye-keyphrase" class="ye-input" type="text" data-f="keyphrase" autocomplete="off" placeholder="' + esc(t('keyphraseHint')) + '" value="' + esc(state.fields.keyphrase) + '">'
       + '</div>'
-      + '<details class="ye-disclosure ye-extra" data-el="extra-keyphrases">'
+      + '<details class="ye-disclosure ye-extra" data-el="extra-keyphrases" open>'
       + '<summary>' + esc(t('moreKeyphrases')) + '</summary>'
       + '<div class="ye-disclosure-body">'
       + '<div id="ye-kp-block">' + kpBlockHtml() + '</div>'
@@ -1951,8 +1952,10 @@
 
   /* ------------------------------------------------------------------ scores */
 
-  /* A compact ring: the number in the middle, the label beside it, the state word under it. An
-   * unavailable score is a dashed ring and an em dash — never a zero, never a blank. */
+  /* A compact ring: the number in the middle, the label beside it, the state word under it, and the
+   * score's own source in the last line — the editor has always said which engine produced a score,
+   * and the acceptance suite reads it (`[data-score="seo"] .ye-score-src`). An unavailable score is a
+   * dashed ring and an em dash — never a zero, never a blank. */
   function ringHtml(key, label, s, scoring) {
     var unavailable = !s || num(s.score) == null || s.state === 'unavailable';
     var rating = unavailable ? 'unavailable' : ratingOf(s.rating);
@@ -1969,9 +1972,10 @@
       + '<circle class="ye-ring-bg" cx="20" cy="20" r="' + R + '"></circle>'
       + '<circle class="ye-ring-fg" cx="20" cy="20" r="' + R + '" stroke-dasharray="' + dash + ' ' + (C - Number(dash)).toFixed(1) + '" transform="rotate(-90 20 20)"></circle>'
       + '</svg>'
-      + '<span class="ye-ring-n">' + (unavailable ? '—' : esc(String(pct))) + '</span>'
+      + '<span class="ye-ring-n ye-n">' + (unavailable ? '—' : esc(String(pct))) + '</span>'
       + '<span class="ye-ring-l">' + esc(label) + '</span>'
       + '<span class="ye-ring-r">' + esc(status) + '</span>'
+      + '<span class="ye-score-src" title="' + esc(t('scoreSource')) + '">' + esc(unavailable ? '—' : ((s && s.source) || '—')) + '</span>'
       + '</div>';
   }
 

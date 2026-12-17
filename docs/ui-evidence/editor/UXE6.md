@@ -9,7 +9,7 @@ This build is a workspace, not a page. One grid, three regions, nothing stacked 
 | --- | --- | --- |
 | Header | full width · 56px · sticky | approved RankMadar logo, `RankMadar`, `by Eng. Islam Khaled`, website + page picker (popover), save-state pill, last-saved time, Preview, Save, revision history, theme, AR/EN |
 | Content workspace | `2fr` of a `2fr 1fr` grid (66.6%) | the page title field (with its char/px meters), the H1 line, the rich-text toolbar pinned above an always-editable body, Visual/HTML toggle, body meters, content actions, body-source state |
-| Inspector | `1fr` (33.4%) | SEO and readability score rings + keyphrase field + additional keyphrases in a collapsed disclosure, then the segmented tab strip `SEO · Readability · Images · Schema · Social · Advanced` |
+| Inspector | `1fr` (33.4%) | SEO and readability score rings (each with its own 9.5px score-source line) + keyphrase field + additional keyphrases in a disclosure (open by default, collapsible), then the segmented tab strip `SEO · Readability · Images · Schema · Social · Advanced` |
 
 At ≥981px `html, body` do not scroll: each region owns its own overflow, so branding, title, toolbar,
 content, both scores, the tab strip and Save are all inside the first 1440×900 screen. Below 981px the
@@ -26,8 +26,8 @@ two columns stack and the page scrolls.
   and selects that image's row.
 - **Schema / Social** — stored structured data, the search-appearance previews (desktop + mobile) and the
   stored OG/Twitter values.
-- **Advanced** — slug, canonical, robots, hreflang, a collapsed **technical details** block (the only place
-  engine names and raw score sources appear), discard, and the site-settings card.
+- **Advanced** — slug, canonical, robots, hreflang, a collapsed **technical details** block (engine
+  version, analysis language, the full score-provenance table), discard, and the site-settings card.
 
 ## One visual language with the dashboard
 
@@ -64,18 +64,23 @@ copy of `@rankmadar/editor` (the assets were refreshed in the demo install the w
 ## Removed from the primary viewport
 
 The old single fields card (keyphrase, all additional keyphrases, title, slug, description, H1, content)
-is gone. Slug now lives in Advanced, description in SEO, additional keyphrases in a collapsed disclosure.
-Also off the first screen: the keyphrase-result list, the desktop/mobile previews (Social), the
-measurement table and site-settings card (Advanced), and every engine name (Advanced → technical details).
+is gone. Slug now lives in Advanced, description in SEO, additional keyphrases behind a disclosure that
+opens by default. Also off the first screen: the desktop/mobile previews (Social), the measurement table,
+the engine version and the full provenance table (Advanced → technical details), and the site-settings card.
+The keyphrase-result list and both score sources stay in the inspector, because they are what the analysis
+is for.
 
 ## Hooks kept
 
-`data-f` (title, h1, keyphrase, slug, description, content) · `data-kp-field`, `data-kpi`, `data-kp-syn` ·
+The workspace `<main>` carries `#ye-fields` (one id over both regions, as the acceptance suite and the
+old fields card established) and an `#ye-fields-title` heading inside it. `data-f` (title, h1, keyphrase,
+slug, description, content) · `data-kp-field`, `data-kpi`, `data-kp-syn` ·
 `data-action=pick-page|toggle-picker|add-syn|del-syn|remove-kp|open-revs|save|discard|reload-server` ·
 `data-el=picker-list|save-state|saved-at|analysis-state|title-meters|desc-meters|content-meters|pv-*` ·
 `.ye-kpresult[data-kp][data-state]` · `[data-assessment]` rows (the legacy grouped list stays in the DOM,
 hidden, as `analysis/integrate.js` expects) · `#ye-content` textarea (present in both modes) · `#ye-scores`,
-`#ye-keyphrase`, `#ye-title`, `#ye-slug`, `#ye-description`, `#ye-h1`, `#ye-assessments`, `#ye-actionable`.
+`.ye-n` and `.ye-score-src` inside each `[data-score]` ring, `#ye-keyphrase`, `#ye-title`, `#ye-slug`,
+`#ye-description`, `#ye-h1`, `#ye-kpresults`, `#ye-assessments`, `#ye-actionable`.
 
 ## Honest notes
 
@@ -85,5 +90,9 @@ hidden, as `analysis/integrate.js` expects) · `#ye-content` textarea (present i
 - The Images evidence needs images, and the demo site had none: three small copies of the brand art were
   added to `E:/youst-demo/site/products/index.html` (backup: `index.html.e6bak`) and `assets/gallery/`.
   No page record, score or analysis input was touched — the images are read by the product's own audit.
+  That page also still had an `index.html.bak` from an earlier edit, older than the file it sat next to;
+  the plugin server now refreshes `.bak` on every write (it holds the bytes that write replaced) instead
+  of keeping the first one forever, so a leftover backup can no longer make "restore" revert to a version
+  the save never touched.
 - `tests/browser/m7-distribution.spec.mjs` drives `#ye-keyphrases`, an id this editor has never had (it is
   missing from the pre-change build too); it is not a regression of this change and was not edited.
