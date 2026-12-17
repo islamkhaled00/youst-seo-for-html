@@ -94,11 +94,31 @@ if (!tarballDir) {
 
 const customer = path.join(W, 'customer');
 write(path.join(customer, 'package.json'), JSON.stringify({ name: 'rankmadar-lifecycle-customer', version: '0.0.0', private: true }, null, 2) + '\n');
-const tarballs = fs.readdirSync(tarballDir).filter((f) => f.endsWith('.tgz') && !/rankmadar/.test(f)).map((f) => path.join(tarballDir, f));
+// Which tarballs does a customer install? Ask the release manifest instead of guessing from names.
+// The old filter excluded every file whose name matched /rankmadar/ — written when the workspace was
+// called youst-* — so after the rebrand it selected NOTHING, installed an empty tree, and every later
+// step failed with a module-resolution error that had nothing to do with the real cause.
+const manifestFile = [path.join(W, 'MANIFEST.json'), path.join(path.dirname(tarballDir), 'MANIFEST.json')]
+  .find((f) => fs.existsSync(f));
+assert.ok(manifestFile, 'no release manifest next to the tarballs: the installer cannot know what to install');
+const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+const absent = manifest.artifacts.filter((a) => !fs.existsSync(path.resolve(path.dirname(manifestFile), a.path)));
+assert.deepEqual(absent.map((a) => a.path), [], 'the manifest lists artifacts that are not on disk');
+const tarballs = manifest.artifacts.filter((a) => a.scope === 'workspace')
+  .map((a) => path.resolve(path.dirname(manifestFile), a.path));
+assert.ok(tarballs.length >= 12, 'the customer install needs every workspace package, got ' + tarballs.length);
+assert.ok(tarballs.every((t) => !/rankmadar-\d/.test(path.basename(t)) || /rankmadar-[a-z-]+-\d/.test(path.basename(t))),
+  'the root tarball must not be installed as a workspace dependency: ' + tarballs.join(', '));
 const install = npmTry(['install', '--no-audit', '--no-fund', ...tarballs], { cwd: customer });
 assert.equal(install.status, 0, 'installing the tarballs failed: ' + install.stderr.slice(-800));
 
 const bin = (...p) => path.join(customer, 'node_modules', '@rankmadar', ...p);
+// Regression: an empty selection used to slip through and produce a confusing loader error later.
+for (const [pkg, file] of [['cli', 'bin/rankmadar.mjs'], ['installer', 'bin/rankmadar-install.mjs']]) {
+  const target = path.join(customer, 'node_modules', '@rankmadar', pkg, file);
+  assert.ok(fs.existsSync(target), 'the installed customer is missing @rankmadar/' + pkg + '/' + file);
+}
+assert.ok(fs.existsSync(path.join(customer, 'node_modules', '@rankmadar', 'core', 'wasm')), 'the installed customer is missing the wasm artifact');
 const YOUST = bin('cli', 'bin', 'rankmadar.mjs');
 const INSTALLER = bin('installer', 'bin', 'rankmadar-install.mjs');
 const READY_TOOL = path.join(REPO_ROOT, 'tools', 'release', 'ready.mjs');
