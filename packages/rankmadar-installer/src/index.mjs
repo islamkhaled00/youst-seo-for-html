@@ -210,6 +210,9 @@ export async function rankmadarProps(ctx, { revalidate = false, title = null } =
   const source = await metadataSource();
   return pagesProps({ source, revalidate, title })(ctx);
 }
+
+/** @deprecated use rankmadarProps — kept so an app written before the rebrand keeps building */
+export const youstProps = rankmadarProps;
 `;
 
 const ADAPTER_REVALIDATE_APP = () => `// app/api/revalidate/route.js — authenticated on-demand revalidation (App Router)
@@ -328,7 +331,7 @@ export function plan({ root, baseUrl, siteName = '', dataDir = '.rankmadar', lan
   steps.push({ id: 'editor-css', kind: 'write', path: path.join(editorDir, 'editor.css'), content: editorAsset('editor.css').toString('utf8'), why: 'editor styles, versioned with the package' });
   steps.push({ id: 'editor-js', kind: 'write', path: path.join(editorDir, 'editor.js'), content: editorAsset('editor.js').toString('utf8'), why: 'editor UI (talks to the same API)' });
   steps.push({ id: 'editor-html', kind: 'write', path: path.join(dir, 'editor.html'), content: editorHtml({ lang: language, apiBase: '/api/v1', assetBase: './editor' }), why: 'standalone editor page; embed it in an iframe or open it directly' });
-  steps.push({ id: 'env', kind: 'write', path: path.join(dir, 'env.example'), content: 'RANKMADAR_DATA=.rankmadar/data\nYOUST_STORAGE=\nYOUST_IDENTITY=json\nYOUST_PUBLIC_URL=' + base + '\n', why: 'names the environment variables, never their values' });
+  steps.push({ id: 'env', kind: 'write', path: path.join(dir, 'env.example'), content: 'RANKMADAR_DATA=.rankmadar/data\nRANKMADAR_STORAGE=\nRANKMADAR_IDENTITY=json\nRANKMADAR_PUBLIC_URL=' + base + '\n', why: 'names the environment variables, never their values' });
   steps.push({ id: 'ci', kind: 'write', path: path.join(dir, 'ci-rankmadar.yml'), content: CI_SNIPPET(ctx), why: 'copy into CI so the metadata step cannot be skipped' });
 
   // Framework adapters: the installer writes integration files and instructions, never into

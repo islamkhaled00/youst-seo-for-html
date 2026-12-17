@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+import { fullClosure } from '../tools/release/workspace-closure.mjs';
+// Install list = the workspace closure, resolved from packages/<name>/package.json. This test's
+// typed list stopped covering the tree after the rebrand and npm install failed on @rankmadar/brand.
+const closureNames = () => fullClosure(fileURLToPath(new URL('../packages', import.meta.url)))
+  .order.map((e) => e.dir.split(/[\\/]/).pop());
+// ---
 /**
  * M6 / Step 1: the installed Pages Router application, built and served.
  *
@@ -22,7 +28,7 @@ const run = (args, opts = {}) => execFileSync(npm, args, { encoding: 'utf8', std
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
 
-const packages = ['rankmadar-core', 'rankmadar-store', 'rankmadar-cli', 'rankmadar-editor', 'rankmadar-adapters', 'rankmadar-installer'];
+const packages = closureNames();
 const tarballs = {};
 for (const p of packages) {
   const out = run(['pack', '--pack-destination', PKGS, '--silent'], { cwd: path.join(root, 'packages', p) }).trim().split('\n').pop();
