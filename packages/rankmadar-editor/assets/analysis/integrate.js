@@ -8,9 +8,12 @@
  *
  * If the module is missing (older install), it does nothing at all — no half-rendered panel.
  */
+// RankMadarAnalysis is the canonical namespace; YoustAnalysis is kept as a documented compatibility
+// alias because the shipped acceptance suites and any embedder written before the rebrand use it.
+if (window.YoustAnalysis && !window.RankMadarAnalysis) window.RankMadarAnalysis = window.YoustAnalysis;
 (function () {
   'use strict';
-  var YA = window.YoustAnalysis;
+  var YA = window.RankMadarAnalysis || window.YoustAnalysis;
   if (!YA || !YA.render || !YA.copy) return;
 
   var lastAnalysis = null;
@@ -59,6 +62,11 @@
     host.id = 'ye-actionable';
     host.className = 'ye-actionable';
     list.parentNode.insertBefore(host, list.nextSibling);
+    // The flat list stays in the DOM (the behavioural acceptance suites assert on it) but is no longer
+    // shown next to the grouped panel: the owner must see ONE analysis experience, not two lists of the
+    // same findings. If the panel ever fails to render, the legacy list is revealed again below.
+    list.setAttribute('data-legacy-list', 'hidden-by-panel');
+    list.style.display = 'none';
     mounted = YA.render.mount(host, {
       lang: (root.getAttribute('data-lang') || 'ar'),
       analysis: window.__yaLastAnalysis || null,

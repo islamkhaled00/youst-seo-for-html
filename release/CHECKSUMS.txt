@@ -1,10 +1,10 @@
-49a81ecbbee658b120eb12ad1607f6fe575d17f411069a6439f2861f34de1aeb  dist/rankmadar-0.1.0.tgz
+94fd2bb91bf555f7978198e3cad6be218f11777303172397befb2b43cac41dee  dist/rankmadar-0.1.0.tgz
 46652c4f123589e506caadc6057d863ba5082bf070dcfa05322dc7d68eab0d73  dist/rankmadar-adapters-0.1.0.tgz
 f3d274bbff5b55198befadc136d5ba5aa56f347d08338fc346ca9574cb3401c8  dist/rankmadar-auth-1.0.0.tgz
 946acddcaf0177d9e525961e8b13ea877b4b3d013bc0405c5f1ed31dcf3d19a5  dist/rankmadar-brand-1.0.0.tgz
 324dceaeed9b7e14acc584639eaee4f0d74121e3b741627b232e8f4b56b30187  dist/rankmadar-cli-1.0.0.tgz
 6dd88597401b84d08bb913f7b6a8456b126972a3ba9a4c1300116e9754391143  dist/rankmadar-core-1.0.0.tgz
-2a819b305e523cfbd2f85438c6366baefd0f19e2891283f18dab09f3d35a995c  dist/rankmadar-editor-1.0.0.tgz
+9e04b517a9311fd7f823aa3450826a07e456af3d6c00fbe9d8309be044f4d15f  dist/rankmadar-editor-1.0.0.tgz
 e42bf7ac5cc0f71669d336c38e6ccf0a7d3fde8deea75096ee8565c3f9a6d3c2  dist/rankmadar-github-1.0.0.tgz
 5cefdf5ec7bd1bd09370752df928f32f4f78cd61adc5bc67448c323466d5ad26  dist/rankmadar-images-1.0.0.tgz
 decd5af04743d2529c5b6f2599c373d1aadb0d9953ae9185f6bec6e247a38758  dist/rankmadar-installer-1.0.0.tgz
