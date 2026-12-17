@@ -173,6 +173,7 @@
     "@rankmadar/core",
     "@rankmadar/editor",
     "@rankmadar/github",
+    "@rankmadar/images",
     "@rankmadar/installer",
     "@rankmadar/integrations",
     "@rankmadar/next",
