@@ -370,12 +370,23 @@ try {
   await ok('a fresh credential file is readable by other local principals (the defect)', async () => {
     const file = path.join(dir, 'ADMIN-CREDENTIALS.txt');
     fs.writeFileSync(file, 'admin@rankmadar-demo.local\npassword: not-a-real-password\n');
-    const before = verifyFile(file);
     if (process.platform !== 'win32') {
+      // CI ran with a umask that produced a 0600 file, so the "insecure fixture" was already secure and
+      // the assertion below failed for the wrong reason. Build the defect explicitly instead of relying
+      // on the host's default permissions: 0644 is readable by other local principals by definition.
+      fs.chmodSync(file, 0o644);
+      const before = verifyFile(file);
       assert.equal(before.supported, true);
-      assert.equal(before.ok, true, 'POSIX: created with the umask, reported through mode bits');
+      assert.equal(before.ok, false, 'a 0644 credential file must be reported as unrestricted');
+      assert.match(JSON.stringify(before.violations), /group\/world bits set/, 'the violation names the group/world bits');
+      const secured = secureFile(file);
+      const after = verifyFile(file);
+      assert.equal(after.ok, true, 'securing the file must make it verify: ' + JSON.stringify(after));
+      assert.equal(Number.parseInt((fs.statSync(file).mode & 0o777).toString(8), 8) & 0o077, 0, 'mode is 0600 after securing');
+      assert.ok(secured === undefined || typeof secured === 'object' || secured === true || typeof secured === 'string', 'secureFile returns without throwing');
       return;
     }
+    const before = verifyFile(file);
     assert.equal(before.supported, true, 'NTFS ACLs are available: ' + before.reason);
     assert.equal(before.ok, false, 'the inherited DACL is not a restriction');
     const broad = before.violations.filter((v) => v.reason === 'broad-principal').map((v) => v.account);

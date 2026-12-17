@@ -116,7 +116,14 @@ test.describe('editor on PostgreSQL storage', () => {
 
       // The editor opens the account's website and its first page; it must be the seeded one.
       await expect(page.locator('#ye-title')).toHaveValue(SEEDED_TITLE, { timeout: 30_000 });
-      await expect(page.locator('[data-el=ident]')).toContainText('/sample/');
+      // The editor no longer renders a `[data-el=ident]` line: the current page is identified by the
+      // picker's active item, which carries aria-current="true" and shows the page's own URL. The
+      // behavioural requirement is unchanged — the seeded page must really be the one open.
+      await page.locator('[data-action="toggle-picker"]').first().click();
+      const active = page.locator('[data-el="picker-list"] .ye-picker-item[aria-current="true"]');
+      await expect(active).toHaveCount(1);
+      await expect(active).toContainText('/sample/');
+      await page.locator('[data-action="close-picker"]').first().click();
       const rec = await (await page.request.get(`/api/v1/websites/${encodeURIComponent(wid)}/pages/${encodeURIComponent(PAGE_ID)}`)).json();
       expect(rec.record.id, 'the editor must hold the seeded record, not another page').toBe(seeded.id);
     });
@@ -148,7 +155,7 @@ test.describe('editor on PostgreSQL storage', () => {
     await test.step('save and reload: the values come back from PostgreSQL', async () => {
       await page.locator('[data-action=save]').first().click();
       await expect(page.locator('[data-kind=ok]')).toContainText(/Saved|حُفظ/, { timeout: 30_000 });
-      await expect(page.locator('[data-el=status]')).not.toHaveText(/Saving|جارٍ/);
+      await expect(page.locator('[data-el=save-state]')).not.toHaveText(/Saving|جارٍ/);
 
       let rec = await (await page.request.get(`/api/v1/websites/${encodeURIComponent(wid)}/pages/${encodeURIComponent(PAGE_ID)}`)).json();
       expect(rec.record.keyphrase).toBe('PET bottles');
