@@ -135,7 +135,17 @@
     "stream-browserify": "^3.0.0",
     "string_decoder": "^1.3.0",
     "url": "^0.11.4",
-    "util": "^0.12.5"
+    "util": "^0.12.5",
+    "@rankmadar/auth": "^1.0.0",
+    "@rankmadar/cli": "^1.0.0",
+    "@rankmadar/core": "^1.0.0",
+    "@rankmadar/editor": "^1.0.0",
+    "@rankmadar/github": "^1.0.0",
+    "@rankmadar/installer": "^1.0.0",
+    "@rankmadar/integrations": "^1.0.0",
+    "@rankmadar/next": "^1.0.0",
+    "@rankmadar/plugin-sdk": "^1.0.0",
+    "@rankmadar/store": "^1.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
@@ -150,5 +160,19 @@
   ],
   "engines": {
     "node": ">=22.5.0"
-  }
+  },
+  "bundledDependencies": [
+    "@rankmadar/adapters",
+    "@rankmadar/auth",
+    "@rankmadar/brand",
+    "@rankmadar/cli",
+    "@rankmadar/core",
+    "@rankmadar/editor",
+    "@rankmadar/github",
+    "@rankmadar/installer",
+    "@rankmadar/integrations",
+    "@rankmadar/next",
+    "@rankmadar/plugin-sdk",
+    "@rankmadar/store"
+  ]
 }

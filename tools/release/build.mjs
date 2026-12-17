@@ -253,6 +253,25 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
       }
       staging = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-root-bundle-'));
       const materialised = materialiseCommit(commit, staging);
+      // Self-contained root distribution (owner decision: Option 2). The bundle is packed from a
+      // materialised tree, which has no node_modules, so `bundledDependencies` alone produces a
+      // tarball that 404s on the unpublished @rankmadar/* packages. Stage the internal runtime
+      // packages INSIDE node_modules before packing, exactly as npm would after an install:
+      // same paths, same exports, same wasm — no registry request is needed to install the result.
+      const stageModules = path.join(staging, 'node_modules', '@rankmadar');
+      const rootManifest = JSON.parse(fs.readFileSync(path.join(staging, 'package.json'), 'utf8'));
+      const bundled = rootManifest.bundledDependencies || rootManifest.bundleDependencies || [];
+      let staged = 0;
+      for (const dep of bundled) {
+        const short = dep.split('/')[1];
+        const from = path.join(staging, 'packages', 'rankmadar-' + short);
+        if (!fs.existsSync(from)) { problems.push('bundled dependency ' + dep + ' has no package directory to stage'); continue; }
+        const to = path.join(stageModules, short);
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        fs.cpSync(from, to, { recursive: true });
+        staged++;
+      }
+
       if (materialised.unsupported.length) problems.push('root bundle: git archive entries that are not regular files were dropped: ' + materialised.unsupported.join(', '));
       packDir = staging;
       rootBundle = {
