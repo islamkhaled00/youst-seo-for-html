@@ -20,6 +20,7 @@ import { Route as AuthenticatedContentRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated/editor'
 import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
 import { Route as AuthenticatedGoogleRouteImport } from './routes/_authenticated/google'
+import { Route as AuthenticatedImagesRouteImport } from './routes/_authenticated/images'
 import { Route as AuthenticatedIndexnowRouteImport } from './routes/_authenticated/indexnow'
 import { Route as AuthenticatedIntegrationsRouteImport } from './routes/_authenticated/integrations'
 import { Route as AuthenticatedLinksRouteImport } from './routes/_authenticated/links'
@@ -87,6 +88,11 @@ const AuthenticatedGithubRoute = AuthenticatedGithubRouteImport.update({
 const AuthenticatedGoogleRoute = AuthenticatedGoogleRouteImport.update({
   id: '/google',
   path: '/google',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedImagesRoute = AuthenticatedImagesRouteImport.update({
+  id: '/images',
+  path: '/images',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedIndexnowRoute = AuthenticatedIndexnowRouteImport.update({
@@ -175,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/editor': typeof AuthenticatedEditorRoute
   '/github': typeof AuthenticatedGithubRoute
   '/google': typeof AuthenticatedGoogleRoute
+  '/images': typeof AuthenticatedImagesRoute
   '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
@@ -200,6 +207,7 @@ export interface FileRoutesByTo {
   '/editor': typeof AuthenticatedEditorRoute
   '/github': typeof AuthenticatedGithubRoute
   '/google': typeof AuthenticatedGoogleRoute
+  '/images': typeof AuthenticatedImagesRoute
   '/indexnow': typeof AuthenticatedIndexnowRoute
   '/integrations': typeof AuthenticatedIntegrationsRoute
   '/links': typeof AuthenticatedLinksRoute
@@ -228,6 +236,7 @@ export interface FileRoutesById {
   '/_authenticated/editor': typeof AuthenticatedEditorRoute
   '/_authenticated/github': typeof AuthenticatedGithubRoute
   '/_authenticated/google': typeof AuthenticatedGoogleRoute
+  '/_authenticated/images': typeof AuthenticatedImagesRoute
   '/_authenticated/indexnow': typeof AuthenticatedIndexnowRoute
   '/_authenticated/integrations': typeof AuthenticatedIntegrationsRoute
   '/_authenticated/links': typeof AuthenticatedLinksRoute
@@ -257,6 +266,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/github'
     | '/google'
+    | '/images'
     | '/indexnow'
     | '/integrations'
     | '/links'
@@ -282,6 +292,7 @@ export interface FileRouteTypes {
     | '/editor'
     | '/github'
     | '/google'
+    | '/images'
     | '/indexnow'
     | '/integrations'
     | '/links'
@@ -309,6 +320,7 @@ export interface FileRouteTypes {
     | '/_authenticated/editor'
     | '/_authenticated/github'
     | '/_authenticated/google'
+    | '/_authenticated/images'
     | '/_authenticated/indexnow'
     | '/_authenticated/integrations'
     | '/_authenticated/links'
@@ -411,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/google'
       fullPath: '/google'
       preLoaderRoute: typeof AuthenticatedGoogleRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/images': {
+      id: '/_authenticated/images'
+      path: '/images'
+      fullPath: '/images'
+      preLoaderRoute: typeof AuthenticatedImagesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/indexnow': {
@@ -520,6 +539,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedEditorRoute: typeof AuthenticatedEditorRoute
   AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
   AuthenticatedGoogleRoute: typeof AuthenticatedGoogleRoute
+  AuthenticatedImagesRoute: typeof AuthenticatedImagesRoute
   AuthenticatedIndexnowRoute: typeof AuthenticatedIndexnowRoute
   AuthenticatedIntegrationsRoute: typeof AuthenticatedIntegrationsRoute
   AuthenticatedLinksRoute: typeof AuthenticatedLinksRoute
@@ -543,6 +563,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedEditorRoute: AuthenticatedEditorRoute,
   AuthenticatedGithubRoute: AuthenticatedGithubRoute,
   AuthenticatedGoogleRoute: AuthenticatedGoogleRoute,
+  AuthenticatedImagesRoute: AuthenticatedImagesRoute,
   AuthenticatedIndexnowRoute: AuthenticatedIndexnowRoute,
   AuthenticatedIntegrationsRoute: AuthenticatedIntegrationsRoute,
   AuthenticatedLinksRoute: AuthenticatedLinksRoute,
