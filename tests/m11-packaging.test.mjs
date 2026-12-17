@@ -90,8 +90,24 @@ await step('every manifest entry matches the tarball on disk (size + sha256)', (
 });
 
 await step('CHECKSUMS.txt is sha256sum-compatible and verifies', () => {
-  const lines = fs.readFileSync(CHECKSUMS, 'utf8').trim().split('\n');
-  assert.equal(lines.length, 12, 'expected 12 checksum lines, got ' + lines.length);
+  const lines = fs.readFileSync(CHECKSUMS, 'utf8').trim().split('\n').filter(Boolean);
+  // Derive the expected inventory from the workspace manifests and the release manifest — never from a
+  // literal. Every expected artifact must have exactly one line, nothing may be missing, duplicated or
+  // unexpected, and each line must agree with the file on disk.
+  const expected = new Set();
+  for (const d of fs.readdirSync(path.join(REPO, 'packages'), { withFileTypes: true })) {
+    if (!d.isDirectory() || !fs.existsSync(path.join(REPO, 'packages', d.name, 'package.json'))) continue;
+    const m = JSON.parse(fs.readFileSync(path.join(REPO, 'packages', d.name, 'package.json'), 'utf8'));
+    expected.add(m.name + '-' + m.version + '.tgz');
+  }
+  const rootManifest = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+  expected.add(rootManifest.name + '-' + rootManifest.version + '.tgz');
+  const listed = lines.map((l) => l.split('  ')[1]);
+  assert.equal(new Set(listed).size, listed.length, 'duplicate entries in CHECKSUMS.txt');
+  assert.deepEqual([...expected].sort(), listed.slice().sort(),
+    'CHECKSUMS.txt does not match the workspace inventory (missing: ' +
+    [...expected].filter((f) => !listed.includes(f)).join(', ') + ' · unexpected: ' +
+    listed.filter((f) => !expected.has(f)).join(', ') + ')');
   for (const a of built.manifest.artifacts) {
     const line = lines.find((l) => l.endsWith('  ' + a.path));
     assert.ok(line, 'no checksum line for ' + a.path);
@@ -156,23 +172,87 @@ await step('packing is reproducible: a second build yields identical bytes, even
   }
 });
 
-await step('the root source bundle is exactly the tracked tree at its commit — nothing else', () => {
+/**
+ * The distribution-content contract (owner decision: self-contained standalone root package).
+ *
+ * Expected root contents = canonical tracked source files at the commit
+ *                         + explicitly approved bundled runtime packages under node_modules/@rankmadar/
+ *                         + nothing else. Release metadata is excluded so the digest cannot depend on itself.
+ *
+ * The predicate below is the whole contract, exported through `checkBundle` so the negative tests at the
+ * end of this file can mutate one thing at a time and prove the check actually fails. Excluding the entire
+ * node_modules directory would defeat the purpose: the bundled packages are exactly what a customer runs.
+ */
+function checkBundle({ inside, tracked, bundled, bundledManifests, repoPath }) {
+  const problems = [];
+  const allowedBundled = new Set();
+  for (const short of bundled) {
+    const prefix = 'node_modules/@rankmadar/' + short + '/';
+    for (const p of inside) if (p.startsWith(prefix)) allowedBundled.add(p);
+  }
+  const allowed = new Set([...tracked, ...allowedBundled]);
+  const unexpected = inside.filter((p) => !allowed.has(p));
+  if (unexpected.length) problems.push('unexpected paths in the bundle: ' + unexpected.slice(0, 6).join(', '));
+  for (const short of bundled) {
+    const prefix = 'node_modules/@rankmadar/' + short + '/';
+    if (!inside.some((p) => p === prefix + 'package.json')) problems.push('bundled package @rankmadar/' + short + ' has no manifest');
+  }
+  const notBundled = inside.filter((p) => p.startsWith('node_modules/') && !p.startsWith('node_modules/@rankmadar/'));
+  if (notBundled.length) problems.push('non-approved node_modules content: ' + notBundled.slice(0, 5).join(', '));
+  for (const [short, manifest] of Object.entries(bundledManifests)) {
+    if (!manifest) { problems.push('no source manifest for bundled @rankmadar/' + short); continue; }
+    const at = 'node_modules/@rankmadar/' + short + '/';
+    if (!inside.includes(at + 'package.json')) continue;
+    const main = manifest.main || (manifest.exports && manifest.exports['.'] && manifest.exports['.'].default);
+    if (main && !inside.includes(at + String(main).replace(/^\.\//, ''))) {
+      problems.push('@rankmadar/' + short + ': declared entry ' + main + ' is missing from the bundle');
+    }
+    for (const name of ['name', 'version']) {
+      if (!manifest[name]) problems.push('@rankmadar/' + short + ': source manifest has no ' + name);
+    }
+    const hasLicense = inside.some((p) => p === at + 'LICENSE' || p === at + 'LICENSE.md');
+    if (manifest.license && !hasLicense) problems.push('@rankmadar/' + short + ': declared under ' + manifest.license + ' but ships no license notice');
+    if (inside.some((p) => p.startsWith(at + 'tests/') || p.includes('.test.'))) problems.push('@rankmadar/' + short + ': development tests are bundled');
+    if (inside.some((p) => p.startsWith(at + '.env') || p.endsWith('PRIVATE KEY'))) problems.push('@rankmadar/' + short + ': a secret-shaped file is bundled');
+  }
+  if (repoPath && inside.some((p) => p.includes(repoPath))) problems.push('source repository path leaked into the bundle');
+  return problems;
+}
+
+await step('the root distribution carries exactly the approved contents — tracked source plus the bundled runtime packages', () => {
   const rootArtifact = built.manifest.artifacts.find((a) => a.scope === 'root');
   const bundle = built.manifest.build.rootBundle;
   assert.ok(bundle && bundle.commit, 'the manifest does not say which commit the source bundle came from');
   assert.equal(bundle.commit, built.manifest.build.git.sha, 'the source bundle was not taken from the commit being built');
   const tar = readTarball(path.resolve(path.dirname(MANIFEST), rootArtifact.path));
   const inside = tar.entries.map((e) => e.path.replace(/^package\//, '')).filter(Boolean);
-  // Every entry must be a path tracked at that commit: no build output, no node_modules, no junk.
-  const tracked = new Set(execFileSync('git', ['ls-tree', '-r', '--name-only', bundle.commit], { cwd: REPO_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean));
-  const untracked = inside.filter((p) => !tracked.has(p));
-  assert.deepEqual(untracked, [], 'the root bundle carries paths that are not in the commit: ' + untracked.slice(0, 10).join(', '));
-  // The files that describe the release are excluded, so the digest cannot depend on itself.
-  for (const excluded of ['release/MANIFEST.json', 'release/CHECKSUMS.txt', 'release/verify-report.json']) {
-    assert.ok(!inside.includes(excluded), excluded + ' is inside the source bundle — its digest would depend on itself');
+  const tracked = execFileSync('git', ['ls-tree', '-r', '--name-only', bundle.commit], { cwd: REPO_ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+  const rootManifest = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+  const bundled = (rootManifest.bundledDependencies || []).map((d) => d.split('/')[1]);
+  assert.ok(bundled.length >= 12, 'the root package does not declare its internal runtime packages as bundled');
+  const bundledManifests = {};
+  for (const short of bundled) {
+    const p = path.join(REPO, 'packages', 'rankmadar-' + short, 'package.json');
+    bundledManifests[short] = fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
   }
-  assert.ok(!inside.some((p) => p.startsWith('node_modules/') || p.includes('/node_modules/')), 'the source bundle carries node_modules');
+  const problems = checkBundle({ inside, tracked, bundled, bundledManifests, repoPath: REPO_ROOT.replace(/\\/g, '/') });
+  assert.deepEqual(problems, [], problems.join(' | '));
+  // the wasm artifact and the release-metadata exclusions are still required
   assert.ok(inside.some((p) => p.endsWith('rankmadar_keyphrase_distribution.wasm')), 'the source bundle lost the wasm artifact');
+  for (const excluded of ['release/MANIFEST.json', 'release/CHECKSUMS.txt', 'release/verify-report.json']) {
+    assert.ok(!inside.includes(excluded), excluded + ' is inside the bundle — its digest would depend on itself');
+  }
+  // negative mutation tests: the contract must bite when one thing changes
+  const mutate = (fn) => {
+    const copy = { inside: [...inside], tracked: [...tracked], bundled: [...bundled], bundledManifests, repoPath: REPO_ROOT.replace(/\\/g, '/') };
+    fn(copy);
+    return checkBundle(copy);
+  };
+  assert.ok(mutate((c) => c.inside.push('node_modules/lodash/index.js')).length, 'an unexpected node_modules file did not fail verification');
+  assert.ok(mutate((c) => c.inside.push('junk/leftover.txt')).length, 'an unexpected tracked-tree path did not fail verification');
+  assert.ok(mutate((c) => { c.bundled = [...c.bundled, 'nonexistent']; }).length, 'a missing bundled package did not fail verification');
+  assert.ok(mutate((c) => { c.bundledManifests = { ...c.bundledManifests, core: { ...c.bundledManifests.core, main: 'src/does-not-exist.mjs' } }; }).length, 'a broken entry point did not fail verification');
+  assert.ok(mutate((c) => { c.inside = c.inside.filter((p) => p !== 'node_modules/@rankmadar/core/package.json'); }).length, 'a bundled package without a manifest did not fail verification');
 });
 
 await step('the cross-platform claim is backed by a pinned line-ending rule for every extension that ships', () => {

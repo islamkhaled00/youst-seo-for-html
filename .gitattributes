@@ -16,3 +16,11 @@ docs/PARITY.md text eol=lf
 # the @rankmadar/editor assets (.css) differed by exactly the CRLF bytes.
 *.sql text eol=lf
 *.css text eol=lf
+# Vendored dashboard: upstream text files and the generated SPA must be canonical LF, otherwise a
+# Windows checkout injects CRLF into the root bundle and its digest stops matching.
+dashboard/**/*.ts text eol=lf
+dashboard/**/*.tsx text eol=lf
+dashboard/**/*.css text eol=lf
+dashboard/**/*.html text eol=lf
+dashboard/LICENSE text eol=lf
+dashboard/dist/** text eol=lf
