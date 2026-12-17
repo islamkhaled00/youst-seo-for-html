@@ -1,4 +1,4 @@
-dc5ae834c1a215717544c0d6bee583c901d45e50beaea3a8d478878dd805b10c  dist/rankmadar-0.1.0.tgz
+ee4f75d6a03cc55ac9614338c12eb31ec108fb5babe0b0fa3c67292e39ed949c  dist/rankmadar-0.1.0.tgz
 46652c4f123589e506caadc6057d863ba5082bf070dcfa05322dc7d68eab0d73  dist/rankmadar-adapters-0.1.0.tgz
 f3d274bbff5b55198befadc136d5ba5aa56f347d08338fc346ca9574cb3401c8  dist/rankmadar-auth-1.0.0.tgz
 946acddcaf0177d9e525961e8b13ea877b4b3d013bc0405c5f1ed31dcf3d19a5  dist/rankmadar-brand-1.0.0.tgz
