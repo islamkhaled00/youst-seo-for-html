@@ -94,8 +94,10 @@ same sum, and the cell prints the split (`2` / `+1 technical`).
 | `14-audit-390-ar-light.png`, `14-audit-390-en-dark.png` | 390 px: no horizontal page overflow, the table scrolls inside its card |
 | `15-audit-390-findings-ar-light.png`, `15-audit-390-findings-en-dark.png` | 390 px with a findings panel open: still no page overflow |
 | `16-editor-deeplink-1440-en-light.png` | the row's editor link opens `/editor` on the same website and page (title field matches the API's record) |
+| `17-audit-loading-1440-en-light.png` | the loading state names what it is waiting for (endpoint answer delayed 2.5 s for the shot; the caption is the screen's own) |
+| `18-audit-no-website-1440-en-light.png` | an account with no readable website says so — plain "no data" is never dressed up as an empty table (inventory stubbed empty for the shot; the copy is the screen's own) |
 
-`checks.json` holds all **80** assertions (0 failed) with expected/actual, plus the per-language
+`checks.json` holds all **84** assertions (0 failed) with expected/actual, plus the per-language
 console/page-error counts. No rendered element uses a physical `left`/`right` utility: direction is
 carried by logical properties (`ps-`, `pe-`, `text-start`, `inset-s`), and ids, paths, scores and
 verdict tokens are wrapped in `<bdi dir="ltr">`.

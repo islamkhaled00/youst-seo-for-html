@@ -10,7 +10,7 @@
   "unanalysed": 1,
   "unavailable": 0
  },
- "total": 80,
+ "total": 84,
  "failed": 0,
  "checks": [
   {
@@ -93,7 +93,7 @@
   },
   {
    "screenshot": "01-audit-1440-ar-light",
-   "bytes": 196169
+   "bytes": 196121
   },
   {
    "check": "class of e3-unanalysed",
@@ -145,7 +145,7 @@
   },
   {
    "screenshot": "02-audit-1440-en-light",
-   "bytes": 203886
+   "bytes": 203868
   },
   {
    "check": "dark theme is applied",
@@ -155,11 +155,11 @@
   },
   {
    "screenshot": "03-audit-1440-ar-dark",
-   "bytes": 195602
+   "bytes": 195555
   },
   {
    "screenshot": "04-audit-1440-en-dark",
-   "bytes": 203761
+   "bytes": 203754
   },
   {
    "check": "default sort is SEO score, worst first",
@@ -175,7 +175,7 @@
   },
   {
    "screenshot": "05-audit-sort-score-1440-en-light",
-   "bytes": 203886
+   "bytes": 203868
   },
   {
    "check": "clicking the SEO header flips the direction",
@@ -203,7 +203,7 @@
   },
   {
    "screenshot": "06-audit-sort-findings-1440-en-light",
-   "bytes": 204105
+   "bytes": 204087
   },
   {
    "check": "sorting by last analysis is monotonic (newest first)",
@@ -237,7 +237,7 @@
   },
   {
    "screenshot": "07-audit-filter-critical-1440-en-light",
-   "bytes": 130132
+   "bytes": 130116
   },
   {
    "check": "clearing the filter restores every row",
@@ -265,7 +265,7 @@
   },
   {
    "screenshot": "08-audit-filter-noindex-1440-en-light",
-   "bytes": 119284
+   "bytes": 119266
   },
   {
    "check": "the search box filters client-side",
@@ -287,7 +287,7 @@
   },
   {
    "screenshot": "09-audit-search-1440-en-light",
-   "bytes": 119822
+   "bytes": 119805
   },
   {
    "check": "?row= opens that page's findings panel",
@@ -303,7 +303,7 @@
   },
   {
    "screenshot": "10-audit-findings-1440-en-light",
-   "bytes": 277049
+   "bytes": 277033
   },
   {
    "check": "the jump menu lists the page's technical finding",
@@ -325,7 +325,7 @@
   },
   {
    "screenshot": "11-audit-jump-finding-1440-ar-dark",
-   "bytes": 262349
+   "bytes": 262302
   },
   {
    "check": "a class with no page explains itself",
@@ -341,7 +341,7 @@
   },
   {
    "screenshot": "12-audit-empty-class-1440-en-light",
-   "bytes": 118288
+   "bytes": 118272
   },
   {
    "check": "a refused read shows the server status and code",
@@ -352,6 +352,26 @@
   {
    "screenshot": "13-audit-error-403-1440-en-light",
    "bytes": 75080
+  },
+  {
+   "check": "the loading state names what it is waiting for",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "screenshot": "17-audit-loading-1440-en-light",
+   "bytes": 70729
+  },
+  {
+   "check": "an account with no website says so instead of showing an empty table",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "screenshot": "18-audit-no-website-1440-en-light",
+   "bytes": 69229
   },
   {
    "check": "390px ar: no horizontal page overflow",
@@ -373,7 +393,7 @@
   },
   {
    "screenshot": "14-audit-390-ar-light",
-   "bytes": 109558
+   "bytes": 109517
   },
   {
    "check": "390px ar with findings open: no overflow",
@@ -383,7 +403,7 @@
   },
   {
    "screenshot": "15-audit-390-findings-ar-light",
-   "bytes": 166180
+   "bytes": 166140
   },
   {
    "check": "390px ar: no page errors",
@@ -411,7 +431,7 @@
   },
   {
    "screenshot": "14-audit-390-en-dark",
-   "bytes": 113677
+   "bytes": 113645
   },
   {
    "check": "390px en with findings open: no overflow",
@@ -421,7 +441,7 @@
   },
   {
    "screenshot": "15-audit-390-findings-en-dark",
-   "bytes": 174019
+   "bytes": 173984
   },
   {
    "check": "390px en: no page errors",

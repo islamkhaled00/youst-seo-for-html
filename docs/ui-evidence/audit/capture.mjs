@@ -127,7 +127,7 @@ const sessionCookies = await apiContext.cookies()
 await apiContext.close()
 
 /* ------------------------------------------------------------------ 2. the screen */
-const run = async ({ lang, theme, width = 1440, height = 900, page: which = 'audit' }) => {
+const run = async ({ lang, theme, width = 1440, height = 900, site = true }) => {
   const context = await browser.newContext({
     viewport: { width, height },
     colorScheme: theme,
@@ -137,7 +137,7 @@ const run = async ({ lang, theme, width = 1440, height = 900, page: which = 'aud
   await context.addCookies([
     { name: 'lang', value: lang, url: baseUrl },
     { name: 'vite-ui-theme', value: theme, url: baseUrl },
-    { name: 'rankmadar.site', value: siteId, url: baseUrl },
+    ...(site ? [{ name: 'rankmadar.site', value: siteId, url: baseUrl }] : []),
   ])
   const page = await context.newPage()
   const errors = []
@@ -145,7 +145,7 @@ const run = async ({ lang, theme, width = 1440, height = 900, page: which = 'aud
   page.on('console', (message) => {
     if (message.type() === 'error') errors.push('console: ' + message.text())
   })
-  return { context, page, errors, which }
+  return { context, page, errors }
 }
 
 const shot = async (page, name, fullPage = true) => {
@@ -368,6 +368,43 @@ const errorText = await errorRun.page.locator('text=HTTP 403 · EFORBIDDEN').cou
 record('a refused read shows the server status and code', errorText, 1)
 await shot(errorRun.page, '13-audit-error-403-1440-en-light')
 await errorRun.context.close()
+
+/* 3.6b the loading state, and an account with no readable website ---------------------------- */
+const loadingRun = await run({ lang: 'en', theme: 'light' })
+await loadingRun.page.route('**/api/v1/websites/*/technical*', async (route) => {
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  return route.continue()
+})
+await loadingRun.page.goto(APP + '/audit', { waitUntil: 'domcontentloaded' })
+await loadingRun.page.waitForTimeout(700)
+const loadingLabel = await loadingRun.page.locator('text=Reading the stored pages and their analyses from the server').count()
+record('the loading state names what it is waiting for', loadingLabel, 1)
+await shot(loadingRun.page, '17-audit-loading-1440-en-light', false)
+await loadingRun.context.close()
+
+const noSitesRun = await run({ lang: 'en', theme: 'light', site: false })
+await noSitesRun.page.route('**/api/admin/sites*', (route) =>
+  route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      rows: [],
+      total: 0,
+      limit: 100,
+      offset: 0,
+      hasMore: false,
+      counts: { sites: 0, filtered: 0, byStatus: {} },
+      limits: { defaultLimit: 25, maxLimit: 100 },
+      generatedAt: new Date().toISOString(),
+    }),
+  })
+)
+await noSitesRun.page.goto(APP + '/audit', { waitUntil: 'domcontentloaded' })
+await noSitesRun.page.waitForTimeout(1200)
+const noSitesCopy = await noSitesRun.page.locator('text=No website is readable for this account').count()
+record('an account with no website says so instead of showing an empty table', noSitesCopy, 1)
+await shot(noSitesRun.page, '18-audit-no-website-1440-en-light', false)
+await noSitesRun.context.close()
 
 /* 3.7 390 px, both languages ---------------------------------------------------------------- */
 for (const [lang, theme] of [
