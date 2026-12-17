@@ -98,11 +98,11 @@ await step('CHECKSUMS.txt is sha256sum-compatible and verifies', () => {
   for (const d of fs.readdirSync(path.join(REPO, 'packages'), { withFileTypes: true })) {
     if (!d.isDirectory() || !fs.existsSync(path.join(REPO, 'packages', d.name, 'package.json'))) continue;
     const m = JSON.parse(fs.readFileSync(path.join(REPO, 'packages', d.name, 'package.json'), 'utf8'));
-    expected.add(m.name + '-' + m.version + '.tgz');
+    expected.add(m.name.replace('@rankmadar/', 'rankmadar-') + '-' + m.version + '.tgz');
   }
   const rootManifest = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
-  expected.add(rootManifest.name + '-' + rootManifest.version + '.tgz');
-  const listed = lines.map((l) => l.split('  ')[1]);
+  expected.add(rootManifest.name.replace('@rankmadar/', 'rankmadar-') + '-' + rootManifest.version + '.tgz');
+  const listed = lines.map((l) => l.split('  ')[1].split('/').pop());
   assert.equal(new Set(listed).size, listed.length, 'duplicate entries in CHECKSUMS.txt');
   assert.deepEqual([...expected].sort(), listed.slice().sort(),
     'CHECKSUMS.txt does not match the workspace inventory (missing: ' +

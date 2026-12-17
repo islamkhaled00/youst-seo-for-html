@@ -268,7 +268,25 @@ export function buildRelease({ outDir, manifestPath, checksumsPath, log = () => 
         if (!fs.existsSync(from)) { problems.push('bundled dependency ' + dep + ' has no package directory to stage'); continue; }
         const to = path.join(stageModules, short);
         fs.mkdirSync(path.dirname(to), { recursive: true });
-        fs.cpSync(from, to, { recursive: true });
+        // Runtime content only: bundling a package's tests would ship development artifacts to every
+        // customer, and the licence notice must travel with the code it covers.
+        fs.cpSync(from, to, {
+          recursive: true,
+          filter: (src) => {
+            const rel = path.relative(from, src).split(path.sep).join('/');
+            if (/(^|\/)(tests?|__tests__)(\/|$)/.test(rel)) return false;
+            if (/(\.test|_test|spec)\.[cm]?[jt]s$/.test(rel)) return false;
+            if (rel.endsWith('.pyc') || rel.includes('__pycache__')) return false;
+            return true;
+          },
+        });
+        const pkgManifest = JSON.parse(fs.readFileSync(path.join(to, 'package.json'), 'utf8'));
+        if (pkgManifest.license) {
+          const licenceFrom = [path.join(from, 'LICENSE'), path.join(staging, 'LICENSE')]
+            .find((p) => fs.existsSync(p));
+          if (licenceFrom) fs.copyFileSync(licenceFrom, path.join(to, 'LICENSE'));
+          else problems.push(dep + ' declares ' + pkgManifest.license + ' but no LICENSE file was found to bundle');
+        }
         staged++;
       }
 
