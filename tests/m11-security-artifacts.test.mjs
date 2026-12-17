@@ -128,7 +128,9 @@ ok('the accepted-advisory table is not stale (a fixed advisory must be removed f
 
 ok('the SBOM covers every registry package the lockfile installs, with no stubs', () => {
   const bom = JSON.parse(fs.readFileSync(path.join(root, 'sbom/rankmadar-sbom.cdx.json'), 'utf8'));
-  const registry = bom.components.filter((c) => !c.properties.some((p) => p.name === 'youst:workspace'));
+  // The workspace marker was renamed with the product; match the suffix so a rebrand cannot silently
+  // turn the twelve internal packages into 'registry' components and break the counts.
+  const registry = bom.components.filter((c) => !(c.properties || []).some((p) => /:workspace$/.test(p.name)));
   // The SBOM is generated FROM package-lock.json, so the expectation must come from the same file:
   // npm's own counts differ between npm 10 and npm 11 (it resolves a different dev tree), and a
   // threshold built out of those numbers made this gate fail on Node 22 only. Compare against the
@@ -240,7 +242,7 @@ ok('platform-optional components carry their licence from the lockfile (the defe
     assert.ok(component, name + ' is missing from the SBOM (the lockfile resolved it, so it belongs there)');
     assert.ok(component.licenses && component.licenses.length, name + ' has no licence — the generator is reading node_modules again');
     assert.ok(
-      component.properties.some((p) => p.name === 'youst:license-source' && p.value === 'package-lock.json'),
+      component.properties.some((p) => /:license-source$/.test(p.name) && p.value === 'package-lock.json'),
       name + ' does not record the lockfile as its licence source',
     );
   }
@@ -276,7 +278,7 @@ ok('SBOM versions are the installed ones, not placeholders', () => {
     assert.equal(component.version, installed.version, `${name}: SBOM ${component.version} ≠ installed ${installed.version}`);
     assert.ok(component.hashes?.[0]?.content?.length === 128, `${name} has no SHA-512 hash from the lockfile`);
   }
-  assert.ok(bom.components.some((c) => c.name === '@rankmadar/core' && c.properties.some((p) => p.name === 'youst:workspace')));
+  assert.ok(bom.components.some((c) => c.name === '@rankmadar/core' && c.properties.some((p) => /:workspace$/.test(p.name))));
 });
 
 /* =============================================================== 4. checksums ==== */

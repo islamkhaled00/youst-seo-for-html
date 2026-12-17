@@ -75,6 +75,34 @@ await step('the release builds: 11 workspace tarballs + the root tarball', () =>
   assert.ok(fs.existsSync(CHECKSUMS), 'CHECKSUMS.txt was not written');
 });
 
+await step('the manifest matches the workspace inventory in both directions', () => {
+  // Independent of the build: read `packages/*/package.json` and the release manifest separately, then
+  // compare name and version. A package that disappears from the filesystem must fail here even if the
+  // build also stopped emitting it — otherwise the same omission hides in the manifest and in every
+  // installation test that consumes the manifest.
+  const declared = new Map();
+  for (const d of fs.readdirSync(path.join(REPO, 'packages'), { withFileTypes: true })) {
+    const pj = path.join(REPO, 'packages', d.name, 'package.json');
+    if (!d.isDirectory() || !fs.existsSync(pj)) continue;
+    const m = JSON.parse(fs.readFileSync(pj, 'utf8'));
+    declared.set(m.name, m.version);
+  }
+  const rootManifest = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
+  const shipped = new Map(built.manifest.artifacts.filter((a) => a.scope === 'workspace').map((a) => [a.name, a.version]));
+  const missing = [...declared.keys()].filter((n) => !shipped.has(n));
+  const extra = [...shipped.keys()].filter((n) => !declared.has(n));
+  assert.deepEqual(missing, [], 'packages on disk that the release manifest forgot: ' + missing.join(', '));
+  assert.deepEqual(extra, [], 'manifest entries with no package on disk: ' + extra.join(', '));
+  for (const [name, version] of declared) {
+    assert.equal(shipped.get(name), version, name + ': manifest version differs from its package.json');
+  }
+  const rootArtifact = built.manifest.artifacts.filter((a) => a.scope === 'root');
+  assert.equal(rootArtifact.length, 1, 'exactly one root artifact must be shipped');
+  assert.equal(rootArtifact[0].name, rootManifest.name, 'the root artifact is not the root package');
+  assert.equal(rootArtifact[0].version, rootManifest.version, 'the root artifact version is wrong');
+  assert.ok(declared.size >= 12, 'the workspace shrank unexpectedly: ' + declared.size + ' packages');
+});
+
 await step('every manifest entry matches the tarball on disk (size + sha256)', () => {
   for (const a of built.manifest.artifacts) {
     const file = path.resolve(path.dirname(MANIFEST), a.path);
