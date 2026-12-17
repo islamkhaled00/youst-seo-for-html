@@ -116,7 +116,69 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
 .ye-chip-x:hover { background: #d5ecdf; }
 .ye-kp-tools { margin-block-start: 8px; }
 
-/* ---------- score indicators ---------- */
+/* ---------- content: rich text ---------- */
+.ye-content { margin-block-end: 4px; }
+.ye-h1-input { font-size: 17px; font-weight: 600; }
+.ye-content .ye-hint-block { color: var(--ye-muted); }
+.ye-content .ye-hint-block[data-state="missing"] { color: var(--ye-bad); }
+
+.ye-rt { border: 1px solid var(--ye-line); border-radius: 9px; background: #fff; min-inline-size: 0; }
+.ye-rt:focus-within { border-color: var(--ye-brand); }
+.ye-rt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding: 6px; border-block-end: 1px solid var(--ye-line); background: var(--ye-panel); border-start-start-radius: 9px; border-start-end-radius: 9px; }
+.ye-rt-sep { inline-size: 1px; block-size: 20px; background: var(--ye-line); margin-inline: 4px; }
+.ye-rt-btn { display: inline-grid; place-items: center; min-inline-size: 28px; block-size: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ye-ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.ye-rt-btn:hover { background: #e9efec; }
+.ye-rt-btn:focus-visible { outline: 2px solid var(--ye-brand); outline-offset: 1px; }
+.ye-rt-btn.is-on, .ye-rt-btn[aria-pressed="true"] { background: #e3f0e9; border-color: #c6e9d8; color: #0f6a45; }
+.ye-rt-glyph[data-glyph="bold"] { font-weight: 800; }
+.ye-rt-glyph[data-glyph="italic"] { font-style: italic; font-family: Georgia, serif; }
+.ye-rt-glyph[data-glyph="underline"] { text-decoration: underline; }
+.ye-rt-glyph[data-glyph^="h"] { font-weight: 700; font-size: 11.5px; letter-spacing: .02em; }
+.ye-rt-glyph[data-glyph^="align"] { font-size: 15px; }
+.ye-rt-glyph[data-glyph^="dir"] { font-size: 10.5px; font-weight: 700; letter-spacing: .04em; }
+.ye-rt-modes { display: inline-flex; border: 1px solid var(--ye-line); border-radius: 7px; overflow: hidden; background: #fff; }
+.ye-rt-mode { border: 0; border-radius: 0; min-inline-size: 52px; font-size: 12px; }
+.ye-rt-mode[aria-pressed="true"] { background: var(--ye-brand); color: var(--ye-brand-ink); }
+
+.ye-rt-surface { padding: 12px 14px; min-block-size: 190px; max-block-size: 60vh; overflow: auto; outline: 0; line-height: 1.7; overflow-wrap: anywhere; }
+.ye-rt[data-mode="source"] .ye-rt-surface { display: none; }
+.ye-rt-surface:empty::before { content: attr(data-placeholder); color: var(--ye-muted); }
+.ye-rt-surface p { margin: 0 0 .8em; }
+.ye-rt-surface h2, .ye-rt-surface h3, .ye-rt-surface h4, .ye-rt-surface h5, .ye-rt-surface h6 { margin: 1em 0 .45em; line-height: 1.35; }
+.ye-rt-surface h2 { font-size: 1.35em; }
+.ye-rt-surface h3 { font-size: 1.2em; }
+.ye-rt-surface h4 { font-size: 1.08em; }
+.ye-rt-surface h5, .ye-rt-surface h6 { font-size: 1em; }
+.ye-rt-surface ul, .ye-rt-surface ol { margin: 0 0 .8em; padding-inline-start: 1.4em; }
+.ye-rt-surface li { margin-block-end: .2em; }
+.ye-rt-surface blockquote { margin: .8em 0; padding: .1em 12px; border-inline-start: 3px solid var(--ye-brand); color: #3d4a44; background: #f5f8f6; }
+.ye-rt-surface a { color: #1a56b8; text-decoration: underline; }
+.ye-rt-surface img { max-inline-size: 100%; block-size: auto; border-radius: 6px; }
+.ye-rt-surface table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; margin: .8em 0; }
+.ye-rt-surface th, .ye-rt-surface td { border: 1px solid var(--ye-line); padding: 6px 8px; text-align: start; overflow-wrap: anywhere; }
+.ye-rt-surface th { background: var(--ye-panel); font-weight: 600; }
+.ye-rt-surface pre { background: var(--ye-panel); padding: 10px; border-radius: 7px; overflow: auto; }
+.ye-rt-surface hr { border: 0; border-block-start: 1px solid var(--ye-line); margin: 1em 0; }
+
+.ye-src-area { min-block-size: 200px; font-size: 12.5px; line-height: 1.6; direction: ltr; text-align: start; }
+/* The source textarea stays in the document in visual mode (it carries the markup), clipped but
+ * focusable/fillable — never a display:none, which would strip it from the tab order and from tools. */
+.ye-rt-src-hidden { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+.ye-rt-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 12px; border-block-start: 1px solid var(--ye-line); }
+.ye-rt-foot .ye-meters { margin: 0; }
+.ye-source { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: baseline; margin: 0; padding: 8px 12px; border-block-start: 1px dashed var(--ye-line); font-size: 12px; color: var(--ye-muted); background: #fbfcfb; }
+.ye-source .ye-dot { background: var(--ye-muted); flex: 0 0 8px; align-self: center; }
+.ye-source[data-kind="static"][data-writable="1"] .ye-dot { background: var(--ye-good); }
+.ye-source[data-kind="static"][data-writable="0"] .ye-dot { background: var(--ye-ok); }
+.ye-source[data-kind="record"] .ye-dot { background: var(--ye-info); }
+.ye-source-text { flex: 1 1 260px; min-inline-size: 0; }
+.ye-source-file { font-size: 11.5px; direction: ltr; unicode-bidi: embed; background: #fff; border: 1px solid var(--ye-line); border-radius: 5px; padding: 0 5px; overflow-wrap: anywhere; }
+.ye-content-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-block-start: 8px; }
+.ye-content-state { margin-inline-start: auto; }
+.ye-content-state[data-state="ok"] { color: var(--ye-good); border-color: #c6e9d8; background: #e8f6ef; }
+
+/* ---------- scores ---------- */
 .ye-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .ye-score { border: 1px solid var(--ye-line); border-radius: var(--ye-radius); padding: 10px 12px; text-align: center; min-inline-size: 0; }
 .ye-score .ye-n { font-size: 30px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -251,6 +313,16 @@ body { font: 15px/1.55 -apple-system, "Segoe UI", Roboto, "Noto Naskh Arabic", s
   .ye-meter { inline-size: 64px; }
   .ye-finding { flex-wrap: wrap; }
   .ye-kp-tools .ye-btn { flex: 1 1 120px; }
+  .ye-rt-bar { gap: 2px; padding: 5px 4px; }
+  .ye-rt-btn { min-inline-size: 26px; block-size: 26px; padding: 0 4px; font-size: 12px; }
+  .ye-rt-sep { margin-inline: 2px; }
+  .ye-rt-surface { padding: 10px; min-block-size: 150px; }
+  .ye-rt-mode { min-inline-size: 44px; }
+  .ye-content-actions .ye-btn { flex: 1 1 auto; }
+  .ye-content-state { inline-size: 100%; justify-content: center; }
+  .ye-h1-input { font-size: 15.5px; }
+  .ye-rt-foot { padding: 6px 10px; }
+  .ye-source { padding: 8px 10px; }
 }
 @media (max-width: 420px) {
   .ye-previews { grid-template-columns: minmax(0, 1fr); }
