@@ -24,3 +24,20 @@ dashboard/**/*.css text eol=lf
 dashboard/**/*.html text eol=lf
 dashboard/LICENSE text eol=lf
 dashboard/dist/** text eol=lf
+
+# Binary assets: no end-of-line conversion, ever. The cross-platform claim is only honest if every
+# extension that ships is declared — text files as LF, binaries as binary. Leaving a new extension
+# undeclared made the packaging gate fail the moment the editor started shipping its logo.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.zip binary
+*.tgz binary
