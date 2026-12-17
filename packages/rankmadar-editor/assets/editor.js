@@ -15,6 +15,45 @@
   if (!root) return;
   var API = (root.getAttribute('data-api') || '/api/v1').replace(/\/$/, '');
 
+  /* ------------------------------------------------------------------ theme
+   * The dashboard's mechanism, not an editor palette: `html.light` / `html.dark`, resolved from the
+   * same `vite-ui-theme` cookie and `prefers-color-scheme`. `editor.css` carries the dashboard's own
+   * token values for both themes, so the editor and the dashboard cannot drift apart.
+   */
+  var THEME_COOKIE = 'vite-ui-theme';
+  function readThemeCookie() {
+    var parts = String(document.cookie || '').split(';');
+    for (var i = 0; i < parts.length; i++) {
+      var kv = parts[i].split('=');
+      if (kv[0].trim() === THEME_COOKIE) return decodeURIComponent((kv.slice(1).join('=') || '').trim());
+    }
+    return null;
+  }
+  function writeThemeCookie(mode) {
+    try {
+      document.cookie = THEME_COOKIE + '=' + encodeURIComponent(mode) + '; path=/; max-age=' + (60 * 60 * 24 * 365) + '; samesite=lax';
+    } catch (e) { /* a cookie-less context still gets a working toggle for this page */ }
+  }
+  var THEME_MODE = (function () { var c = readThemeCookie(); return c === 'dark' || c === 'light' ? c : 'system'; })();
+  function prefersDark() { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); }
+  function applyTheme(mode) {
+    if (mode === 'light' || mode === 'dark' || mode === 'system') THEME_MODE = mode;
+    var resolved = THEME_MODE === 'system' ? (prefersDark() ? 'dark' : 'light') : THEME_MODE;
+    var el = document.documentElement;
+    el.classList.remove('light', 'dark');
+    el.classList.add(resolved);
+    return resolved;
+  }
+  applyTheme();
+  if (window.matchMedia) {
+    try {
+      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+        if (THEME_MODE === 'system') applyTheme();
+      });
+    } catch (e) { /* an older MediaQueryList has no addEventListener; the toggle still works */ }
+  }
+
+
   /* The engine's own thresholds, read out of the Rust assessment so the counters describe the same
    * limits the score uses. They are DISPLAY limits only: nothing here changes a score.
    *   title:       width > 600px or chars > 65   -> may be truncated   (content.rs title_assess)
@@ -198,6 +237,61 @@
     }
   };
 
+  /* Strings added by the three-region workspace. Kept beside I18N rather than inside it so the
+   * existing translation table stays untouched; `t()` falls through to this table. */
+  var EXTRA = {
+    ar: {
+      previewBtn: 'معاينة', theme: 'المظهر', themeLight: 'فاتح', themeDark: 'داكن', themeSystem: 'النظام',
+      tabSeo: 'SEO', tabReadability: 'القراءة', tabImages: 'الصور', tabSchema: 'البنية', tabSocial: 'التواصل', tabAdvanced: 'متقدّم',
+      pageTitleLabel: 'عنوان الصفحة', titlePlaceholder: 'عنوان SEO للصفحة',
+      moreKeyphrases: 'عبارات مفتاحية إضافية ونتائجها',
+      imagesTitle: 'صور هذه الصفحة', imagesLoading: 'جارٍ تحميل صور الصفحة…', imagesFailed: 'تعذّر تحميل صور الموقع.',
+      imagesNone: 'لا صور في هذه الصفحة.', imagesNoneWhy: 'لم يعثر الفحص على وسم <img> في صفحة هذا الموقع.',
+      imagesSiteTotal: 'إجمالي الموقع', imagesPage: 'هذه الصفحة', imagesWithProblems: 'بها مشكلات',
+      imageAlt: 'النص البديل', imageTitle: 'العنوان (title)', imageCaption: 'التسمية (caption)',
+      imageSize: 'الحجم', imageDims: 'الأبعاد', imageFormat: 'الصيغة', imageFindings: 'النتائج',
+      imageNoFindings: 'لا مشكلات في هذه الصورة.', imageAltHint: 'التعديل يُطبَّق على مستند المحرر، ويُحفظ مع الصفحة عند الحفظ.',
+      imageNotInDocument: 'هذه الصورة ليست في مستند المحرر.',
+      imageOptimisePreview: 'معاينة التصغير', imageOptimiseApply: 'تطبيق الكتابة', imageApplyConfirm: 'تأكيد الكتابة',
+      imageOptimise: 'تصغير', imageOptimiseNA: 'التصغير غير متاح على هذا الخادم', imageOptimiseNAWhy: 'لا مكتبة sharp على هذا الخادم، فلا إعادة ترميز.',
+      imageNoFile: 'الملف غير موجود داخل جذر الموقع.', imageNoRoot: 'الموقع بلا جذر ملفات مسجَّل، فلا يمكن قراءة الصور.',
+      imagePlanned: 'بعد التصغير', imageSaved: 'يوفّر', imageApplied: 'كُتب الملف', imageSelectHint: 'اختر صورة في المحرر للوصول إليها هنا.',
+      schemaTitle: 'البنية المنظّمة', schemaNone: 'لا بنية منظّمة محفوظة لهذه الصفحة.', schemaType: 'النوع', schemaSource: 'المصدر', schemaStored: 'المخزَّن',
+      socialTitle: 'معاينة نتيجة البحث', ogTitle: 'عنوان OG', ogDescription: 'وصف OG', ogImage: 'صورة OG', twTitle: 'عنوان Twitter', twDescription: 'وصف Twitter', twCard: 'بطاقة Twitter', noValue: 'غير مضبوط',
+      canonical: 'الرابط الأساسي', robots: 'توجيهات الروبوت', hreflang: 'اللغات البديلة', technical: 'تفاصيل تقنية', technicalHint: 'أسماء المحرّك والدرجات الخام — لا تظهر في أي مكان آخر من الشاشة.',
+      engineName: 'المحرّك', engineVersion: 'إصدار المحرّك', scoreSource: 'مصدر الدرجة', checksCounted: 'فحوص محتسبة', checksExcluded: 'فحوص مستبعدة', analysisLang: 'لغة التحليل',
+      readTitle: 'قابلية القراءة', readNone: 'لا فحوص قراءة في هذا التحليل.',
+      seoTitle: 'مشكلات SEO وتحسيناته', descTitle: 'وصف الميتا',
+      scoreUnavailableWhy: 'لا توجد فحوص قابلة للتقييم في هذه الفئة.',
+      reanalyse: 'إعادة التحليل'
+    },
+    en: {
+      previewBtn: 'Preview', theme: 'Theme', themeLight: 'Light', themeDark: 'Dark', themeSystem: 'System',
+      tabSeo: 'SEO', tabReadability: 'Readability', tabImages: 'Images', tabSchema: 'Schema', tabSocial: 'Social', tabAdvanced: 'Advanced',
+      pageTitleLabel: 'Page title', titlePlaceholder: 'SEO title for this page',
+      moreKeyphrases: 'Additional keyphrases and their results',
+      imagesTitle: 'Images on this page', imagesLoading: 'Loading this page’s images…', imagesFailed: 'Could not load the website’s images.',
+      imagesNone: 'No images on this page.', imagesNoneWhy: 'The audit found no <img> element in this website’s page.',
+      imagesSiteTotal: 'Website total', imagesPage: 'This page', imagesWithProblems: 'with problems',
+      imageAlt: 'Alt text', imageTitle: 'Title', imageCaption: 'Caption',
+      imageSize: 'Size', imageDims: 'Dimensions', imageFormat: 'Format', imageFindings: 'Findings',
+      imageNoFindings: 'No problem found in this image.', imageAltHint: 'The edit applies to the editor’s document and is saved with the page.',
+      imageNotInDocument: 'That image is not in the editor’s document.',
+      imageOptimisePreview: 'Preview optimisation', imageOptimiseApply: 'Write the file', imageApplyConfirm: 'Confirm write',
+      imageOptimise: 'Optimise', imageOptimiseNA: 'Optimisation is unavailable on this server', imageOptimiseNAWhy: 'sharp is not installed, so nothing can be re-encoded here.',
+      imageNoFile: 'The file is not inside the website root.', imageNoRoot: 'This website has no registered filesystem root, so images cannot be read.',
+      imagePlanned: 'after optimisation', imageSaved: 'saves', imageApplied: 'file written', imageSelectHint: 'Select an image in the editor to jump to it here.',
+      schemaTitle: 'Structured data', schemaNone: 'No structured data is stored for this page.', schemaType: 'Type', schemaSource: 'Source', schemaStored: 'stored',
+      socialTitle: 'Search appearance', ogTitle: 'OG title', ogDescription: 'OG description', ogImage: 'OG image', twTitle: 'Twitter title', twDescription: 'Twitter description', twCard: 'Twitter card', noValue: 'not set',
+      canonical: 'Canonical', robots: 'Robots', hreflang: 'Hreflang', technical: 'Technical details', technicalHint: 'Engine names and raw scores — they appear nowhere else on this screen.',
+      engineName: 'Engine', engineVersion: 'Engine version', scoreSource: 'Score source', checksCounted: 'counted checks', checksExcluded: 'excluded checks', analysisLang: 'Analysis language',
+      readTitle: 'Readability', readNone: 'This analysis has no readability check.',
+      seoTitle: 'SEO problems and improvements', descTitle: 'Meta description',
+      scoreUnavailableWhy: 'No assessment in this category is scored.',
+      reanalyse: 'Re-analyse'
+    }
+  };
+
   var KP_FIELDS = ['inTitle', 'inDescription', 'inIntroduction', 'inHeadings', 'inSlug', 'inAlt'];
   var ASSESS_NAMES = {
     title: 'assessTitle', description: 'assessDescription', contentLength: 'assessContentLength',
@@ -226,12 +320,18 @@
     pickerOpen: false, pickerQuery: '',
     settings: null, settingsDraft: null, settingsOpen: false, settingsDirty: false, settingsSaving: false,
     settingsError: '', settingsNotice: '', settingsPreview: null, previewTimer: null, focusVar: null,
+    tab: 'seo', images: null, imagesSeq: 0, pendingImage: null,
     modal: null, modalReturnFocus: null
   };
 
   /* ------------------------------------------------------------------ helpers */
 
-  function t(k) { return (I18N[state.lang] && I18N[state.lang][k]) || I18N.en[k] || k; }
+  function t(k) {
+    var lang = I18N[state.lang] || I18N.en;
+    if (lang[k]) return lang[k];
+    var more = EXTRA[state.lang] || EXTRA.en;
+    return (more && more[k]) || I18N.en[k] || (EXTRA.en[k]) || k;
+  }
   function tv(k, vars) {
     var s = t(k);
     if (vars) Object.keys(vars).forEach(function (name) { s = s.replace('{' + name + '}', String(vars[name])); });
@@ -568,7 +668,16 @@
     });
   }
 
-  /* ------------------------------------------------------------------ shell */
+  /* ------------------------------------------------------------------ shell
+   * Three regions, one workspace: a 56px header that stays with the page, the content surface
+   * (title, always-visible rich-text toolbar, the body itself) at 2fr, and the inspector at 1fr
+   * with the scores and the tab strip. Nothing here is a column of stacked cards.
+   */
+
+  var TABS = ['seo', 'readability', 'images', 'schema', 'social', 'advanced'];
+  var TAB_LABEL = { seo: 'tabSeo', readability: 'tabReadability', images: 'tabImages', schema: 'tabSchema', social: 'tabSocial', advanced: 'tabAdvanced' };
+
+  function assetBase() { return String(root.getAttribute('data-assets') || '/__rankmadar/editor').replace(/\/+$/, ''); }
 
   function render() {
     flushEditor();                                               // a full re-render must not eat typing
@@ -577,22 +686,15 @@
       + topBarHtml()
       + pickerHtml()
       + alertsHtml()
-      + '<main class="ye-grid">'
-      + '  <div class="ye-col">'
-      + '    <section class="ye-card" id="ye-fields" aria-labelledby="ye-fields-title">' + fieldsHtml() + '</section>'
-      + settingsCard()
-      + '  </div>'
-      + '  <aside class="ye-col">'
-      + '    <section class="ye-card" id="ye-scores" aria-labelledby="ye-scores-title">' + scoresHtml() + '</section>'
-      + '    <section class="ye-card" id="ye-kpresults" aria-labelledby="ye-kpresults-title">' + kpResultsHtml() + '</section>'
-      + '    <section class="ye-card" id="ye-assessments" aria-labelledby="ye-assessments-title">' + assessmentsHtml() + '</section>'
-      + '    <section class="ye-card" id="ye-preview" aria-labelledby="ye-preview-title">' + previewsHtml() + '</section>'
-      + '  </aside>'
+      + '<main class="ye-workspace" id="ye-workspace">'
+      + docHtml()
+      + inspectorHtml()
       + '</main>'
-      + '<p class="ye-shortcuts">' + esc(t('shortcuts')) + '</p>'
       + '<div class="ye-sr" aria-live="polite" data-el="announcer"></div>';
     if (state.pickerOpen) focusPicker();
     mountContentEditor();
+    applyTab();
+    updateAnalysisState();
   }
 
   function topBarHtml() {
@@ -601,7 +703,11 @@
     var label = site ? (site.name || site.id) : t('loading');
     var sub = page ? (page.url || page.title || page.id) : (state.pageId ? String(state.pageId).slice(0, 8) : '—');
     return '<header class="ye-top">'
-      + '<a class="ye-logo" href="/admin"><b>Y</b><span>' + esc(t('brand')) + '</span></a>'
+      + '<a class="ye-brand" href="/admin" aria-label="' + esc(t('brand')) + '">'
+      + '<span class="ye-logo-mark" role="img" aria-label="' + esc(t('brand')) + '"></span>'
+      + '<span class="ye-brand-text"><b>' + esc(t('brand')) + '</b><small>by Eng. Islam Khaled</small></span>'
+      + '</a>'
+      + '<span class="ye-top-sep" aria-hidden="true"></span>'
       + '<button type="button" class="ye-picker-btn" data-action="toggle-picker" aria-expanded="' + (state.pickerOpen ? 'true' : 'false') + '" aria-controls="ye-picker">'
       + '<span class="ye-picker-btn-label">' + esc(label) + '</span>'
       + '<span class="ye-picker-btn-url">' + esc(sub) + '</span>'
@@ -609,14 +715,235 @@
       + '<span class="ye-sr">' + esc(t('choosePage')) + '</span>'
       + '</button>'
       + '<span class="ye-grow"></span>'
+      + '<span class="ye-meta" data-el="saved-at">' + esc(state.record && state.record.modifiedAt ? t('lastSaved') + ': ' + fmtDate(state.record.modifiedAt) : t('notSavedYet')) + '</span>'
       + saveStateHtml()
-      + '<button type="button" class="ye-btn ye-small" data-action="open-revs">' + esc(t('revs')) + '</button>'
+      + '<button type="button" class="ye-btn ye-small" data-action="show-preview">' + esc(t('previewBtn')) + '</button>'
+      + '<button type="button" class="ye-btn ye-primary ye-small" data-action="save"' + (state.saving ? ' disabled' : '') + '>' + esc(state.saving ? t('saving') : t('save')) + '</button>'
+      + '<button type="button" class="ye-btn ye-small ye-icon ye-ghost" data-action="open-revs" aria-label="' + esc(t('revs')) + '" title="' + esc(t('revs')) + '">⟲</button>'
+      + '<button type="button" class="ye-btn ye-small ye-icon ye-ghost" data-action="theme" aria-label="' + esc(t('theme')) + '" title="' + esc(t('theme')) + '">◐</button>'
       + '<span class="ye-lang" role="group" aria-label="' + esc(t('brand')) + '">'
       + '  <button type="button" data-action="lang" data-lang="ar" aria-pressed="' + (state.lang === 'ar') + '">العربية</button>'
       + '  <button type="button" data-action="lang" data-lang="en" aria-pressed="' + (state.lang === 'en') + '">English</button>'
       + '</span>'
       + '</header>';
   }
+
+  /* ------------------------------------------------------------------ content region */
+
+  function docHtml() {
+    var f = state.fields;
+    var h1 = f.h1 || '';
+    return '<section class="ye-doc" id="ye-doc" aria-label="' + esc(t('pageTitle')) + '">'
+      + '<div class="ye-doc-head">'
+      + '<div class="ye-doc-title">'
+      + '<label class="ye-sr" for="ye-title">' + esc(t('title')) + '</label>'
+      + '<input id="ye-title" class="ye-title-input" type="text" data-f="title" autocomplete="off" placeholder="' + esc(t('titlePlaceholder')) + '" value="' + esc(f.title) + '">'
+      + '<div class="ye-meters" data-el="title-meters">' + titleMetersHtml() + '</div>'
+      + '</div>'
+      + '</div>'
+      + '<div class="ye-doc-h1">'
+      + '<label class="ye-sr" for="ye-h1" id="ye-content-label">' + esc(t('contentH1')) + '</label>'
+      + '<input id="ye-h1" class="ye-h1-input" type="text" data-f="h1" autocomplete="off" placeholder="' + esc(t('contentH1')) + '" value="' + esc(h1) + '">'
+      + '<p class="ye-hint ye-hint-block" data-el="h1-state" data-state="' + (h1.trim() ? 'ok' : 'missing') + '">'
+      + esc(h1.trim() ? t('contentBody') + ' — ' + t('contentBodyHint') : t('h1Missing')) + '</p>'
+      + '</div>'
+      + contentFieldHtml()
+      + '</section>';
+  }
+
+  /* ------------------------------------------------------------------ inspector region */
+
+  function inspectorHtml() {
+    return '<aside class="ye-inspect" id="ye-inspect" aria-label="' + esc(t('assessments')) + '">'
+      + '<div class="ye-inspect-head">'
+      + '<div class="ye-inspect-scores">' + scoresHtml()
+      + '<span class="ye-grow"></span><span class="ye-status" data-el="analysis-state" data-state="' + (state.analysis ? 'ready' : 'idle') + '"></span></div>'
+      + '<div class="ye-kp-primary">'
+      + '<label class="ye-kp-label" for="ye-keyphrase">' + esc(t('keyphrase')) + '</label>'
+      + '<input id="ye-keyphrase" class="ye-input" type="text" data-f="keyphrase" autocomplete="off" placeholder="' + esc(t('keyphraseHint')) + '" value="' + esc(state.fields.keyphrase) + '">'
+      + '</div>'
+      + '<details class="ye-disclosure ye-extra" data-el="extra-keyphrases">'
+      + '<summary>' + esc(t('moreKeyphrases')) + '</summary>'
+      + '<div class="ye-disclosure-body">'
+      + '<div id="ye-kp-block">' + kpBlockHtml() + '</div>'
+      + '<section id="ye-kpresults" aria-labelledby="ye-kpresults-title">' + kpResultsHtml() + '</section>'
+      + '</div></details>'
+      + '</div>'
+      + '<div class="ye-inspect-tabs">' + tabsHtml() + '</div>'
+      + '<div class="ye-panels" id="ye-panels">' + TABS.map(panelHtml).join('') + '</div>'
+      + '</aside>';
+  }
+
+  function tabsHtml() {
+    return '<div class="ye-tabs" role="tablist" aria-label="' + esc(t('assessments')) + '">'
+      + TABS.map(function (key) {
+        var active = state.tab === key;
+        return '<button type="button" class="ye-tab" role="tab" data-tab="' + esc(key) + '" id="ye-tab-' + esc(key) + '"'
+          + ' aria-controls="ye-panel-' + esc(key) + '" aria-selected="' + (active ? 'true' : 'false') + '"'
+          + ' tabindex="' + (active ? '0' : '-1') + '">' + esc(t(TAB_LABEL[key])) + '</button>';
+      }).join('')
+      + '</div>';
+  }
+
+  /** Show one panel without re-rendering the shell: the analysis layer lives inside the SEO panel. */
+  function applyTab() {
+    TABS.forEach(function (key) {
+      var panel = root.querySelector('#ye-panel-' + key);
+      if (panel) {
+        var on = key === state.tab;
+        panel.classList.toggle('is-active', on);
+        if (on) panel.removeAttribute('hidden'); else panel.setAttribute('hidden', '');
+      }
+      var tab = root.querySelector('#ye-tab-' + key);
+      if (tab) {
+        tab.setAttribute('aria-selected', key === state.tab ? 'true' : 'false');
+        tab.setAttribute('tabindex', key === state.tab ? '0' : '-1');
+      }
+    });
+    if (state.tab === 'images') loadImages(false);
+  }
+
+  function setTab(key) {
+    if (TABS.indexOf(key) < 0 || state.tab === key) return;
+    state.tab = key;
+    applyTab();
+  }
+
+  function panelHtml(key) {
+    var active = state.tab === key;
+    return '<section class="ye-panel' + (active ? ' is-active' : '') + '" id="ye-panel-' + esc(key) + '" data-panel="' + esc(key) + '"'
+      + ' role="tabpanel" aria-labelledby="ye-tab-' + esc(key) + '"' + (active ? '' : ' hidden') + '>'
+      + panelBodyHtml(key)
+      + '</section>';
+  }
+
+  function panelBodyHtml(key) {
+    if (key === 'seo') return seoPanelHtml();
+    if (key === 'readability') return readabilityPanelHtml();
+    if (key === 'images') return imagesPanelHtml();
+    if (key === 'schema') return schemaPanelHtml();
+    if (key === 'social') return socialPanelHtml();
+    return advancedPanelHtml();
+  }
+
+  function seoPanelHtml() {
+    return '<div class="ye-field"><label for="ye-description">' + esc(t('descTitle')) + '</label>'
+      + '<textarea id="ye-description" class="ye-textarea" data-f="description" rows="3">' + esc(state.fields.description) + '</textarea>'
+      + '<div class="ye-meters" data-el="desc-meters">' + descMetersHtml() + '</div></div>'
+      + '<div class="ye-panel-head"><h3>' + esc(t('seoTitle')) + '</h3><span class="ye-grow"></span>'
+      + '<button type="button" class="ye-btn ye-small ye-ghost" data-action="reanalyze">' + esc(t('reanalyse')) + '</button></div>'
+      // The legacy grouped list stays in the DOM for the acceptance hooks and is hidden the moment the
+      // analysis layer mounts (#ye-actionable lands right after it, inside this panel).
+      + '<section id="ye-assessments" aria-labelledby="ye-assessments-title" aria-hidden="true">' + assessmentsHtml() + '</section>';
+  }
+
+  function readabilityPanelHtml() {
+    return '<div data-el="readability-body">' + readabilityBodyHtml() + '</div>';
+  }
+
+  function readabilityBodyHtml() {
+    var a = state.analysis;
+    var read = a && a.scores ? a.scores.readability : null;
+    var checks = (a && a.checks && a.checks.readability) || [];
+    return '<div class="ye-panel-head"><h3>' + esc(t('readTitle')) + '</h3><span class="ye-grow"></span>'
+      + (read && num(read.score) != null ? '<span class="ye-pill" data-rating="' + esc(ratingOf(read.rating)) + '">' + esc(Math.round(read.score)) + '/100</span>' : '')
+      + '</div>'
+      + (checks.length
+        ? '<ul class="ye-findings">' + checks.map(function (c) {
+          return '<li class="ye-finding" data-read="' + esc(c.id) + '" data-state="' + esc(c.state || '') + '">'
+            + '<span class="ye-pill" data-rating="' + esc(ratingOf(c.rating)) + '">' + esc(stateLabel(c.state || c.rating)) + '</span>'
+            + '<div class="ye-finding-body"><div class="ye-finding-head"><strong>' + esc(assessName(c.id)) + '</strong>'
+            + '<code class="ye-assess-id">' + esc(c.id) + '</code></div>'
+            + (c.text ? '<p class="ye-finding-text">' + esc(c.text) + '</p>' : '')
+            + '</div></li>';
+        }).join('') + '</ul>'
+        : '<p class="ye-empty">' + esc(t('readNone')) + '</p>');
+  }
+
+  function factsHtml(rows) {
+    return '<dl class="ye-facts">' + rows.map(function (r) {
+      var empty = r.value == null || r.value === '' || r.value === false;
+      var value = empty ? t('noValue') : r.value;
+      return '<div><dt>' + esc(r.label) + '</dt><dd' + (empty ? ' data-empty="1"' : '') + '>'
+        + (r.code ? '<bdi class="ye-code" dir="ltr">' + esc(value) + '</bdi>' : esc(value)) + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+
+  function schemaPanelHtml() {
+    var rec = state.record || {};
+    var schema = rec.schema;
+    var types = [];
+    if (Array.isArray(schema)) types = schema.map(function (s) { return typeof s === 'string' ? s : (s && (s['@type'] || s.type)) || ''; }).filter(Boolean);
+    else if (schema && typeof schema === 'object') types = [schema['@type'] || schema.type || ''].filter(Boolean);
+    return '<div class="ye-panel-head"><h3>' + esc(t('schemaTitle')) + '</h3></div>'
+      + (types.length
+        ? '<ul class="ye-findings">' + types.map(function (ty) {
+          return '<li class="ye-finding"><span class="ye-pill" data-rating="good">' + esc(t('schemaStored')) + '</span>'
+            + '<div class="ye-finding-body"><div class="ye-finding-head"><strong>' + esc(ty) + '</strong></div>'
+            + '<p class="ye-finding-detail">' + esc(t('schemaSource')) + ': ' + esc(rec.origin || '—') + '</p></div></li>';
+        }).join('') + '</ul>'
+        : '<p class="ye-empty">' + esc(t('schemaNone')) + '</p>');
+  }
+
+  function socialPanelHtml() {
+    var rec = state.record || {};
+    var og = rec.og || {};
+    var tw = rec.twitter || {};
+    return '<div class="ye-panel-head"><h3>' + esc(t('socialTitle')) + '</h3></div>'
+      + '<div class="ye-previews" data-preview>' + previewCard('desktop') + previewCard('mobile') + '</div>'
+      + '<div class="ye-panel-head ye-panel-head-gap"><h3>' + esc(t('ogTitle')) + '</h3></div>'
+      + factsHtml([
+        { label: t('ogTitle'), value: og.title || '' },
+        { label: t('ogDescription'), value: og.description || '' },
+        { label: t('ogImage'), value: og.image || '', code: true },
+        { label: t('twTitle'), value: tw.title || '' },
+        { label: t('twDescription'), value: tw.description || '' },
+        { label: t('twCard'), value: tw.card || '', code: true }
+      ]);
+  }
+
+  function advancedPanelHtml() {
+    var rec = state.record || {};
+    var hreflang = rec.hreflang;
+    var langs = [];
+    if (Array.isArray(hreflang)) langs = hreflang.map(function (h) { return typeof h === 'string' ? h : (h && (h.lang || h.hreflang)) || ''; }).filter(Boolean);
+    else if (hreflang && typeof hreflang === 'object') langs = Object.keys(hreflang);
+    return '<div class="ye-panel-head"><h3>' + esc(t('tabAdvanced')) + '</h3></div>'
+      + '<div class="ye-field"><label for="ye-slug">' + esc(t('slug')) + '</label>'
+      + '<input id="ye-slug" class="ye-input ye-code" type="text" data-f="slug" autocomplete="off" value="' + esc(state.fields.slug) + '"></div>'
+      + factsHtml([
+        { label: t('canonical'), value: rec.canonical || '', code: true },
+        { label: t('robots'), value: rec.robots || '', code: true },
+        { label: t('hreflang'), value: langs.join(', '), code: true }
+      ])
+      + '<details class="ye-disclosure" data-el="technical">'
+      + '<summary>' + esc(t('technical')) + '</summary>'
+      + '<div class="ye-disclosure-body" data-el="technical-body">' + technicalBodyHtml() + '</div>'
+      + '</details>'
+      + '<div class="ye-row ye-advanced-actions">'
+      + '<button type="button" class="ye-btn ye-small" data-action="discard"' + (state.dirty ? '' : ' disabled') + '>' + esc(t('discard')) + '</button>'
+      + '<span class="ye-counter">' + esc(t('saveHint')) + '</span>'
+      + '</div>'
+      + settingsCard();
+  }
+
+  /** The one place engine names and raw score provenance are allowed to appear. */
+  function technicalBodyHtml() {
+    var rec = state.record || {};
+    var a = state.analysis;
+    var seoSource = a && a.scores && a.scores.seo ? a.scores.seo.source : '';
+    var readSource = a && a.scores && a.scores.readability ? a.scores.readability.source : '';
+    var engine = (a && ((a.scoring && a.scoring.source) || seoSource)) || '';
+    return '<p class="ye-hint ye-hint-block">' + esc(t('technicalHint')) + '</p>'
+      + factsHtml([
+        { label: t('engineName'), value: engine || '', code: true },
+        { label: t('engineVersion'), value: rec.engineVersion || '', code: true },
+        { label: t('scoreSource') + ' · SEO', value: seoSource || '', code: true },
+        { label: t('scoreSource') + ' · ' + t('readabilityScore'), value: readSource || '', code: true },
+        { label: t('analysisLang'), value: a ? ((a.analysisLanguage || '') + (a.languageSource ? ' · ' + a.languageSource : '')) : '', code: true }
+      ]);
+  }
+
 
   function saveStateHtml() {
     var revision = state.record && state.record.version != null ? state.record.version : null;
@@ -717,34 +1044,7 @@
     }
   }
 
-  /* ------------------------------------------------------------------ fields */
-
-  function fieldsHtml() {
-    var f = state.fields;
-    return '<header><h2 id="ye-fields-title">' + esc(t('pageTitle')) + '</h2><span class="ye-grow"></span>'
-      + '<span class="ye-counter" data-el="saved-at">' + esc(state.record && state.record.modifiedAt ? t('lastSaved') + ': ' + fmtDate(state.record.modifiedAt) : t('notSavedYet')) + '</span>'
-      + '</header>'
-      + '<div class="ye-body">'
-      + '<div class="ye-field"><label for="ye-keyphrase">' + esc(t('keyphrase')) + '<span class="ye-hint">' + esc(t('keyphraseHint')) + '</span></label>'
-      + '<input id="ye-keyphrase" class="ye-input" type="text" data-f="keyphrase" value="' + esc(f.keyphrase) + '" autocomplete="off"></div>'
-      + '<div id="ye-kp-block">' + kpBlockHtml() + '</div>'
-      + '<div class="ye-field"><label for="ye-title">' + esc(t('title')) + '</label>'
-      + '<input id="ye-title" class="ye-input" type="text" data-f="title" value="' + esc(f.title) + '" autocomplete="off">'
-      + '<div class="ye-meters" data-el="title-meters">' + titleMetersHtml() + '</div></div>'
-      + '<div class="ye-field"><label for="ye-slug">' + esc(t('slug')) + '</label>'
-      + '<input id="ye-slug" class="ye-input ye-code" type="text" data-f="slug" value="' + esc(f.slug) + '" autocomplete="off"></div>'
-      + '<div class="ye-field"><label for="ye-description">' + esc(t('description')) + '</label>'
-      + '<textarea id="ye-description" class="ye-textarea ye-textarea-short" data-f="description" rows="3">' + esc(f.description) + '</textarea>'
-      + '<div class="ye-meters" data-el="desc-meters">' + descMetersHtml() + '</div></div>'
-      + contentFieldHtml()
-      + '</div>'
-      + '<div class="ye-actions">'
-      + '<button type="button" class="ye-btn ye-primary" data-action="save"' + (state.saving ? ' disabled' : '') + '>' + esc(state.saving ? t('saving') : t('save')) + '</button>'
-      + '<button type="button" class="ye-btn" data-action="discard"' + (state.dirty ? '' : ' disabled') + '>' + esc(t('discard')) + '</button>'
-      + '<span class="ye-grow"></span>'
-      + '<span class="ye-counter">' + esc(t('saveHint')) + '</span>'
-      + '</div>';
-  }
+  /* ------------------------------------------------------------------ keyphrases */
 
   function kpBlockHtml() {
     var rows = state.extraKeyphrases.map(function (kp, i) { return kpRowHtml(kp, i); }).join('');
@@ -858,14 +1158,8 @@
   function contentFieldHtml() {
     var d = state.doc || documentOf(state.fields.h1, textToHtml(state.content));
     state.doc = d;
-    var h1 = state.fields.h1 || '';
     var src = state.editMode === 'source';
-    return '<div class="ye-field ye-content" data-el="content-field">'
-      + '<label for="ye-h1" id="ye-content-label">' + esc(t('contentH1')) + '<span class="ye-hint">' + esc(t('contentH1Hint')) + '</span></label>'
-      + '<input id="ye-h1" class="ye-input ye-h1-input" type="text" data-f="h1" value="' + esc(h1) + '" autocomplete="off">'
-      + '<p class="ye-hint ye-hint-block" data-el="h1-state" data-state="' + (h1.trim() ? 'ok' : 'missing') + '">'
-      + esc(h1.trim() ? t('contentBody') + ' — ' + t('contentBodyHint') : t('h1Missing')) + '</p>'
-      + '<div class="ye-rt" data-el="rt" data-mode="' + (src ? 'source' : 'visual') + '">'
+    return '<div class="ye-rt" data-el="rt" data-mode="' + (src ? 'source' : 'visual') + '">'
       + rtToolbarHtml()
       + '<div class="ye-rt-surface" id="ye-rt-surface" data-el="rt-surface" contenteditable="true" role="textbox"'
       + ' aria-multiline="true" aria-labelledby="ye-content-label" spellcheck="true" dir="' + esc(state.docDir) + '"></div>'
@@ -877,12 +1171,14 @@
       + '</div>'
       + '<div class="ye-rt-foot">'
       + '<div class="ye-meters" data-el="content-meters">' + contentMetersHtml() + '</div>'
+      + '<span class="ye-grow"></span>'
+      + '<span class="ye-counter">' + esc(t('shortcuts')) + '</span>'
+      + '</div>'
+      + '</div>'
+      + '<div class="ye-doc-foot">'
+      + '<div class="ye-content-actions">' + contentActionsHtml() + '</div>'
+      + '<span class="ye-grow"></span>'
       + contentSourceHtml()
-      + '</div>'
-      + '</div>'
-      + '<div class="ye-content-actions">'
-      + contentActionsHtml()
-      + '</div>'
       + '</div>';
   }
 
@@ -1057,6 +1353,7 @@
       s.addEventListener('keyup', rememberRange);
       s.addEventListener('mouseup', rememberRange);
       s.addEventListener('keydown', onSurfaceKeydown);
+      s.addEventListener('click', onSurfaceClick);
       s.addEventListener('drop', function (e) { e.preventDefault(); });   // a dropped file is not content
     }
     if (!state.doc) captureDoc();
@@ -1093,6 +1390,22 @@
     if (!payload.trim()) return;
     try { document.execCommand('insertHTML', false, payload); } catch (e) { return; }
     onSurfaceInput();
+  }
+
+  /** A click on an image in the document selects its row in the Images tab. */
+  function onSurfaceClick(event) {
+    var el = event.target;
+    if (!el || String(el.tagName || '').toUpperCase() !== 'IMG') return;
+    var src = el.getAttribute('src') || '';
+    if (!src) return;
+    state.pendingImage = src;
+    if (state.tab !== 'images') setTab('images');
+    if (state.images && state.images.status === 'ready') {
+      state.pendingImage = null;
+      selectImageRow(src);
+    } else {
+      loadImages(false);
+    }
   }
 
   function onSurfaceKeydown(event) {
@@ -1638,22 +1951,27 @@
 
   /* ------------------------------------------------------------------ scores */
 
-  function scoreCard(key, label, s, scoring) {
+  /* A compact ring: the number in the middle, the label beside it, the state word under it. An
+   * unavailable score is a dashed ring and an em dash — never a zero, never a blank. */
+  function ringHtml(key, label, s, scoring) {
     var unavailable = !s || num(s.score) == null || s.state === 'unavailable';
     var rating = unavailable ? 'unavailable' : ratingOf(s.rating);
-    var counted = scoring && scoring[key] && Array.isArray(scoring[key].counted) ? scoring[key].counted : null;
-    var excluded = scoring && scoring[key] && Array.isArray(scoring[key].excluded) ? scoring[key].excluded : null;
-    return '<div class="ye-score" data-rating="' + rating + '" data-score="' + esc(key) + '">'
-      + '<div class="ye-n">' + (unavailable ? '—' : esc(String(Math.round(s.score)))) + '</div>'
-      + '<div class="ye-l">' + esc(label) + '</div>'
-      + '<div class="ye-score-rating">' + esc(unavailable ? t('unavailable') : stateLabel(s.rating)) + '</div>'
-      + '<div class="ye-score-meta">'
-      + (unavailable
-        ? esc(t('unavailableWhy'))
-        : (counted ? esc(t('countedChecks') + ': ' + counted.length) : '')
-          + (excluded && excluded.length ? ' · ' + esc(t('excludedChecks') + ': ' + excluded.length) : ''))
-      + '</div>'
-      + '<div class="ye-score-src">' + esc((s && s.source) || '—') + (s && s.state ? ' · ' + esc(stateLabel(s.state)) : '') + '</div>'
+    var pct = unavailable ? 0 : Math.max(0, Math.min(100, Math.round(s.score)));
+    var R = 16, C = 2 * Math.PI * R;
+    var dash = (pct / 100 * C).toFixed(1);
+    var counted = scoring && scoring[key] && Array.isArray(scoring[key].counted) ? scoring[key].counted.length : null;
+    var excluded = scoring && scoring[key] && Array.isArray(scoring[key].excluded) ? scoring[key].excluded.length : null;
+    var status = unavailable ? t('unavailable') : stateLabel(s.rating);
+    var meta = unavailable ? t('scoreUnavailableWhy')
+      : (counted != null ? t('countedChecks') + ': ' + counted : '') + (excluded ? ' · ' + t('excludedChecks') + ': ' + excluded : '');
+    return '<div class="ye-ring" data-rating="' + rating + '" data-score="' + esc(key) + '" data-available="' + (unavailable ? '0' : '1') + '" title="' + esc(meta) + '">'
+      + '<svg viewBox="0 0 40 40" aria-hidden="true">'
+      + '<circle class="ye-ring-bg" cx="20" cy="20" r="' + R + '"></circle>'
+      + '<circle class="ye-ring-fg" cx="20" cy="20" r="' + R + '" stroke-dasharray="' + dash + ' ' + (C - Number(dash)).toFixed(1) + '" transform="rotate(-90 20 20)"></circle>'
+      + '</svg>'
+      + '<span class="ye-ring-n">' + (unavailable ? '—' : esc(String(pct))) + '</span>'
+      + '<span class="ye-ring-l">' + esc(label) + '</span>'
+      + '<span class="ye-ring-r">' + esc(status) + '</span>'
       + '</div>';
   }
 
@@ -1661,18 +1979,9 @@
     var a = state.analysis;
     var seo = a && a.scores ? a.scores.seo : null;
     var read = a && a.scores ? a.scores.readability : null;
-    var scoring = a ? a.scoring : null;
-    var m = a && a.measurements ? a.measurements : null;
-    return '<header><h2 id="ye-scores-title">' + esc(t('score')) + '</h2><span class="ye-grow"></span>'
-      + '<span class="ye-counter" data-el="analysis-state">' + esc(a ? '' : t('analysisIdle')) + '</span></header>'
-      + '<div class="ye-body">'
-      + '<div class="ye-scores">' + scoreCard('seo', t('seoScore'), seo, scoring) + scoreCard('readability', t('readabilityScore'), read, scoring) + '</div>'
-      + (a && m ? '<dl class="ye-measure">'
-        + '<dt>' + esc(t('measurements')) + '</dt>'
-        + '<dd>' + esc(m.words) + ' ' + esc(t('words')) + ' · ' + esc(m.characters) + ' ' + esc(t('charsShort'))
-        + (num(m.titleWidth) != null ? ' · ' + esc(t('title')) + ': ' + esc(m.titleWidth) + ' ' + esc(t('px')) : '') + '</dd>'
-        + (a.analysisLanguage ? '<dt>' + esc(t('analysisFor')) + '</dt><dd>' + esc(a.analysisLanguage) + ' · ' + esc(a.languageSource || '') + '</dd>' : '')
-        + '</dl>' : '')
+    return '<div class="ye-scores" id="ye-scores">'
+      + ringHtml('seo', t('seoScore'), seo, a ? a.scoring : null)
+      + ringHtml('readability', t('readabilityScore'), read, a ? a.scoring : null)
       + '</div>';
   }
 
@@ -1789,6 +2098,247 @@
         + groupHtml('na', t('groupNa'), na, 'none')
         : '<p class="ye-empty">' + esc(t('noAssessments')) + '</p>')
       + '</div>';
+  }
+
+  /* ------------------------------------------------------------------ images (M12)
+   * The per-page image list comes from the product's own image audit — `GET /api/v1/images` — not
+   * from a second notion of what an image is. Every row is a real occurrence on this page: the
+   * thumbnail is the file the server serves, the findings are the assessments the server computed,
+   * and the alt/title edits apply to the editor's document (the only body this screen can write).
+   */
+
+  function imagesStateKey() { return String(state.site) + '|' + String((state.record && state.record.url) || state.fields.slug || '/'); }
+
+  function imagesBody() { return root.querySelector('[data-el="images-body"]'); }
+
+  function loadImages(force) {
+    if (!state.site) return;
+    var key = imagesStateKey();
+    if (!force && state.images && state.images.key === key && (state.images.status === 'loading' || state.images.status === 'ready')) return;
+    var seq = ++state.imagesSeq;
+    state.images = { key: key, status: 'loading', rows: [], totals: null, capability: null, root: null, error: '', plans: {}, confirm: {} };
+    renderImagesBody();
+    api('/images?websiteId=' + encodeURIComponent(state.site) + '&limit=200').then(function (r) {
+      if (seq !== state.imagesSeq) return;
+      if (r.status !== 200 || !r.json) {
+        state.images.status = 'error';
+        state.images.error = (r.json && r.json.error && r.json.error.message) || t('imagesFailed');
+        renderImagesBody();
+        return;
+      }
+      var pageUrl = String((state.record && state.record.url) || '/');
+      var rows = (r.json.rows || []).filter(function (row) { return String(row.pageUrl || '') === pageUrl; });
+      state.images = {
+        key: key, status: 'ready', rows: rows, totals: r.json.totals || null,
+        capability: r.json.capability || null, root: r.json.root || null, error: '',
+        plans: (state.images && state.images.plans) || {}, confirm: {}
+      };
+      renderImagesBody();
+      if (state.pendingImage) { var pending = state.pendingImage; state.pendingImage = null; selectImageRow(pending); }
+    }).catch(function () {
+      if (seq !== state.imagesSeq) return;
+      state.images.status = 'error';
+      state.images.error = t('network');
+      renderImagesBody();
+    });
+  }
+
+  function renderImagesBody() {
+    var host = imagesBody();
+    if (host) host.innerHTML = imagesBodyHtml();
+  }
+
+  function imagesPanelHtml() {
+    return '<div class="ye-panel-head"><h3>' + esc(t('imagesTitle')) + '</h3><span class="ye-grow"></span>'
+      + '<button type="button" class="ye-btn ye-small ye-ghost" data-action="images-reload" aria-label="' + esc(t('imagesLoading')) + '" title="' + esc(t('imagesLoading')) + '">⟳</button></div>'
+      + '<div data-el="images-body">' + imagesBodyHtml() + '</div>';
+  }
+
+  function imagesBodyHtml() {
+    var st = state.images;
+    if (!st || st.status === 'loading') return '<p class="ye-empty">' + esc(t('imagesLoading')) + '</p>';
+    if (st.status === 'error') return '<p class="ye-empty">' + esc(st.error || t('imagesFailed')) + '</p>';
+    var totals = st.totals || {};
+    var problems = st.rows.filter(function (row) { return row.severity === 'problem'; }).length;
+    var head = '<div class="ye-img-toolbar"><span class="ye-counter">' + esc(t('imagesPage')) + ': ' + esc(st.rows.length)
+      + (problems ? ' · ' + esc(problems + ' ' + t('imagesWithProblems')) : '')
+      + '</span><span class="ye-grow"></span>'
+      + '<span class="ye-counter">' + esc(t('imagesSiteTotal')) + ': ' + esc(totals.occurrences == null ? '—' : totals.occurrences) + '</span></div>';
+    if (!st.root || !st.root.known) head += '<p class="ye-empty">' + esc(t('imageNoRoot')) + '</p>';
+    if (!st.rows.length) {
+      return head + '<p class="ye-empty">' + esc(t('imagesNone')) + '<br><span class="ye-hint">' + esc(t('imagesNoneWhy')) + '</span></p>';
+    }
+    return head + '<div class="ye-img-list">' + st.rows.map(imgRowHtml).join('') + '</div>'
+      + '<p class="ye-img-note">' + esc(t('imageSelectHint')) + '</p>';
+  }
+
+  function bytesLabel(n) {
+    var v = num(n);
+    if (v == null) return '—';
+    if (v < 1024) return v + ' B';
+    if (v < 1024 * 1024) return (v / 1024).toFixed(1) + ' KB';
+    return (v / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
+  function docImageBySrc(src) {
+    var s = rtSurface();
+    if (!s) return null;
+    var imgs = s.querySelectorAll('img');
+    var target = String(src || '');
+    var path = target.replace(/^https?:\/\/[^/]+/i, '').replace(/^\.?\//, '');
+    for (var i = 0; i < imgs.length; i++) {
+      var raw = String(imgs[i].getAttribute('src') || '');
+      var p = raw.replace(/^https?:\/\/[^/]+/i, '').replace(/^\.?\//, '');
+      if (raw === target || (p && p === path)) return imgs[i];
+    }
+    return null;
+  }
+
+  function captionOf(src) {
+    var img = docImageBySrc(src);
+    var fig = img && img.closest ? img.closest('figure') : null;
+    var cap = fig ? fig.querySelector('figcaption') : null;
+    return cap ? textOf(cap) : '';
+  }
+
+  function imgRowHtml(row) {
+    var file = row.file || null;
+    var name = file && file.rel ? file.rel.split('/').pop() : String(row.src || '').split('/').pop();
+    var thumb = API + '/images/file?websiteId=' + encodeURIComponent(state.site) + '&src=' + encodeURIComponent(row.src) + '&w=96';
+    var cap = captionOf(row.src);
+    var plans = (state.images && state.images.plans) || {};
+    var plan = plans[row.src] || null;
+    var canOptimise = !!(state.images && state.images.capability && state.images.capability.canOptimise);
+    var findings = (row.assessments || []).filter(function (a) { return a.state === 'problem' || a.state === 'unknown'; });
+    var srcQ = esc(row.src);
+    var facts = [];
+    if (file) {
+      facts.push('<span>' + esc(t('imageSize')) + ': ' + esc(bytesLabel(file.bytes)) + '</span>');
+      facts.push('<span>' + esc(t('imageDims')) + ': ' + esc((file.width || '?') + '×' + (file.height || '?')) + '</span>');
+      if (file.format) facts.push('<span>' + esc(t('imageFormat')) + ': ' + esc(file.format) + '</span>');
+    }
+    if (row.widthAttr || row.heightAttr) {
+      facts.push('<span><bdi dir="ltr">' + esc((row.widthAttr || '?') + '×' + (row.heightAttr || '?')) + ' (attr)</bdi></span>');
+    }
+    return '<article class="ye-img-row" data-img-src="' + srcQ + '" data-severity="' + esc(row.severity || '') + '">'
+      + '<button type="button" class="ye-img-thumb" data-action="img-select" data-img-src="' + srcQ + '" data-missing="' + (file ? '0' : '1') + '"'
+      + ' aria-label="' + esc(name || row.src) + '">'
+      + (file ? '<img src="' + esc(thumb) + '" alt="" loading="lazy">' : '🖼')
+      + '</button>'
+      + '<div class="ye-img-main">'
+      + '<div class="ye-img-name"><bdi dir="ltr">' + esc(name || row.src) + '</bdi>'
+      + '<span class="ye-pill" data-rating="' + esc(row.severity === 'problem' ? 'bad' : row.severity === 'unknown' ? 'ok' : row.severity === 'ok' ? 'good' : 'none') + '">'
+      + esc(row.severity === 'problem' ? t('groupProblems') : row.severity === 'unknown' ? t('unavailable') : row.severity === 'ok' ? t('stateGood') : t('stateNotApplicable')) + '</span>'
+      + '</div>'
+      + (facts.length ? '<p class="ye-img-facts">' + facts.join('') + '</p>' : '<p class="ye-img-facts">' + esc(t('imageNoFile')) + '</p>')
+      + '<div class="ye-img-field"><label for="ye-img-alt-' + esc(String(row.key || row.src).replace(/[^a-zA-Z0-9]/g, '_')) + '">' + esc(t('imageAlt')) + '</label>'
+      + '<input class="ye-input" id="ye-img-alt-' + esc(String(row.key || row.src).replace(/[^a-zA-Z0-9]/g, '_')) + '" type="text" data-img-alt="' + srcQ + '" value="' + esc(row.alt == null ? '' : row.alt) + '"></div>'
+      + '<div class="ye-img-field"><label for="ye-img-title-' + esc(String(row.key || row.src).replace(/[^a-zA-Z0-9]/g, '_')) + '">' + esc(t('imageTitle')) + '</label>'
+      + '<input class="ye-input" id="ye-img-title-' + esc(String(row.key || row.src).replace(/[^a-zA-Z0-9]/g, '_')) + '" type="text" data-img-title="' + srcQ + '" value="' + esc(row.title || '') + '"></div>'
+      + '<p class="ye-img-note">' + esc(t('imageCaption')) + ': ' + esc(cap || '—') + '</p>'
+      + (findings.length
+        ? '<ul class="ye-img-findings">' + findings.map(function (a) {
+          return '<li data-state="' + esc(a.state) + '"><span class="ye-dot" aria-hidden="true"></span>' + esc(a.message || a.id) + '</li>';
+        }).join('') + '</ul>'
+        : '<p class="ye-img-note">' + esc(t('imageNoFindings')) + '</p>')
+      + '<div class="ye-img-actions">'
+      + (canOptimise && file
+        ? '<button type="button" class="ye-btn ye-small" data-action="img-preview" data-img-src="' + srcQ + '">' + esc(t('imageOptimisePreview')) + '</button>'
+        : '')
+      + (plan
+        ? '<button type="button" class="ye-btn ye-small' + (state.images.confirm[row.src] ? ' ye-danger' : '') + '" data-action="img-apply" data-img-src="' + srcQ + '">'
+          + esc(state.images.confirm[row.src] ? t('imageApplyConfirm') : t('imageOptimiseApply')) + '</button>'
+        : '')
+      + '</div>'
+      + (plan
+        ? '<p class="ye-img-plan">' + esc(t('imagePlanned')) + ': ' + esc(plan.format && plan.format.to ? plan.format.to : 'webp') + ' · '
+          + esc(bytesLabel(plan.afterBytes)) + ' · ' + esc(t('imageSaved')) + ' ' + esc(plan.savedPercent) + '% · ' + esc(plan.target || '') + '</p>'
+        : (canOptimise ? '' : '<p class="ye-img-note">' + esc(t('imageOptimiseNA')) + ' · ' + esc(t('imageOptimiseNAWhy')) + '</p>'))
+      + '</div></article>';
+  }
+
+  /** Scroll the Images tab to one row and mark it, opening the tab when it is closed. */
+  function selectImageRow(src) {
+    if (!src) return;
+    if (state.tab !== 'images') setTab('images');
+    var host = imagesBody();
+    if (!host) return;
+    Array.prototype.forEach.call(host.querySelectorAll('.ye-img-row'), function (row) {
+      row.removeAttribute('data-active');
+    });
+    var target = host.querySelector('.ye-img-row[data-img-src="' + String(src).replace(/"/g, '\\"') + '"]');
+    if (!target) {
+      // the audit may normalise the path; fall back to the basename comparison
+      var base = String(src).split('/').pop();
+      var all = host.querySelectorAll('.ye-img-row');
+      for (var i = 0; i < all.length; i++) {
+        if (String(all[i].getAttribute('data-img-src') || '').split('/').pop() === base) { target = all[i]; break; }
+      }
+    }
+    if (!target) return;
+    target.setAttribute('data-active', '1');
+    try { target.scrollIntoView({ block: 'center' }); } catch (e) { target.scrollIntoView(); }
+    var img = docImageBySrc(src);
+    if (img) img.classList.add('ye-img-picked');
+  }
+
+  /** An alt/title edit here changes the editor's document — the only body this screen can write. */
+  function applyImageAttr(src, attr, value) {
+    var img = docImageBySrc(src);
+    if (!img) { state.error = t('imageNotInDocument'); updateAlerts(); return; }
+    state.error = '';
+    if (value) img.setAttribute(attr, value); else img.removeAttribute(attr);
+    captureDoc();
+    setDirty(true);
+    updateContentState();
+    updateAlerts();
+    announce(t('imageAlt') + ': ' + (value || '—'));
+  }
+
+  function optimisePreview(src) {
+    var row = (state.images.rows || []).filter(function (r) { return r.src === src; })[0] || {};
+    api('/images/optimise?websiteId=' + encodeURIComponent(state.site), { method: 'POST', body: { src: row.src, format: 'webp', quality: 72 } }).then(function (r) {
+      if (!state.images) return;
+      if (r.status !== 200 || !r.json || !r.json.plan) {
+        state.images.plans[src] = null;
+        state.error = (r.json && r.json.refused && r.json.refused.message) || t('imagesFailed');
+        renderImagesBody(); updateAlerts(); return;
+      }
+      state.images.plans[src] = r.json.plan;
+      state.images.confirm[src] = false;
+      renderImagesBody();
+    }).catch(function () { state.error = t('network'); renderImagesBody(); updateAlerts(); });
+  }
+
+  function optimiseApply(src) {
+    if (!state.images || !state.images.confirm[src]) {
+      if (state.images) { state.images.confirm[src] = true; renderImagesBody(); }
+      return;
+    }
+    var row = (state.images.rows || []).filter(function (r) { return r.src === src; })[0] || {};
+    var plan = state.images.plans[src] || {};
+    api('/images/optimise/apply?websiteId=' + encodeURIComponent(state.site), {
+      method: 'POST',
+      body: { src: row.src, format: 'webp', quality: 72, confirm: true, overwrite: false, confirmShared: true }
+    }).then(function (r) {
+      if (state.images) { state.images.confirm[src] = false; state.images.plans[src] = null; }
+      if (r.status !== 200) {
+        state.error = (r.json && r.json.refused && r.json.refused.message) || t('imagesFailed');
+        renderImagesBody(); updateAlerts(); return;
+      }
+      state.notice = t('imageApplied') + (plan.target ? ' · ' + plan.target : '');
+      if (state.images) state.images.status = 'loading';
+      loadImages(true);
+      updateAlerts();
+    }).catch(function () { state.error = t('network'); updateAlerts(); });
+  }
+
+  /* ------------------------------------------------------------------ analysis state line */
+  function updateAnalysisState() {
+    var node = root.querySelector('[data-el="analysis-state"]');
+    if (!node) return;
+    node.textContent = state.analysis ? t('stateScored') : t('analysisIdle');
+    node.setAttribute('data-state', state.analysis ? 'ready' : 'idle');
   }
 
   /* ------------------------------------------------------------------ previews */
@@ -2217,13 +2767,16 @@
   /** Patch the regions an analysis or a save can change, without re-rendering the inputs. */
   function renderRegions() {
     var scores = root.querySelector('#ye-scores');
-    if (scores) scores.innerHTML = scoresHtml();
+    if (scores) scores.outerHTML = scoresHtml();
     var kp = root.querySelector('#ye-kpresults');
     if (kp) kp.innerHTML = kpResultsHtml();
     var assess = root.querySelector('#ye-assessments');
     if (assess) assess.innerHTML = assessmentsHtml();
-    var progress = root.querySelector('[data-el="analysis-state"]');
-    if (progress) progress.textContent = state.analysis ? '' : t('analysisIdle');
+    var read = root.querySelector('[data-el="readability-body"]');
+    if (read) read.innerHTML = readabilityBodyHtml();
+    var tech = root.querySelector('[data-el="technical-body"]');
+    if (tech) tech.innerHTML = technicalBodyHtml();
+    updateAnalysisState();
     updateMeters();
     updatePreviews();
     updateSaveState();
@@ -2307,6 +2860,7 @@
 
   function loadPage(id) {
     if (!id) return Promise.resolve();
+    state.images = null; state.pendingImage = null; state.imagesSeq += 1;
     return api('/websites/' + encodeURIComponent(state.site) + '/pages/' + encodeURIComponent(id)).then(function (r) {
       if (r.status === 404) { state.error = t('notFound'); return render(); }
       if (r.status === 401) { state.user = null; return renderLogin(); }
@@ -2543,10 +3097,20 @@
   });
 
   root.addEventListener('click', function (event) {
+    var tab = event.target && event.target.closest ? event.target.closest('[data-tab]') : null;
+    if (tab) { setTab(tab.getAttribute('data-tab')); return; }
     var el = event.target && event.target.closest ? event.target.closest('[data-rt]') : null;
     if (!el) return;
     rtCommand(el.getAttribute('data-rt'));
   });
+
+  function cycleTheme() {
+    var order = ['light', 'dark', 'system'];
+    var next = order[(order.indexOf(THEME_MODE) + 1) % order.length];
+    writeThemeCookie(next);
+    applyTheme(next);
+    announce(t('theme') + ': ' + t(next === 'dark' ? 'themeDark' : next === 'light' ? 'themeLight' : 'themeSystem'));
+  }
 
   document.addEventListener('selectionchange', function () {
     var s = rtSurface();
@@ -2608,6 +3172,13 @@
     }
     if (action === 'pick-page') { selectPage(el.getAttribute('data-page-id')); return; }
     if (action === 'save') { save(); return; }
+    if (action === 'theme') { cycleTheme(); return; }
+    if (action === 'show-preview') { setTab('social'); return; }
+    if (action === 'reanalyze') { runAnalysis(); return; }
+    if (action === 'images-reload') { loadImages(true); return; }
+    if (action === 'img-select') { selectImageRow(el.getAttribute('data-img-src')); return; }
+    if (action === 'img-preview') { optimisePreview(el.getAttribute('data-img-src')); return; }
+    if (action === 'img-apply') { optimiseApply(el.getAttribute('data-img-src')); return; }
     if (action === 'save-content') { saveContent(); return; }
     if (action === 'save-draft') { saveDraft(true); return; }
     if (action === 'copy-html') { copyHtml(); return; }
@@ -2651,13 +3222,30 @@
 
   root.addEventListener('change', function (event) {
     var el = event.target;
-    if (el && el.getAttribute && el.getAttribute('data-picker') === 'site') {
+    if (!el || !el.getAttribute) return;
+    var altSrc = el.getAttribute('data-img-alt');
+    if (altSrc != null) { applyImageAttr(altSrc, 'alt', el.value); return; }
+    var titleSrc = el.getAttribute('data-img-title');
+    if (titleSrc != null) { applyImageAttr(titleSrc, 'title', el.value); return; }
+    if (el.getAttribute('data-picker') === 'site') {
       state.pickerQuery = '';
       selectSite(el.value);
     }
   });
 
   root.addEventListener('keydown', function (event) {
+    var tabEl = event.target && event.target.getAttribute && event.target.getAttribute('data-tab') != null ? event.target : null;
+    if (tabEl && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End')) {
+      event.preventDefault();
+      var index = TABS.indexOf(tabEl.getAttribute('data-tab'));
+      var rtl = document.documentElement.dir === 'rtl';
+      var step = event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : event.key === 'ArrowRight' ? (rtl ? -1 : 1) : 0;
+      var next = event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : (index + step + TABS.length) % TABS.length;
+      var target = root.querySelector('#ye-tab-' + TABS[next]);
+      setTab(TABS[next]);
+      if (target) target.focus();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && (event.key === 'Enter' || event.key === 's' || event.key === 'S')) {
       event.preventDefault();
       save();
