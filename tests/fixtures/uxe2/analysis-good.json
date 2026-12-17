@@ -1,0 +1,284 @@
+{
+ "page": {
+  "id": "page_good",
+  "url": "/good",
+  "websiteId": "web_KN74zp4ICpZo"
+ },
+ "language": "en",
+ "languageSupported": true,
+ "languageSource": "request",
+ "analysisLanguage": "en",
+ "direction": "ltr",
+ "distribution": {
+  "engine": "rust-wasm",
+  "state": "not_applicable",
+  "applicable": false,
+  "score": 0,
+  "regionsWithHit": 0,
+  "regionsTotal": 1,
+  "busiestShare": 0,
+  "hits": 0,
+  "words": 63,
+  "recommendation": "The text is too short to judge keyphrase distribution; write more content first."
+ },
+ "feature": {
+  "keyphraseDistribution": false,
+  "keyphraseDistributionSource": "rust-wasm",
+  "keyphraseDistributionApplicable": false
+ },
+ "keyphrases": [
+  {
+   "phrase": "PET bottles",
+   "state": "not_applicable",
+   "score": 0,
+   "hits": 2,
+   "density": 3.1,
+   "inTitle": true,
+   "inDescription": true,
+   "inIntroduction": true,
+   "inHeadings": true,
+   "inSlug": false,
+   "inAlt": false,
+   "length": "good",
+   "recommendation": "The text is too short to assess; write more content before judging."
+  }
+ ],
+ "contentAssessments": [
+  {
+   "id": "title",
+   "state": "good",
+   "score": 90,
+   "detail": "34 chars · 245 px · kp=1",
+   "recommendation": "The title carries the keyphrase and fits the result width.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "description",
+   "state": "ok",
+   "score": 70,
+   "detail": "142 chars · 1022 px · kp=1",
+   "recommendation": "The description will be truncated; shorten it.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "contentLength",
+   "state": "bad",
+   "score": 30,
+   "detail": "65 words · 1 paragraphs",
+   "recommendation": "Thin content: fewer than 150 words.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "h1",
+   "state": "good",
+   "score": 90,
+   "detail": "1 h1 · 2 headings",
+   "recommendation": "Exactly one H1.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "emptyHeadings",
+   "state": "good",
+   "score": 90,
+   "detail": "0 empty",
+   "recommendation": "No empty headings.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "images",
+   "state": "needs_site",
+   "score": 0,
+   "detail": "alt inventory not supplied",
+   "recommendation": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "links",
+   "state": "needs_site",
+   "score": 0,
+   "detail": "link inventory not supplied",
+   "recommendation": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "readability",
+   "state": "bad",
+   "score": 40,
+   "detail": "3 sentences · avg 21.7 words · 2 long · 0 repeated openings · 1 transitions · 7.7% complex words",
+   "recommendation": "Some sentences are long; split them.",
+   "engine": "rust-wasm"
+  },
+  {
+   "id": "siteWideChecks",
+   "state": "needs_site",
+   "score": 0,
+   "detail": "duplicate titles · broken links · orphans",
+   "recommendation": "Site-wide checks need the full website inventory; this page cannot answer them.",
+   "engine": "rust-wasm"
+  }
+ ],
+ "input": {
+  "keyphrase": "PET bottles",
+  "title": "Certified PET bottles for bottlers",
+  "description": "Alfa Plastics produces certified PET bottles for the food industry and supplies several markets with a consistent grade and full traceability.",
+  "slug": "good"
+ },
+ "scores": {
+  "seo": {
+   "score": 72,
+   "rating": "good",
+   "state": "scored",
+   "source": "rust-score"
+  },
+  "readability": {
+   "score": 40,
+   "rating": "bad",
+   "state": "scored",
+   "source": "rust-score"
+  }
+ },
+ "scoring": {
+  "source": "rust-score",
+  "seo": {
+   "score": 72,
+   "state": "scored",
+   "counted": [
+    "title",
+    "description",
+    "contentLength",
+    "h1",
+    "emptyHeadings"
+   ],
+   "excluded": [
+    "keyphraseDistribution:not_applicable",
+    "images:needs_site",
+    "links:needs_site",
+    "siteWideChecks:needs_site"
+   ]
+  },
+  "readability": {
+   "score": 40,
+   "state": "scored",
+   "counted": [
+    "readability"
+   ],
+   "excluded": []
+  },
+  "legacyContributions": false,
+  "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+ },
+ "checks": {
+  "seo": [
+   {
+    "id": "keyphrase:PET bottles",
+    "score": null,
+    "rating": "ok",
+    "hasScore": false,
+    "text": "The text is too short to assess; write more content before judging.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "title",
+    "score": 90,
+    "rating": "good",
+    "hasScore": true,
+    "text": "The title carries the keyphrase and fits the result width.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "description",
+    "score": 70,
+    "rating": "ok",
+    "hasScore": true,
+    "text": "The description will be truncated; shorten it.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "contentLength",
+    "score": 30,
+    "rating": "bad",
+    "hasScore": true,
+    "text": "Thin content: fewer than 150 words.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "h1",
+    "score": 90,
+    "rating": "good",
+    "hasScore": true,
+    "text": "Exactly one H1.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "emptyHeadings",
+    "score": 90,
+    "rating": "good",
+    "hasScore": true,
+    "text": "No empty headings.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "images",
+    "score": 0,
+    "rating": "ok",
+    "hasScore": false,
+    "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "links",
+    "score": 0,
+    "rating": "ok",
+    "hasScore": false,
+    "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+    "source": "rust-wasm"
+   },
+   {
+    "id": "siteWideChecks",
+    "score": 0,
+    "rating": "ok",
+    "hasScore": false,
+    "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+    "source": "rust-wasm"
+   }
+  ],
+  "readability": [
+   {
+    "id": "readability",
+    "score": 40,
+    "rating": "bad",
+    "hasScore": true,
+    "text": "Some sentences are long; split them.",
+    "source": "rust-wasm"
+   }
+  ],
+  "arabic": []
+ },
+ "recommendations": [
+  {
+   "id": "description",
+   "rating": "ok",
+   "hint": "The description will be truncated; shorten it."
+  },
+  {
+   "id": "contentLength",
+   "rating": "bad",
+   "hint": "Thin content: fewer than 150 words."
+  },
+  {
+   "id": "readability",
+   "rating": "bad",
+   "hint": "Some sentences are long; split them."
+  }
+ ],
+ "measurements": {
+  "words": 63,
+  "characters": 454,
+  "titleWidth": 245,
+  "titleWidthEstimate": true,
+  "titleWidthMethod": "nominal-unigram-per-char-class"
+ },
+ "notes": [
+  "independent-engine"
+ ]
+}
