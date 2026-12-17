@@ -61,8 +61,15 @@ let report = null;
 await step('the release builds: 11 workspace tarballs + the root tarball', () => {
   built = buildRelease({ outDir: DIST1, manifestPath: MANIFEST, checksumsPath: CHECKSUMS, log: () => {} });
   assert.equal(built.ok, true, 'build reported problems: ' + built.manifest.verification.tarballs.problems.join(' | '));
-  assert.equal(built.artifacts.length, 12, 'expected 12 artifacts, got ' + built.artifacts.length);
-  assert.equal(built.manifest.totals.workspace, 11);
+  // One tarball per workspace package plus exactly one root tarball. The count is derived from the
+  // workspace itself instead of a literal: `@rankmadar/brand` was added during the rebrand and this
+  // assertion, written for eleven packages, failed on a correct build for the wrong reason.
+  const workspaceDirs = fs.readdirSync(path.join(REPO, 'packages'), { withFileTypes: true })
+    .filter((e) => e.isDirectory() && fs.existsSync(path.join(REPO, 'packages', e.name, 'package.json')))
+    .length;
+  assert.equal(built.artifacts.length, workspaceDirs + 1,
+    `expected ${workspaceDirs + 1} artifacts (${workspaceDirs} packages + root), got ${built.artifacts.length}`);
+  assert.equal(built.manifest.totals.workspace, workspaceDirs);
   assert.equal(built.manifest.totals.root, 1);
   assert.ok(fs.existsSync(MANIFEST), 'MANIFEST.json was not written');
   assert.ok(fs.existsSync(CHECKSUMS), 'CHECKSUMS.txt was not written');
