@@ -13,8 +13,11 @@ import { fileURLToPath } from 'node:url';
 export const EDITOR_VERSION = '1.0.0';
 // The analysis layer (UX-E2) ships as three classic scripts next to the editor: grouping, deterministic
 // recommendations and the renderer. They must be in this list or the installer never copies them.
+// `layout.css` is the three-region workspace (header / content / inspector) and `brand/*` is the
+// approved logo the header shows — both must be in this list or the installer never copies them.
 export const EDITOR_ASSETS = Object.freeze([
-  'editor.css', 'editor.js',
+  'editor.css', 'layout.css', 'editor.js',
+  'brand/rankmadar-logo.png',
   'analysis/copy.js', 'analysis/recommend.js', 'analysis/render.js', 'analysis/integrate.js',
 ]);
 
@@ -40,9 +43,10 @@ export function editorHtml({ lang = 'ar', title = 'RankMadar', apiBase = '/api/v
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <link rel="stylesheet" href="${assetBase}/editor.css?v=${EDITOR_VERSION}">
+<link rel="stylesheet" href="${assetBase}/layout.css?v=${EDITOR_VERSION}">
 </head>
 <body>
-<div id="rankmadar-editor" data-api="${apiBase}" data-lang="${l}" data-version="${EDITOR_VERSION}">
+<div id="rankmadar-editor" data-api="${apiBase}" data-assets="${assetBase}" data-lang="${l}" data-version="${EDITOR_VERSION}">
   <div class="ye-boot"><span class="ye-spinner"></span><span data-i18n="loading">…</span></div>
 </div>
 <script src="${assetBase}/analysis/copy.js?v=${EDITOR_VERSION}"></script>

@@ -1,0 +1,465 @@
+{
+ "base": "http://127.0.0.1:4290",
+ "results": [
+  {
+   "name": "1440 AR: the page itself does not scroll",
+   "ok": true,
+   "detail": {
+    "w": 1440,
+    "h": 900
+   }
+  },
+  {
+   "name": "1440 AR: logo inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 42,
+    "left": 1374,
+    "right": 1426,
+    "w": 52,
+    "h": 29
+   }
+  },
+  {
+   "name": "1440 AR: wordmark inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 30,
+    "left": 1270,
+    "right": 1365,
+    "w": 95,
+    "h": 17
+   }
+  },
+  {
+   "name": "1440 AR: attribution inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 30,
+    "bottom": 42,
+    "left": 1270,
+    "right": 1365,
+    "w": 95,
+    "h": 12
+   }
+  },
+  {
+   "name": "1440 AR: page title field inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 81,
+    "bottom": 121,
+    "left": 512,
+    "right": 1407,
+    "w": 895,
+    "h": 40
+   }
+  },
+  {
+   "name": "1440 AR: rich-text toolbar inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 205,
+    "bottom": 244,
+    "left": 513,
+    "right": 1406,
+    "w": 893,
+    "h": 39
+   }
+  },
+  {
+   "name": "1440 AR: content surface inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 244,
+    "bottom": 757,
+    "left": 513,
+    "right": 1406,
+    "w": 893,
+    "h": 513
+   }
+  },
+  {
+   "name": "1440 AR: SEO score inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 79,
+    "bottom": 129,
+    "left": 376,
+    "right": 468,
+    "w": 91,
+    "h": 50
+   }
+  },
+  {
+   "name": "1440 AR: readability score inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 79,
+    "bottom": 129,
+    "left": 243,
+    "right": 368,
+    "w": 125,
+    "h": 50
+   }
+  },
+  {
+   "name": "1440 AR: inspector tab strip inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 251,
+    "bottom": 287,
+    "left": 27,
+    "right": 468,
+    "w": 441,
+    "h": 36
+   }
+  },
+  {
+   "name": "1440 AR: Images tab inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 255,
+    "bottom": 283,
+    "left": 254,
+    "right": 325,
+    "w": 71,
+    "h": 28
+   }
+  },
+  {
+   "name": "1440 AR: Save inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 43,
+    "left": 217,
+    "right": 263,
+    "w": 46,
+    "h": 30
+   }
+  },
+  {
+   "name": "1440 AR: tabs are SEO|Readability|Images|Schema|Social|Advanced",
+   "ok": true,
+   "detail": [
+    "SEO",
+    "القراءة",
+    "الصور",
+    "البنية",
+    "التواصل",
+    "متقدّم"
+   ]
+  },
+  {
+   "name": "1440 AR: scores carry real numbers",
+   "ok": true,
+   "detail": "64 SEO مقبول 70 قابلية القراءة مقبول"
+  },
+  {
+   "name": "1440 AR: editable content is rendered",
+   "ok": true,
+   "detail": "مصنع النيل للبلاستيك: تصنيع بلاستيك في مصر\n\nمصنع النيل للبلاستيك هو مصنع بلاستيك"
+  },
+  {
+   "name": "1440 AR: analysis mounted with findings",
+   "ok": true,
+   "detail": {
+    "dataF": 6,
+    "kpResults": 3,
+    "assessments": 13,
+    "contentTextarea": true,
+    "contentMeters": true,
+    "titleMeters": true,
+    "descMeters": true,
+    "savedAt": true,
+    "analysisState": true,
+    "pv": 10,
+    "actionableFindings": 13,
+    "actionableGroups": 10
+   }
+  },
+  {
+   "name": "1440 AR: legacy hooks present",
+   "ok": true,
+   "detail": {
+    "dataF": 6,
+    "kpResults": 3,
+    "assessments": 13,
+    "contentTextarea": true,
+    "contentMeters": true,
+    "titleMeters": true,
+    "descMeters": true,
+    "savedAt": true,
+    "analysisState": true,
+    "pv": 10,
+    "actionableFindings": 13,
+    "actionableGroups": 10
+   }
+  },
+  {
+   "name": "1440 AR: no horizontal overflow",
+   "ok": true,
+   "detail": {
+    "w": 1440,
+    "h": 900
+   }
+  },
+  {
+   "name": "1440 AR: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "1440 EN: no page scroll",
+   "ok": true,
+   "detail": {
+    "w": 1440,
+    "h": 900
+   }
+  },
+  {
+   "name": "1440 EN: logo inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 42,
+    "left": 14,
+    "right": 66,
+    "w": 52,
+    "h": 29
+   }
+  },
+  {
+   "name": "1440 EN: brand inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 30,
+    "left": 75,
+    "right": 170,
+    "w": 95,
+    "h": 17
+   }
+  },
+  {
+   "name": "1440 EN: attribution inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 30,
+    "bottom": 42,
+    "left": 75,
+    "right": 170,
+    "w": 95,
+    "h": 12
+   }
+  },
+  {
+   "name": "1440 EN: title inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 81,
+    "bottom": 121,
+    "left": 33,
+    "right": 928,
+    "w": 895,
+    "h": 40
+   }
+  },
+  {
+   "name": "1440 EN: toolbar inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 205,
+    "bottom": 244,
+    "left": 34,
+    "right": 927,
+    "w": 893,
+    "h": 39
+   }
+  },
+  {
+   "name": "1440 EN: surface inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 244,
+    "bottom": 735,
+    "left": 34,
+    "right": 927,
+    "w": 893,
+    "h": 491
+   }
+  },
+  {
+   "name": "1440 EN: seo inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 79,
+    "bottom": 129,
+    "left": 972,
+    "right": 1058,
+    "w": 86,
+    "h": 50
+   }
+  },
+  {
+   "name": "1440 EN: read inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 79,
+    "bottom": 129,
+    "left": 1066,
+    "right": 1191,
+    "w": 124,
+    "h": 50
+   }
+  },
+  {
+   "name": "1440 EN: tabs inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 251,
+    "bottom": 287,
+    "left": 972,
+    "right": 1413,
+    "w": 441,
+    "h": 36
+   }
+  },
+  {
+   "name": "1440 EN: imagesTab inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 255,
+    "bottom": 283,
+    "left": 1120,
+    "right": 1188,
+    "w": 68,
+    "h": 28
+   }
+  },
+  {
+   "name": "1440 EN: save inside the first screen",
+   "ok": true,
+   "detail": {
+    "top": 13,
+    "bottom": 43,
+    "left": 1175,
+    "right": 1223,
+    "w": 48,
+    "h": 30
+   }
+  },
+  {
+   "name": "1440 EN: no horizontal overflow",
+   "ok": true,
+   "detail": {
+    "w": 1440,
+    "h": 900
+   }
+  },
+  {
+   "name": "1440 EN: LTR is applied",
+   "ok": true
+  },
+  {
+   "name": "1440 EN: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "390 AR: no horizontal overflow",
+   "ok": true,
+   "detail": {
+    "w": 390,
+    "h": 4791
+   }
+  },
+  {
+   "name": "390 AR: logo, toolbar, save are visible",
+   "ok": true,
+   "detail": {
+    "logo": {
+     "top": 12,
+     "bottom": 35,
+     "left": 338,
+     "right": 378,
+     "w": 40,
+     "h": 23
+    },
+    "toolbar": {
+     "top": 303,
+     "bottom": 398,
+     "left": 22,
+     "right": 368,
+     "w": 346,
+     "h": 95
+    },
+    "save": {
+     "top": 46,
+     "bottom": 76,
+     "left": 134,
+     "right": 180,
+     "w": 46,
+     "h": 30
+    }
+   }
+  },
+  {
+   "name": "390 AR: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "dark: html.dark comes from prefers-color-scheme (the dashboard mechanism)",
+   "ok": true,
+   "detail": "dark"
+  },
+  {
+   "name": "dark: the dashboard dark token is in force",
+   "ok": true,
+   "detail": "#070f23"
+  },
+  {
+   "name": "dark: no page errors",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "images: the audit lists this page’s images with thumbnails",
+   "ok": true,
+   "detail": {
+    "rows": 3,
+    "thumbs": 3,
+    "body": "هذه الصفحة: 3 · 3 بها مشكلات إجمالي الموقع: 3 plant-line.png مشكلات الحجم: 297.3 KB الأبعاد: 600×600 الصيغة: png 600×? (attr) النص البديل (alt) العنوان (title) التسمية (caption): — The page has no sto"
+   }
+  },
+  {
+   "name": "images: clicking an image in the editor opens the Images tab",
+   "ok": true,
+   "detail": {
+    "activeTab": "true",
+    "selectedRows": 1,
+    "selectedSrc": "/assets/gallery/plant-line.png",
+    "pickedImages": 1
+   }
+  },
+  {
+   "name": "images: the clicked image’s row is selected and scrolled to",
+   "ok": true,
+   "detail": {
+    "activeTab": "true",
+    "selectedRows": 1,
+    "selectedSrc": "/assets/gallery/plant-line.png",
+    "pickedImages": 1
+   }
+  },
+  {
+   "name": "images: no page errors",
+   "ok": true,
+   "detail": []
+  }
+ ]
+}
