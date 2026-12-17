@@ -298,6 +298,10 @@ await step('the cross-platform claim is backed by a pinned line-ending rule for 
   assert.ok(!/claimed: *true/.test(JSON.stringify(claim)), 'byte-identity of the .tgz is not established across platforms and must not be claimed');
   const attrs = fs.readFileSync(path.join(REPO_ROOT, '.gitattributes'), 'utf8').replace(/\r/g, '');
   const pinned = new Set([...attrs.matchAll(/^\*\.([a-z0-9]+) text eol=lf$/gim)].map((m) => m[1].toLowerCase()));
+  // A binary asset cannot be "pinned to LF" — that would corrupt it. What must be declared, for every
+  // extension that ships, is EITHER `text eol=lf` OR `binary`, so no extension is left to git's
+  // guesswork (core.autocrlf and `git archive` conversions differ between a Windows and a Linux host).
+  const binary = new Set([...attrs.matchAll(/^\*\.([a-z0-9]+) binary$/gim)].map((m) => m[1].toLowerCase()));
   const shipped = new Set();
   for (const a of built.manifest.artifacts.filter((x) => x.scope === 'workspace')) {
     const tar = readTarball(path.resolve(path.dirname(MANIFEST), a.path));
@@ -307,8 +311,8 @@ await step('the cross-platform claim is backed by a pinned line-ending rule for 
       if (ext) shipped.add(ext[1].toLowerCase());
     }
   }
-  const unpinned = [...shipped].filter((ext) => ext !== 'wasm' && !pinned.has(ext));
-  assert.deepEqual(unpinned, [], 'shipped extensions not pinned to LF (their tarballs differ across platforms): ' + unpinned.join(', '));
+  const unpinned = [...shipped].filter((ext) => ext !== 'wasm' && !pinned.has(ext) && !binary.has(ext));
+  assert.deepEqual(unpinned, [], 'shipped extensions declared neither LF nor binary (their tarballs differ across platforms): ' + unpinned.join(', '));
 });
 
 await step('no shipped tarball carries CRLF inside a text entry (an artifact must not depend on the build host)', () => {
