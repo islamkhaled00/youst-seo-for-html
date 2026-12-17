@@ -1,4 +1,11 @@
 #!/usr/bin/env node
+import { fullClosure } from '../tools/release/workspace-closure.mjs';
+// Install list = the workspace closure, resolved from packages/<name>/package.json. A typed list
+// silently stops covering the tree: these tests asked npm for @rankmadar/brand after the rebrand
+// and failed on a 404 that looked like a product defect.
+const closureNames = () => fullClosure(fileURLToPath(new URL('../packages', import.meta.url)))
+  .order.map((e) => e.dir.split(/[\\/]/).pop());
+// ---
 /**
  * M3 acceptance — end-to-end installation using INDEPENDENTLY PACKED artifacts.
  *
@@ -20,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const W = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-e2e-'));
-const PKG = ['rankmadar-core', 'rankmadar-store', 'rankmadar-cli', 'rankmadar-installer', 'rankmadar-editor'];
+const PKG = closureNames();
 
 let n = 0;
 const ok = async (name, fn) => { await fn(); n++; console.log('✓', name); };
