@@ -1,0 +1,233 @@
+{
+ "record": {
+  "id": "e3-strong",
+  "websiteId": "web_iNoEzTBVYD3b",
+  "contentType": "page",
+  "sourceId": "/food-grade-containers/",
+  "url": "/food-grade-containers/",
+  "historicalUrls": [],
+  "slug": "food-grade-containers",
+  "locale": "en",
+  "keyphrase": "food grade containers",
+  "keyphrases": [],
+  "headings": [
+   {
+    "level": 1,
+    "text": "Food grade containers for European bottlers"
+   }
+  ],
+  "relatedKeyphrases": [],
+  "synonyms": [],
+  "title": "Food grade containers | Nile Plastics",
+  "description": "Food grade containers moulded from virgin PET, with a lot certificate for every pallet shipped from Alexandria to European bottlers.",
+  "canonical": null,
+  "robots": null,
+  "og": {},
+  "twitter": {},
+  "schema": null,
+  "hreflang": [],
+  "cornerstone": false,
+  "states": {},
+  "analysis": {
+   "engine": "rust-wasm",
+   "seo": [
+    {
+     "id": "keyphrase:food grade containers",
+     "rating": "good",
+     "hasScore": true,
+     "text": "The keyphrase is well distributed; keep the balance without overusing it.",
+     "score": 100,
+     "state": "even",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "title",
+     "rating": "good",
+     "hasScore": true,
+     "text": "The title carries the keyphrase and fits the result width.",
+     "score": 90,
+     "state": "good",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "description",
+     "rating": "good",
+     "hasScore": true,
+     "text": "The description is within the result width and uses the keyphrase.",
+     "score": 90,
+     "state": "good",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "contentLength",
+     "rating": "good",
+     "hasScore": true,
+     "text": "The page has enough content to be assessed.",
+     "score": 90,
+     "state": "good",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "h1",
+     "rating": "good",
+     "hasScore": true,
+     "text": "Exactly one H1.",
+     "score": 90,
+     "state": "good",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "emptyHeadings",
+     "rating": "good",
+     "hasScore": true,
+     "text": "No empty headings.",
+     "score": 90,
+     "state": "good",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "images",
+     "rating": "ok",
+     "hasScore": false,
+     "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+     "score": 0,
+     "state": "needs_site",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "links",
+     "rating": "ok",
+     "hasScore": false,
+     "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+     "score": 0,
+     "state": "needs_site",
+     "source": "rust-wasm"
+    },
+    {
+     "id": "siteWideChecks",
+     "rating": "ok",
+     "hasScore": false,
+     "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+     "score": 0,
+     "state": "needs_site",
+     "source": "rust-wasm"
+    }
+   ],
+   "readability": [
+    {
+     "id": "readability",
+     "rating": "ok",
+     "hasScore": true,
+     "text": "Several sentences start with the same word.",
+     "score": 70,
+     "state": "ok",
+     "source": "rust-wasm"
+    }
+   ],
+   "scores": {
+    "seo": 80,
+    "readability": 70,
+    "seoState": "scored",
+    "readabilityState": "scored",
+    "seoRating": "good",
+    "readabilityRating": "ok"
+   },
+   "scoring": {
+    "source": "rust-score",
+    "seo": {
+     "score": 80,
+     "state": "scored",
+     "counted": [
+      "keyphraseDistribution",
+      "title",
+      "description",
+      "contentLength",
+      "h1",
+      "emptyHeadings"
+     ],
+     "excluded": [
+      "images:needs_site",
+      "links:needs_site",
+      "siteWideChecks:needs_site"
+     ]
+    },
+    "readability": {
+     "score": 70,
+     "state": "scored",
+     "counted": [
+      "readability"
+     ],
+     "excluded": []
+    },
+    "legacyContributions": false,
+    "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+   },
+   "language": "en",
+   "at": "2026-12-17T15:43:44.360Z"
+  },
+  "analysisStale": false,
+  "contentHash": null,
+  "engineVersion": "rankmadar-core@1.0.0",
+  "version": 2,
+  "status": "published",
+  "origin": "manual",
+  "createdAt": "2026-12-17T15:37:34.128Z",
+  "modifiedAt": "2026-12-17T15:43:44.369Z",
+  "content": "# Food grade containers for European bottlers\n\nNile Plastics moulds food grade containers for bottlers who need a certificate with every lot.\n\nThe resin is virgin PET.\n\nIt is dried in line before the screw, and each batch is sampled before the pallet is wrapped.\n\nEvery container carries a lot number on its label.\n\nThe certificate for that lot is filed against the same number in the customer portal.\n\nWall thickness holds within a tenth of a millimetre across a full run.\n\nThat is possible because the resin is dried in line rather than in a separate hopper.\n\nOur mould shop rebuilds worn inserts on site.\n\nA container specification therefore does not drift between one order and the next.\n\nPallets are photographed before loading.\n\nThe photograph is filed against the lot number, so a buyer can see the pallet that was actually shipped.\n\nEuropean bottlers receive the certificate with the goods at the port.\n\nBuyers can pull the whole history of a lot from the portal in a few clicks.\n\nWe ship from Alexandria to bottlers in Greece, Italy and Spain every week.\n\nEach shipment leaves with a packing list that matches the lot numbers on the pallets.\n\nThe plant has run the same resin lot trace since 2004.\n\nFood grade containers are inspected twice.\n\nFirst after moulding, then again after packing.\n\nAny container that fails inspection is pulled before the pallet is closed.\n\nA bottler can trace a single container back to the resin batch it came from.\n\nClosures and liners are matched to the container neck in the same run.\n\nThat keeps a cap from a 2024 order fitting a container moulded this week.\n\nSamples of every lot are kept for eighteen months.\n\nIf a buyer reports a fault, the sample is pulled and tested against the complaint."
+ },
+ "resolved": {
+  "title": {
+   "value": "Food grade containers | Nile Plastics",
+   "state": "source",
+   "from": "page"
+  },
+  "description": {
+   "value": "Food grade containers moulded from virgin PET, with a lot certificate for every pallet shipped from Alexandria to European bottlers.",
+   "state": "source",
+   "from": "page"
+  },
+  "canonical": {
+   "value": null,
+   "state": "generated",
+   "from": "none"
+  },
+  "robots": {
+   "value": null,
+   "state": "generated",
+   "from": "none"
+  },
+  "og": {
+   "title": "Food grade containers | Nile Plastics",
+   "description": "Food grade containers moulded from virgin PET, with a lot certificate for every pallet shipped from Alexandria to European bottlers.",
+   "image": null,
+   "type": "website",
+   "url": null
+  },
+  "twitter": {
+   "card": "summary_large_image",
+   "title": "Food grade containers | Nile Plastics",
+   "description": "Food grade containers moulded from virgin PET, with a lot certificate for every pallet shipped from Alexandria to European bottlers.",
+   "image": null
+  },
+  "schema": null,
+  "hreflang": [],
+  "provenance": {
+   "title": {
+    "state": "source",
+    "from": "page"
+   },
+   "description": {
+    "state": "source",
+    "from": "page"
+   },
+   "canonical": {
+    "state": "generated",
+    "from": "none"
+   },
+   "robots": {
+    "state": "generated",
+    "from": "none"
+   }
+  }
+ }
+}

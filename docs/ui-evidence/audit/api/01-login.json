@@ -1,0 +1,21 @@
+{
+ "method": "POST",
+ "path": "/api/v1/auth/login",
+ "status": 200,
+ "request": {
+  "email": "admin@youst-demo.local",
+  "password": "<read from the demo credentials file, never written here>"
+ },
+ "response": {
+  "user": {
+   "id": "usr_cITcQMJBRzEq",
+   "email": "admin@youst-demo.local",
+   "name": "Demo Administrator",
+   "status": "active",
+   "createdAt": "2026-12-16T12:13:20.676Z",
+   "lastLoginAt": "2026-12-17T16:44:12.433Z",
+   "totpEnabled": false
+  },
+  "csrf": "<redacted>"
+ }
+}

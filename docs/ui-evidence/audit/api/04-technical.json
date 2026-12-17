@@ -1,0 +1,1569 @@
+{
+ "websiteId": "web_iNoEzTBVYD3b",
+ "baseUrl": "http://127.0.0.1:4180",
+ "total": 9,
+ "count": 9,
+ "hasMore": false,
+ "summary": {
+  "pages": 9,
+  "withCanonical": 5,
+  "withRobots": 1,
+  "withHreflang": 0,
+  "withJsonLd": 1,
+  "jsonLdWithIssues": 1,
+  "analysed": 8,
+  "stale": 1
+ },
+ "rows": [
+  {
+   "id": "2b22af320e63a36a6905d38f",
+   "url": "/",
+   "status": "published",
+   "version": 6,
+   "contentType": "page",
+   "locale": "ar",
+   "modifiedAt": "2026-12-16T13:06:49.082Z",
+   "analyzedAt": "2026-12-16T13:06:49.082Z",
+   "stale": false,
+   "title": {
+    "value": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+    "length": 42
+   },
+   "description": {
+    "value": "مصنع النيل للبلاستيك: مصنع بلاستيك في مصر يصنع العبوات والحاويات بخطوط حقن آلية وشهادات ISO 9001 منذ 2004.",
+    "length": 106
+   },
+   "canonical": {
+    "value": "https://nileplast.example/",
+    "state": "source",
+    "from": "page",
+    "stored": "https://nileplast.example/"
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "ar",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 67,
+     "readability": 70
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 67,
+      "state": "scored",
+      "counted": [
+       "keyphraseDistribution",
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 70,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:مصنع بلاستيك في مصر",
+      "rating": "good",
+      "score": 72,
+      "hasScore": true,
+      "state": "even",
+      "text": "العبارة موزّعة توزيعًا جيدًا؛ حافظ على التوازن دون إفراط.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "keyphrase:حاويات صناعية",
+      "rating": "ok",
+      "score": 44,
+      "hasScore": true,
+      "state": "uneven",
+      "text": "أضف العبارة إلى عنوان SEO.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "keyphrase:عبوات بلاستيكية",
+      "rating": "ok",
+      "score": 44,
+      "hasScore": true,
+      "state": "uneven",
+      "text": "أضف العبارة إلى عنوان SEO.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "العنوان يحمل العبارة ويتّسع له نتيجة البحث.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "الوصف داخل حدود العرض ويستخدم العبارة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "ok",
+      "score": 65,
+      "hasScore": true,
+      "state": "ok",
+      "text": "الصفحة تحتوي محتوى كافيًا للتقييم.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "missing",
+      "text": "لا يوجد عنوان H1 في الصفحة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "لا عناوين فارغة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "المحرّر لم يوفّر صور الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "المحرّر لم يوفّر روابط الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "الفحوص على مستوى الموقع تحتاج جرد الموقع كاملًا؛ هذه الصفحة لا تستطيع الإجابة.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "عدة جمل تبدأ بالكلمة نفسها.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1fc60a8113afdd1f05dbf617",
+   "url": "/about/",
+   "status": "published",
+   "version": 4,
+   "contentType": "page",
+   "locale": "ar",
+   "modifiedAt": "2026-12-16T13:29:17.916Z",
+   "analyzedAt": "2026-12-16T13:29:17.915Z",
+   "stale": false,
+   "title": {
+    "value": "من نحن | مصنع النيل للبلاستيك",
+    "length": 29
+   },
+   "description": {
+    "value": "تعرف على تاريخ مصنع النيل للبلاستيك وفريقه وقدراته التصنيعية في مصر، من ورشة صغيرة عام 2004 إلى خطوط إنتاج آلية.",
+    "length": 112
+   },
+   "canonical": {
+    "value": "https://nileplast.example/about/",
+    "state": "source",
+    "from": "page",
+    "stored": "https://nileplast.example/about/"
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "ar",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 68,
+     "readability": 70
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 68,
+      "state": "scored",
+      "counted": [
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "keyphraseDistribution:not_applicable",
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 70,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:من نحن | مصنع النيل للبلاستيك",
+      "rating": "ok",
+      "score": null,
+      "hasScore": false,
+      "state": "not_applicable",
+      "text": "النص أقصر من أن يُقاس: اكتب محتوى أطول قبل الحكم.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "العنوان يحمل العبارة ويتّسع له نتيجة البحث.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "الوصف لا يستخدم العبارة المفتاحية.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "bad",
+      "score": 30,
+      "hasScore": true,
+      "state": "bad",
+      "text": "محتوى رقيق: أقل من 150 كلمة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "missing",
+      "text": "لا يوجد عنوان H1 في الصفحة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "لا عناوين فارغة.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "المحرّر لم يوفّر صور الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "المحرّر لم يوفّر روابط الصفحة؛ يُنفَّذ هذا الفحص حيث يُحلَّل الـHTML.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "الفحوص على مستوى الموقع تحتاج جرد الموقع كاملًا؛ هذه الصفحة لا تستطيع الإجابة.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "عدة جمل تبدأ بالكلمة نفسها.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "4f403eadcc8ce1dcf94804f5",
+   "url": "/contact/",
+   "status": "published",
+   "version": 4,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-16T13:29:17.919Z",
+   "analyzedAt": "2026-12-16T13:29:17.919Z",
+   "stale": false,
+   "title": {
+    "value": "Contact the factory | Nile Plastics",
+    "length": 35
+   },
+   "description": {
+    "value": "Contact Nile Plastics for packaging quotations, mould projects and factory visits. Sales office hours and address in 10th of Ramadan City, Egypt.",
+    "length": 145
+   },
+   "canonical": {
+    "value": "https://nileplast.example/contact/",
+    "state": "source",
+    "from": "page",
+    "stored": "https://nileplast.example/contact/"
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 64,
+     "readability": 70
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 64,
+      "state": "scored",
+      "counted": [
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "keyphraseDistribution:not_applicable",
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 70,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:Contact the factory | Nile Plastics",
+      "rating": "ok",
+      "score": null,
+      "hasScore": false,
+      "state": "not_applicable",
+      "text": "The text is too short to assess; write more content before judging.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "The description does not use the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "bad",
+      "score": 30,
+      "hasScore": true,
+      "state": "bad",
+      "text": "Thin content: fewer than 150 words.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "missing",
+      "text": "No H1 on the page.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "Some sentences are long; split them.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e3-noindex",
+   "url": "/draft-2027/",
+   "status": "draft",
+   "version": 2,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-17T15:43:44.366Z",
+   "analyzedAt": "2026-12-17T15:43:44.358Z",
+   "stale": false,
+   "title": {
+    "value": "Catalogue 2027 draft | Nile Plastics",
+    "length": 36
+   },
+   "description": {
+    "value": "Internal draft of the 2027 catalogue, kept out of the index until the pricing pages are signed off.",
+    "length": 99
+   },
+   "canonical": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "stored": null
+   },
+   "robots": {
+    "value": "noindex, follow",
+    "state": "source",
+    "from": "page",
+    "noindex": true
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 76,
+     "readability": 40
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 76,
+      "state": "scored",
+      "counted": [
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "keyphraseDistribution:not_applicable",
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 40,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:catalogue 2027",
+      "rating": "ok",
+      "score": null,
+      "hasScore": false,
+      "state": "not_applicable",
+      "text": "The text is too short to assess; write more content before judging.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The description does not use the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "bad",
+      "score": 30,
+      "hasScore": true,
+      "state": "bad",
+      "text": "Thin content: fewer than 150 words.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "Exactly one H1.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "bad",
+      "text": "Some sentences are long; split them.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e3-strong",
+   "url": "/food-grade-containers/",
+   "status": "published",
+   "version": 2,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-17T15:43:44.369Z",
+   "analyzedAt": "2026-12-17T15:43:44.360Z",
+   "stale": false,
+   "title": {
+    "value": "Food grade containers | Nile Plastics",
+    "length": 37
+   },
+   "description": {
+    "value": "Food grade containers moulded from virgin PET, with a lot certificate for every pallet shipped from Alexandria to European bottlers.",
+    "length": 132
+   },
+   "canonical": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "stored": null
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 80,
+     "readability": 70
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 80,
+      "state": "scored",
+      "counted": [
+       "keyphraseDistribution",
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 70,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:food grade containers",
+      "rating": "good",
+      "score": 100,
+      "hasScore": true,
+      "state": "even",
+      "text": "The keyphrase is well distributed; keep the balance without overusing it.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The description is within the result width and uses the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The page has enough content to be assessed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "Exactly one H1.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "Several sentences start with the same word.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e3-schema",
+   "url": "/legacy-catalogue/",
+   "status": "published",
+   "version": 2,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-17T15:43:44.368Z",
+   "analyzedAt": "2026-12-17T15:43:44.359Z",
+   "stale": false,
+   "title": {
+    "value": "Legacy catalogue | Nile Plastics",
+    "length": 32
+   },
+   "description": {
+    "value": "The 2019 catalogue, kept online for old links, with PackagingSpecification data pulled from the old CMS.",
+    "length": 104
+   },
+   "canonical": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "stored": null
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": true,
+    "blocks": 1,
+    "nodes": 1,
+    "types": [
+     "Article"
+    ],
+    "issues": [
+     {
+      "type": "Article",
+      "missing": [
+       "headline",
+       "image",
+       "datePublished",
+       "author"
+      ]
+     }
+    ],
+    "valid": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 76,
+     "readability": 40
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 76,
+      "state": "scored",
+      "counted": [
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "keyphraseDistribution:not_applicable",
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 40,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:legacy catalogue",
+      "rating": "ok",
+      "score": null,
+      "hasScore": false,
+      "state": "not_applicable",
+      "text": "The text is too short to assess; write more content before judging.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The description does not use the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "bad",
+      "score": 30,
+      "hasScore": true,
+      "state": "bad",
+      "text": "Thin content: fewer than 150 words.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "Exactly one H1.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "bad",
+      "text": "Some sentences are long; split them.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "7d5e78018e3df25feab64c06",
+   "url": "/products/",
+   "status": "published",
+   "version": 4,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-16T13:29:17.928Z",
+   "analyzedAt": "2026-12-16T13:29:17.927Z",
+   "stale": false,
+   "title": {
+    "value": "Products | Custom injection molding at Nile Plastics",
+    "length": 52
+   },
+   "description": {
+    "value": "Custom injection molding, blow molding and film extrusion for food, pharma and construction packaging, produced in Egypt with short lead times.",
+    "length": 143
+   },
+   "canonical": {
+    "value": "https://nileplast.example/products/",
+    "state": "source",
+    "from": "page",
+    "stored": "https://nileplast.example/products/"
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 63,
+     "readability": 90
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 63,
+      "state": "scored",
+      "counted": [
+       "keyphraseDistribution",
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 90,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:Products | Custom injection molding at Nile Plastics",
+      "rating": "ok",
+      "score": 46,
+      "hasScore": true,
+      "state": "uneven",
+      "text": "Add the keyphrase to the meta description.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "The description does not use the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "ok",
+      "score": 65,
+      "hasScore": true,
+      "state": "ok",
+      "text": "The page has enough content to be assessed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "missing",
+      "text": "No H1 on the page.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "Some sentences are long; split them.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "1abd5a10408f50a2804cb3df",
+   "url": "/quality/",
+   "status": "published",
+   "version": 4,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-16T13:29:17.930Z",
+   "analyzedAt": "2026-12-16T13:29:17.930Z",
+   "stale": false,
+   "title": {
+    "value": "Quality and ISO 9001 certification | Nile Plastics",
+    "length": 50
+   },
+   "description": {
+    "value": "How Nile Plastics tests every production batch: dimensional checks, pressure tests, food contact compliance and ISO 9001 certification.",
+    "length": 135
+   },
+   "canonical": {
+    "value": "https://nileplast.example/quality/",
+    "state": "source",
+    "from": "page",
+    "stored": "https://nileplast.example/quality/"
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": {
+    "language": "en",
+    "engine": "rust-wasm",
+    "scores": {
+     "seo": 63,
+     "readability": 70
+    },
+    "scoring": {
+     "source": "rust-score",
+     "seo": {
+      "score": 63,
+      "state": "scored",
+      "counted": [
+       "keyphraseDistribution",
+       "title",
+       "description",
+       "contentLength",
+       "h1",
+       "emptyHeadings"
+      ],
+      "excluded": [
+       "images:needs_site",
+       "links:needs_site",
+       "siteWideChecks:needs_site"
+      ]
+     },
+     "readability": {
+      "score": 70,
+      "state": "scored",
+      "counted": [
+       "readability"
+      ],
+      "excluded": []
+     },
+     "legacyContributions": false,
+     "note": "Legacy checks are not executed on this path and cannot contribute to these scores."
+    },
+    "seo": [
+     {
+      "id": "keyphrase:Quality and ISO 9001 certification | Nile Plastics",
+      "rating": "ok",
+      "score": 58,
+      "hasScore": true,
+      "state": "uneven",
+      "text": "Add the keyphrase to the meta description.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "title",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "The title carries the keyphrase and fits the result width.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "description",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "The description does not use the keyphrase.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "contentLength",
+      "rating": "ok",
+      "score": 65,
+      "hasScore": true,
+      "state": "ok",
+      "text": "The page has enough content to be assessed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "h1",
+      "rating": "bad",
+      "score": 40,
+      "hasScore": true,
+      "state": "missing",
+      "text": "No H1 on the page.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "emptyHeadings",
+      "rating": "good",
+      "score": 90,
+      "hasScore": true,
+      "state": "good",
+      "text": "No empty headings.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "images",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's images; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "links",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "The editor did not supply the page's links; this check runs where the HTML is parsed.",
+      "source": "rust-wasm"
+     },
+     {
+      "id": "siteWideChecks",
+      "rating": "ok",
+      "score": 0,
+      "hasScore": false,
+      "state": "needs_site",
+      "text": "Site-wide checks need the full website inventory; this page cannot answer them.",
+      "source": "rust-wasm"
+     }
+    ],
+    "readability": [
+     {
+      "id": "readability",
+      "rating": "ok",
+      "score": 70,
+      "hasScore": true,
+      "state": "ok",
+      "text": "Some sentences are long; split them.",
+      "source": "rust-wasm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "e3-unanalysed",
+   "url": "/wholesale/",
+   "status": "published",
+   "version": 2,
+   "contentType": "page",
+   "locale": "en",
+   "modifiedAt": "2026-12-17T15:43:44.361Z",
+   "analyzedAt": null,
+   "stale": true,
+   "title": {
+    "value": "Wholesale packaging for bottlers",
+    "length": 32
+   },
+   "description": {
+    "value": "Wholesale PET containers and closures for bottlers, priced per pallet with shipping quoted from Alexandria.",
+    "length": 107
+   },
+   "canonical": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "stored": null
+   },
+   "robots": {
+    "value": null,
+    "state": "generated",
+    "from": "none",
+    "noindex": false
+   },
+   "hreflang": {
+    "count": 0,
+    "state": "not_applicable",
+    "ok": true,
+    "problems": [],
+    "entries": [],
+    "findings": [
+     {
+      "id": "hreflang/inventory",
+      "state": "not_applicable",
+      "detail": "an empty hreflang list is valid for a single-language site; nothing to validate",
+      "count": 0
+     }
+    ]
+   },
+   "jsonLd": {
+    "stored": false
+   },
+   "analysis": null
+  }
+ ],
+ "time": {
+  "standard": "ISO-8601",
+  "zone": "UTC"
+ },
+ "sources": {
+  "record": "stored page record: url, title, description, canonical, robots, hreflang, schema, analysis",
+  "jsonLd": "packages/rankmadar-core/src/lib/schema-validate.mjs → validateLd()",
+  "hreflang": "packages/rankmadar-core/src/lib/content-intel.mjs → validateHreflang()",
+  "scores": "the stored analysis written by POST /websites/:wid/pages/:pid/analysis"
+ },
+ "limitations": [
+  "nothing is fetched: the stored body is text, so a JSON-LD block that exists only in the site's HTML file is not visible here — only a block stored on the record",
+  "hreflang languages/regions are not matched against an ISO registry: only structure is reported (missing url, duplicate pair, missing self-reference)",
+  "title and description lengths are string lengths, not pixel widths",
+  "breadcrumbs are not a field of the stored record, so no breadcrumb row is produced"
+ ],
+ "generatedAt": "2026-12-17T16:44:12.468Z"
+}
