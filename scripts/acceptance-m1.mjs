@@ -22,6 +22,7 @@ import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(process.argv[2] || '.');
+const { fullClosure } = await import(path.join(ROOT, 'tools/release/workspace-closure.mjs')).catch(() => import('../tools/release/workspace-closure.mjs'));
 const WORK = path.join(os.tmpdir(), 'rankmadar-accept-' + Date.now());
 const SRC = path.join(WORK, 'source');
 const OUT = path.join(WORK, 'out');
@@ -60,14 +61,20 @@ function build() {
 build();
 
 /* ---------- 1. install the packaged CLI ---------- */
+// Install the COMPLETE internal dependency closure, resolved from the workspace manifests. The old
+// list named three packages; when `@rankmadar/brand` joined the tree it stayed behind and a clean
+// install asked the registry for an unpublished package (E404). A hardcoded inventory cannot drift
+// silently if it does not exist.
+const closure = fullClosure(path.join(ROOT, 'packages'));
+if (closure.cycles.length) throw new Error('internal dependency cycle: ' + closure.cycles.join(' | '));
 const tarballs = [];
-for (const p of ['rankmadar-core', 'rankmadar-store', 'rankmadar-cli']) {
-  const dir = path.join(ROOT, 'packages', p);
-  const out = sh('npm', ['pack', '--silent'], { cwd: dir }).split('\n').pop().trim();
+for (const entry of closure.order) {
+  const out = sh('npm', ['pack', '--silent'], { cwd: entry.dir }).split('\n').pop().trim();
   const dest = path.join(WORK, out);
-  fs.copyFileSync(path.join(dir, out), dest);   // copy so the path has no spaces
+  fs.copyFileSync(path.join(entry.dir, out), dest);   // copy so the path has no spaces
   tarballs.push(path.basename(dest));
 }
+console.log('    internal closure: ' + closure.order.map((e) => e.name).join(', '));
 sh('npm', ['install', ...tarballs, '--no-audit', '--no-fund'], { cwd: WORK, stdio: 'pipe' });
 const rankmadar = (args) => sh(process.execPath, [path.join(WORK, 'node_modules/@rankmadar/cli/bin/rankmadar.mjs'), ...args], { cwd: WORK });
 check('1. packaged CLI installed from tarballs', fs.existsSync(path.join(WORK, 'node_modules/@rankmadar/cli')), tarballs.join(', '));

@@ -51,14 +51,17 @@ export default withRankMadar({ output: 'export', images: { unoptimized: true } }
 `);
 
 // install packaged plugin + next
+// Resolve the closure instead of naming two packages: the adapter really depends on core, and a
+// hardcoded pair stops being true the moment the graph grows.
+const { internalClosure } = await import(path.join(ROOT, 'tools/release/workspace-closure.mjs'));
+const closure = internalClosure({ packagesDir: path.join(ROOT, 'packages'), roots: ['@rankmadar/next'] });
 const tarballs = [];
-for (const p of ['rankmadar-core', 'rankmadar-next']) {
-  const dir = path.join(ROOT, 'packages', p);
-  const file = sh('npm', ['pack', '--silent'], { cwd: dir }).split('\n').pop().trim();
-  const dest = path.join(W, file);
-  fs.copyFileSync(path.join(dir, file), dest);
+for (const entry of closure.order) {
+  const file = sh('npm', ['pack', '--silent'], { cwd: entry.dir }).split('\n').pop().trim();
+  fs.copyFileSync(path.join(entry.dir, file), path.join(W, file));
   tarballs.push(file);
 }
+console.log('    next closure: ' + closure.order.map((e) => e.name).join(', '));
 sh('npm', ['install', ...tarballs, '--no-audit', '--no-fund'], { cwd: W });
 check('packages installed with a real Next app', fs.existsSync(path.join(W, 'node_modules/next')) && fs.existsSync(path.join(W, 'node_modules/@rankmadar/next')), tarballs.join(', '));
 
