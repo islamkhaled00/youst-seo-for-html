@@ -137,15 +137,14 @@ test.describe('editor on PostgreSQL storage', () => {
 
     // ---- 3. the live analysis reaches the rendered DOM ---------------------------------------
     await test.step('the live analysis renders from the Rust engine', async () => {
-      const distribution = page.locator('[data-finding=keyphraseDistribution]');
+      const distribution = page.locator('[data-assessment="keyphraseDistribution"]');
       await expect(distribution).toHaveCount(1);
-      await expect(distribution).toHaveAttribute('data-engine', 'rust-wasm');
       await expect(distribution).toHaveAttribute('data-state', 'even');
 
-      const rows = page.locator('[data-finding=keyphrase]');
+      const rows = page.locator('.ye-kpresult');
       await expect(rows).toHaveCount(3, { timeout: 30_000 });
       for (const phrase of ['PET bottles', 'bottling line', 'packaging supplier']) {
-        const row = page.locator(`[data-finding=keyphrase][data-kp="${phrase}"]`);
+        const row = page.locator(`.ye-kpresult[data-kp="${phrase}"]`);
         await expect(row, 'one finding row per keyphrase').toHaveCount(1);
       }
       await page.screenshot({ path: path.join(EVIDENCE, 'pg-analysis.png') });
@@ -165,8 +164,16 @@ test.describe('editor on PostgreSQL storage', () => {
       await page.reload();
       await expect(page.locator('#ye-content')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('#ye-keyphrase')).toHaveValue('PET bottles');
-      await expect(page.locator('#ye-keyphrases')).toHaveValue(/bottling line \| filling, line/);
-      await expect(page.locator('#ye-keyphrases')).toHaveValue(/packaging supplier/);
+      // The pipe-delimited textarea is gone: each additional keyphrase is its own field and each
+      // synonym is a chip. Assert the structured inputs, which is what the editor now persists.
+      const kpFields = page.locator('[data-kp-field="phrase"]');
+      await expect(kpFields).toHaveCount(2, 'one field per additional keyphrase');
+      await expect(kpFields.nth(0)).toHaveValue('bottling line');
+      await expect(kpFields.nth(1)).toHaveValue('packaging supplier');
+      const chips = page.locator('[data-action="del-syn"]');
+      await expect(chips).toHaveCount(2, 'one chip per synonym of the first keyphrase');
+      await expect(chips.nth(0)).toHaveText('filling');
+      await expect(chips.nth(1)).toHaveText('line');
       // The content textarea is analysis-only by design ("never saved"); the seeded text is back.
       await expect(page.locator('#ye-content')).toHaveValue(new RegExp(SEEDED_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
 

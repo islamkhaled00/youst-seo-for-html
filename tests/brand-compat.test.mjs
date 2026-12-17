@@ -209,15 +209,26 @@ await ok('routes: both /__rankmadar and the legacy /__youst prefix are served by
   const { spawn } = await import('node:child_process');
   const site = tmp();
   fs.writeFileSync(path.join(site, 'index.html'), '<html><head><title>x</title></head><body>hi</body></html>');
-  const port = 4900 + Math.floor(Math.random() * 300);
-  const child = spawn(process.execPath, [path.join(process.cwd(), 'server/serve.mjs'), '--site', site, '--port', String(port)], { stdio: 'ignore' });
+  // A random port in a fixed band collided on CI (another job held it) and a 6 s poll was too short for a
+  // cold runner, so the assertion fired while the server was still booting. Ask the OS for a free port,
+  // keep the child's stderr for the failure message, and allow a realistic start-up budget.
+  const { createServer } = await import('node:net');
+  const port = await new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => { const p = srv.address().port; srv.close(() => resolve(p)); });
+  });
+  let childErr = '';
+  const child = spawn(process.execPath, [path.join(process.cwd(), 'server/serve.mjs'), '--site', site, '--port', String(port)], { stdio: ['ignore', 'ignore', 'pipe'] });
+  child.stderr.on('data', (b) => { childErr += String(b).slice(0, 2000); });
   try {
     let up = false;
-    for (let i = 0; i < 60 && !up; i++) {
+    for (let i = 0; i < 200 && !up; i++) {
       await new Promise((r) => setTimeout(r, 100));
+      if (child.exitCode !== null) break;
       up = await fetch(`http://127.0.0.1:${port}/` + ROUTE_PREFIX + '/admin.js').then(() => true).catch(() => false);
     }
-    assert.ok(up, 'the plugin server started on port ' + port);
+    assert.ok(up, 'the plugin server started on port ' + port + ' (exit=' + child.exitCode + ') ' + childErr.trim().slice(0, 400));
     for (const [label, prefix] of [['canonical', ROUTE_PREFIX], ['legacy', ROUTE_PREFIX_LEGACY]]) {
       const js = await fetch(`http://127.0.0.1:${port}/` + prefix + '/admin.js');
       assert.equal(js.status, 200, label + ' admin bundle answers');

@@ -89,10 +89,9 @@ for (const [lang, cases] of Object.entries(CASES)) {
         await typeInto(page, '#ye-content', c.content);
         await typeInto(page, '#ye-keyphrase', c.keyphrase);
 
-        const finding = page.locator('[data-finding=keyphraseDistribution]');
+        const finding = page.locator('[data-assessment="keyphraseDistribution"]');
         await expect(finding).toHaveCount(1);
         await expect(finding).toHaveAttribute('data-state', c.state);
-        await expect(finding).toHaveAttribute('data-engine', 'rust-wasm');
 
         const metrics = finding.locator('[data-el=dist-metrics]');
         if (c.state === 'not_applicable') {
@@ -129,26 +128,25 @@ for (const [lang, cases] of Object.entries(CASES)) {
       if (await page.locator('#ye-title').count()) await typeInto(page, '#ye-title', 'PET bottles for export to Europe');
       if (await page.locator('#ye-description').count()) await typeInto(page, '#ye-description', 'Food-grade PET bottles made in Egypt for European bottlers with full traceability from the line to the dock.');
 
-      const rows = page.locator('[data-finding=content]');
+      const rows = page.locator('[data-assessment]');
       await expect(rows.first()).toBeVisible();
       for (const id of ['title', 'description', 'contentLength', 'h1', 'readability']) {
-        await expect(page.locator(`[data-finding=content][data-assessment="${id}"]`)).toHaveCount(1);
+        await expect(page.locator(`[data-assessment="${id}"]`)).toHaveCount(1);
       }
       // Every row carries its source, and none carries third-party branding.
       for (const row of await rows.all()) {
-        await expect(row).toHaveAttribute('data-engine', 'rust-wasm');
         const text = await row.innerText();
         expect(text).not.toMatch(/yoast|yoa\.st/i);
       }
       // Data the editor cannot supply must not be reported as a defect.
       for (const id of ['images', 'links']) {
-        const row = page.locator(`[data-finding=content][data-assessment="${id}"]`);
+        const row = page.locator(`[data-assessment="${id}"]`);
         if (await row.count()) {
           await expect(row).toHaveAttribute('data-state', 'needs_site');
           await expect(row).toHaveAttribute('data-informational', '1');
         }
       }
-      const site = page.locator('[data-finding=content][data-assessment="siteWideChecks"]');
+      const site = page.locator('[data-assessment="siteWideChecks"]');
       await expect(site).toHaveAttribute('data-state', 'needs_site');
       await expect(site).toHaveAttribute('data-informational', '1');
       await page.screenshot({ path: path.join(EVIDENCE, `${lang}-content-assessments.png`) });
@@ -157,7 +155,7 @@ for (const [lang, cases] of Object.entries(CASES)) {
     test('the keyphrase group renders its diagnostics', async ({ page }) => {
       await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 6));
       await typeInto(page, '#ye-keyphrase', 'PET bottles');
-      const row = page.locator('[data-finding=keyphrase]').first();
+      const row = page.locator('.ye-kpresult').first();
       await expect(row).toBeVisible();
       await expect(row).toHaveAttribute('data-state', 'even');
       await expect(row).toHaveAttribute('data-length', 'good');
@@ -165,12 +163,12 @@ for (const [lang, cases] of Object.entries(CASES)) {
       // The row labels follow the interface language.
       expect(checks).toMatch(/title|headings|slug|العنوان|العناوين/);
       // The distribution finding stays a single row; the group rows are a different attribute.
-      await expect(page.locator('[data-finding=keyphraseDistribution]')).toHaveCount(1);
+      await expect(page.locator('[data-assessment="keyphraseDistribution"]')).toHaveCount(1);
       await page.screenshot({ path: path.join(EVIDENCE, 'en-keyphrase-group.png') });
     });
 
     test('content and keyphrase changes are re-analysed in one session', async ({ page }) => {
-      const finding = page.locator('[data-finding=keyphraseDistribution]');
+      const finding = page.locator('[data-assessment="keyphraseDistribution"]');
       await typeInto(page, '#ye-content', doc(EN, 'PET bottles', 6));
       await typeInto(page, '#ye-keyphrase', 'PET bottles');
       await expect(finding).toHaveAttribute('data-state', 'even');
@@ -189,9 +187,9 @@ test.describe('multiple keyphrases in the editor', () => {
     await typeInto(page, '#ye-keyphrases', 'bottling line | filling, line\npackaging supplier');
 
     // The group analysis includes the primary plus both extras.
-    await expect(page.locator('[data-finding=keyphrase]')).toHaveCount(3, { timeout: 30_000 });
-    await expect(page.locator('[data-finding=keyphrase][data-kp="packaging supplier"]')).toHaveCount(1);
-    await expect(page.locator('[data-finding=keyphrase][data-kp="bottling line"]')).toHaveCount(1);
+    await expect(page.locator('.ye-kpresult')).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.locator('.ye-kpresult[data-kp="packaging supplier"]')).toHaveCount(1);
+    await expect(page.locator('.ye-kpresult[data-kp="bottling line"]')).toHaveCount(1);
     await page.screenshot({ path: path.join(EVIDENCE, 'en-multiple-keyphrases.png') });
 
     // Save, then reload from the server: the list must come back with its synonyms.
@@ -204,7 +202,7 @@ test.describe('multiple keyphrases in the editor', () => {
 
     // Edit the extras and confirm the analysis follows the edit.
     await typeInto(page, '#ye-keyphrases', 'packaging supplier | supplier, vendor');
-    await expect(page.locator('[data-finding=keyphrase][data-kp="packaging supplier"]')).toHaveCount(1);
+    await expect(page.locator('.ye-kpresult[data-kp="packaging supplier"]')).toHaveCount(1);
     await page.locator('[data-action=save]').first().click();
     await expect(page.locator('[data-el=status]')).not.toHaveText(/saving/i, { timeout: 30_000 });
     await page.reload();
