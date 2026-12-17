@@ -1,1 +1,0 @@
-import{S as e}from"./index-LXX5-NLY.js";var t=e;export{t as component};

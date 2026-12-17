@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "commitRoles": {
-    "sourceSha": "840b2ccaa85c4290561dda888847edb6c0964587",
+    "sourceSha": "c1e389980fd4f2632ddabf204e9136e69fd8415e",
     "sourceShaNote": "the commit whose tracked tree was packed into these artifacts; it carries the F8 packing fix and its regression gate",
     "deliveryNote": "release/ is excluded from the source bundle, so the metadata commit that stores these numbers does not change any artifact digest — a file cannot contain the hash of the commit that contains it",
     "artifactDigests": "see artifacts[].sha256 and CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`"
@@ -10,20 +10,20 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-17T13:40:49.138Z",
+    "at": "2026-12-17T17:33:57.281Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "youst-product-ux",
-      "sha": "840b2ccaa85c4290561dda888847edb6c0964587",
-      "short": "840b2cc",
+      "sha": "c1e389980fd4f2632ddabf204e9136e69fd8415e",
+      "short": "c1e3899",
       "dirty": true
     },
     "rootBundle": {
-      "source": "git archive 840b2ccaa85c4290561dda888847edb6c0964587 (tracked files only, materialised outside the working tree)",
-      "commit": "840b2ccaa85c4290561dda888847edb6c0964587",
-      "files": 894,
+      "source": "git archive c1e389980fd4f2632ddabf204e9136e69fd8415e (tracked files only, materialised outside the working tree)",
+      "commit": "c1e389980fd4f2632ddabf204e9136e69fd8415e",
+      "files": 1061,
       "excluded": [
         "release/CHECKSUMS.txt",
         "release/MANIFEST.json",
@@ -195,12 +195,12 @@
       "file": "rankmadar-editor-1.0.0.tgz",
       "path": "dist/rankmadar-editor-1.0.0.tgz",
       "source": "packages/rankmadar-editor",
-      "bytes": 39394,
-      "sha256": "b4de68225cfc5337c5cf864c333954fd7904937e4bb131ffc3a969600f11316f",
-      "npmIntegrity": "sha512-QtlDWt0N3Z0lbaxIKyE/1rFTmeVqKGva/PX0/v46R0Z9A5r6HkzQdLlZaeLdw5CahJACpcP4hX8A90fCNr3gdw==",
+      "bytes": 86210,
+      "sha256": "7136dc5dbcd379447c8a0343ab3fcb398506cadcd95bf3f4c6296accee21ffdc",
+      "npmIntegrity": "sha512-pirX1oO1UoIi/enSft6GtgGb6m0GaumDC6GhGefYw8l0v4xm9CTEO5IKdtrEMevaIsuT6JuFRDXfL6CGIYX8OQ==",
       "private": true,
       "license": "GPL-3.0-or-later",
-      "entries": 6,
+      "entries": 9,
       "topLevel": [
         "assets",
         "package.json",
@@ -235,6 +235,30 @@
       "bin": [
         "bin/migrate.mjs"
       ],
+      "wasm": null,
+      "rustSourceFiles": 0,
+      "lifecycleScripts": [],
+      "installScripts": [],
+      "yoastseoPaths": 0
+    },
+    {
+      "name": "@rankmadar/images",
+      "version": "1.0.0",
+      "scope": "workspace",
+      "file": "rankmadar-images-1.0.0.tgz",
+      "path": "dist/rankmadar-images-1.0.0.tgz",
+      "source": "packages/rankmadar-images",
+      "bytes": 25677,
+      "sha256": "5cefdf5ec7bd1bd09370752df928f32f4f78cd61adc5bc67448c323466d5ad26",
+      "npmIntegrity": "sha512-wjO9jpPFgd6Is/6XTUSOKd2ZmeKH8xkn4UeKex3Jt3rD28aFmmWJx7RcK/0lQQL8lb5P7nzflXyQQMDoZEH3BA==",
+      "private": true,
+      "license": "GPL-3.0-or-later",
+      "entries": 8,
+      "topLevel": [
+        "package.json",
+        "src"
+      ],
+      "bin": [],
       "wasm": null,
       "rustSourceFiles": 0,
       "lifecycleScripts": [],
@@ -352,9 +376,9 @@
       "file": "rankmadar-store-1.0.0.tgz",
       "path": "dist/rankmadar-store-1.0.0.tgz",
       "source": "packages/rankmadar-store",
-      "bytes": 30563,
-      "sha256": "7f1aa820cd0c77abc158c16018abecc12a9b7bf4ff57bc02066de693ad325ec7",
-      "npmIntegrity": "sha512-3gLDYL3vTQYvAt79IxyQNZp8zk6NNsxCr8eBb/iZaScpxm0YRrUCFW0plbxllzQz3tZGq59WxBM/Ql3ul4VeYw==",
+      "bytes": 30796,
+      "sha256": "ca3f5297e8bafbd47414c58a772566517a3fed9768124dd91da7b8a040d7b66f",
+      "npmIntegrity": "sha512-/hEUth2ILF2hcDlnUaK4y4tx6U7ObNYWr3qzwAXq4TQpC+ZvFNVxwLv3wxNv2VgORAVG3aavCUi77CECdF0qPA==",
       "private": true,
       "license": "GPL-3.0-or-later",
       "entries": 10,
@@ -375,13 +399,13 @@
       "scope": "root",
       "file": "rankmadar-0.1.0.tgz",
       "path": "dist/rankmadar-0.1.0.tgz",
-      "source": "git archive 840b2ccaa85c4290561dda888847edb6c0964587 (tracked files only, materialised outside the working tree)",
-      "bytes": 24606529,
-      "sha256": "fe37b223824358d418b6a638f896419cd3fa3f270544fee9376b034ba631f26c",
-      "npmIntegrity": "sha512-FrX0wq6Q8G01E2uI5xgpOXZ4fMvAfOT9AuLoCFVhSHeMZDZT149P48XGZzRT1kQowgVa9wlWgUoVpxNf5acghw==",
+      "source": "git archive c1e389980fd4f2632ddabf204e9136e69fd8415e (tracked files only, materialised outside the working tree)",
+      "bytes": 32484507,
+      "sha256": "fa379ccc0a809fbe9ecc0dd747dfa0e1a69baaaa1a0d4845508fee1bac4e7477",
+      "npmIntegrity": "sha512-RzxcZMUkH431bKD9KLnjN5M3oyHY8HIb7MGkaSRgNVgvSDJyIzgpXEvCmO0HciTpplUEgYqUL52mpga3NfTRwA==",
       "private": true,
       "license": "GPL-3.0",
-      "entries": 1013,
+      "entries": 1192,
       "topLevel": [
         ".gitattributes",
         ".github",
@@ -535,6 +559,7 @@
         "test:m11-packaging",
         "test:m11-data-lifecycle",
         "test:m11-security",
+        "test:m12-images",
         "test:m11-scan-inventory",
         "migrate",
         "test:brand",
@@ -548,9 +573,9 @@
     }
   ],
   "totals": {
-    "artifacts": 13,
-    "bytes": 24967631,
-    "workspace": 12,
+    "artifacts": 14,
+    "bytes": 32918335,
+    "workspace": 13,
     "root": 1
   },
   "checksums": {
@@ -565,7 +590,7 @@
   },
   "verification": {
     "tarballs": {
-      "checked": 13,
+      "checked": 14,
       "problems": [],
       "wasm": {
         "artifact": "packages/rankmadar-core/wasm/rankmadar_keyphrase_distribution.wasm",

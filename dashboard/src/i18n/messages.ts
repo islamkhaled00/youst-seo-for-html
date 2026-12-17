@@ -18,6 +18,8 @@ const en = {
   'app.engine': 'RankMadar Engine',
 
   'nav.overview': 'Overview',
+  'nav.images': 'Images',
+  'nav.audit': 'SEO Audit',
   'nav.content': 'Content',
   'nav.workspace': 'Workspace',
   'nav.dashboard': 'Dashboard',
@@ -377,6 +379,8 @@ const ar: Record<keyof Dict, string> = {
   'app.engine': 'RankMadar Engine',
 
   'nav.overview': 'نظرة عامة',
+  'nav.images': 'الصور',
+  'nav.audit': 'تدقيق SEO',
   'nav.google': 'Google',
   'nav.github': 'تطبيق GitHub',
   'nav.indexnow': 'IndexNow',

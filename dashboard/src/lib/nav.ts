@@ -7,6 +7,7 @@ import {
   FileText,
   Globe,
   History,
+  Image,
   Info,
   LayoutDashboard,
   Link2,
@@ -198,6 +199,24 @@ export const navSections: NavSection[] = [
     to: '/indexnow',
     available: true,
     endpoint: 'GET /api/v1/integrations/status',
+  },
+  {
+    id: 'audit',
+    labelKey: 'nav.audit',
+    icon: BarChart3,
+    group: 'content',
+    to: '/audit',
+    available: true,
+    endpoint: 'GET /api/v1/websites/:id/technical · /api/admin/sites',
+  },
+  {
+    id: 'images',
+    labelKey: 'nav.images',
+    icon: Image,
+    group: 'content',
+    to: '/images',
+    available: true,
+    endpoint: 'GET /api/v1/images/audit',
   },
 ]
 

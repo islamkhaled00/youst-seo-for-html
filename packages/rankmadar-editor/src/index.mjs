@@ -11,7 +11,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const EDITOR_VERSION = '1.0.0';
-export const EDITOR_ASSETS = Object.freeze(['editor.css', 'editor.js']);
+// The analysis layer (UX-E2) ships as three classic scripts next to the editor: grouping, deterministic
+// recommendations and the renderer. They must be in this list or the installer never copies them.
+export const EDITOR_ASSETS = Object.freeze([
+  'editor.css', 'editor.js',
+  'analysis/copy.js', 'analysis/recommend.js', 'analysis/render.js',
+]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assetsDir = path.resolve(here, '..', 'assets');
@@ -40,6 +45,9 @@ export function editorHtml({ lang = 'ar', title = 'RankMadar', apiBase = '/api/v
 <div id="rankmadar-editor" data-api="${apiBase}" data-lang="${l}" data-version="${EDITOR_VERSION}">
   <div class="ye-boot"><span class="ye-spinner"></span><span data-i18n="loading">…</span></div>
 </div>
+<script src="${assetBase}/analysis/copy.js?v=${EDITOR_VERSION}"></script>
+<script src="${assetBase}/analysis/recommend.js?v=${EDITOR_VERSION}"></script>
+<script src="${assetBase}/analysis/render.js?v=${EDITOR_VERSION}"></script>
 <script src="${assetBase}/editor.js?v=${EDITOR_VERSION}"></script>
 </body>
 </html>`;
