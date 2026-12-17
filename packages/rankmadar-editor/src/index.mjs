@@ -15,7 +15,7 @@ export const EDITOR_VERSION = '1.0.0';
 // recommendations and the renderer. They must be in this list or the installer never copies them.
 export const EDITOR_ASSETS = Object.freeze([
   'editor.css', 'editor.js',
-  'analysis/copy.js', 'analysis/recommend.js', 'analysis/render.js',
+  'analysis/copy.js', 'analysis/recommend.js', 'analysis/render.js', 'analysis/integrate.js',
 ]);
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -48,6 +48,7 @@ export function editorHtml({ lang = 'ar', title = 'RankMadar', apiBase = '/api/v
 <script src="${assetBase}/analysis/copy.js?v=${EDITOR_VERSION}"></script>
 <script src="${assetBase}/analysis/recommend.js?v=${EDITOR_VERSION}"></script>
 <script src="${assetBase}/analysis/render.js?v=${EDITOR_VERSION}"></script>
+<script src="${assetBase}/analysis/integrate.js?v=${EDITOR_VERSION}"></script>
 <script src="${assetBase}/editor.js?v=${EDITOR_VERSION}"></script>
 </body>
 </html>`;
