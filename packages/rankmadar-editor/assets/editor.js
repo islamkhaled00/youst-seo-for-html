@@ -85,7 +85,31 @@
       assessH1: 'عنوان H1', assessEmptyHeadings: 'عناوين فارغة', assessImages: 'الصور والنصوص البديلة',
       assessLinks: 'الروابط', assessReadability: 'قابلية القراءة', assessSiteWide: 'فحوص مستوى الموقع',
       assessDistribution: 'توزيع العبارة', assessKeyphrase: 'عبارة مفتاحية',
-      notApplicable: 'لا ينطبق', shortcuts: 'اختصارات: Ctrl+Enter حفظ · Esc إغلاق'
+      contentH1: 'العنوان الرئيسي (H1)', contentH1Hint: 'يظهر للقارئ على الصفحة؛ منفصل عن عنوان SEO تمامًا.',
+      contentBody: 'نصّ المحتوى المرئي', contentBodyHint: 'هيكل حقيقي: عناوين H2–H6، فقرات، قوائم، روابط، صور بنص بديل، جداول. يُرسل للتحليل بهيكله؛ الحفظ يعتمد على قدرة المصدر.',
+      h1Missing: 'لا يوجد H1 في المستند — تحليل البنية سيعتبره مفقودًا.',
+      rtToolbar: 'تنسيق النص', rtParagraph: 'فقرة', rtBold: 'عريض', rtItalic: 'مائل', rtUnderline: 'تحته خط',
+      rtH2: 'عنوان H2', rtH3: 'عنوان H3', rtH4: 'عنوان H4', rtH5: 'عنوان H5', rtH6: 'عنوان H6',
+      rtUl: 'قائمة نقطية', rtOl: 'قائمة مرقمة', rtLink: 'رابط', rtUnlink: 'إزالة الرابط', rtImage: 'صورة',
+      rtTable: 'جدول', rtQuote: 'اقتباس', rtUndo: 'تراجع', rtRedo: 'إعادة', rtAlignStart: 'محاذاة البدء',
+      rtAlignCenter: 'توسيط', rtAlignEnd: 'محاذاة النهاية', rtRtl: 'من اليمين إلى اليسار', rtLtr: 'من اليسار إلى اليمين',
+      rtSource: 'وضع HTML', rtVisual: 'المحرّر المرئي', rtSourceHint: 'مصدر HTML آمن: الوسوم والسمات غير المسموح بها تُزال عند العودة للمحرّر.',
+      rtModeVisual: 'مرئي', rtModeSource: 'HTML',
+      rtParagraphs: 'فقرة', rtLinks: 'رابط', rtImages: 'صورة', rtAltMissing: 'بلا نص بديل', rtHeadings: 'عناوين',
+      linkUrl: 'الرابط (URL)', linkText: 'نص الرابط', linkNewTab: 'فتح في تبويب جديد', linkInvalid: 'رابط غير صالح — استخدم http(s) أو بريدًا أو مسارًا نسبيًا.',
+      imageUrl: 'رابط الصورة', imageAlt: 'النص البديل (alt)', imageAltRequired: 'النص البديل مطلوب لفحص الصور.', imageUpload: 'رفع صورة',
+      imageUploadHint: 'الرفع متاح عبر خادم الإضافة عندما يكون المصدر ملف HTML قابلًا للكتابة.', tableRows: 'الصفوف', tableCols: 'الأعمدة',
+      insert: 'إدراج', edit: 'تعديل',
+      srcRecord: 'المصدر: سجل مخزَّن — المحتوى للقراءة فقط في هذا البناء.', srcRecordWhy: 'لا يوجد في هذا البناء مسار كتابة لمتن الصفحة: يُحفظ ما تملكه الواجهة (العنوان، الوصف، العبارات، العناوين) وتُحفظ مسودّة المحتوى في متصفحك.',
+      srcStatic: 'المصدر: ملف HTML ثابت', srcStaticWritable: 'الحفظ يكتب منطقة المحتوى في الملف ويحتفظ بنسخة .bak.', srcStaticNoToken: 'القراءة متاحة، والكتابة تحتاج رمز خادم الإضافة الذي لم يمنحه هذا المضيف.',
+      saveContent: 'حفظ المحتوى في الملف', savingContent: 'جارٍ كتابة الملف…', contentWritten: 'كُتب المحتوى في الملف',
+      contentBackup: 'نسخة احتياطية', contentConflict: 'الملف تغيّر من مكان آخر منذ أن فُتح — لم يُكتب شيء. حمّل النسخة الحالية ثم أعد التطبيق.',
+      metadataOnly: 'حُفظت البيانات الوصفية والهيكل فقط؛ متن الصفحة لم يُكتب',
+      draftSaved: 'حُفظت المسودّة في هذا المتصفح', draftNotPublished: 'مسودّة · لم تُنشر', draftRestored: 'استُعيدت المسودّة غير المنشورة',
+      draftPending: 'توجد مسودّة محلية لهذه الصفحة', draftRestore: 'استعادة المسودّة', draftDiscard: 'تجاهل المسودّة',
+      draftAt: 'المسودّة من', exportPatch: 'تنزيل HTML', copyHtml: 'نسخ HTML', copied: 'نُسخ', saveDraft: 'حفظ مسودّة',
+      reloadRegion: 'تحميل من الملف', reloadedRegion: 'حُمّلت منطقة الملف من جديد', notApplicable: 'لا ينطبق',
+      shortcuts: 'اختصارات: Ctrl+Enter حفظ · Esc إغلاق · Ctrl+B/I/U تنسيق داخل المحتوى'
     },
     en: {
       brand: 'RankMadar', loading: 'Loading…',
@@ -146,7 +170,31 @@
       assessH1: 'H1 heading', assessEmptyHeadings: 'Empty headings', assessImages: 'Images and alt text',
       assessLinks: 'Links', assessReadability: 'Readability', assessSiteWide: 'Site-wide checks',
       assessDistribution: 'Keyphrase distribution', assessKeyphrase: 'Keyphrase',
-      notApplicable: 'not applicable', shortcuts: 'Shortcuts: Ctrl+Enter saves · Esc closes'
+      contentH1: 'Primary heading (H1)', contentH1Hint: 'What the reader sees on the page; separate from the SEO title.',
+      contentBody: 'Visible content', contentBodyHint: 'Real structure: H2–H6 headings, paragraphs, lists, links, images with alt text, tables. Structure is what gets analysed; what can be saved depends on the source.',
+      h1Missing: 'The document has no H1 — the structure check will report it missing.',
+      rtToolbar: 'Text formatting', rtParagraph: 'Paragraph', rtBold: 'Bold', rtItalic: 'Italic', rtUnderline: 'Underline',
+      rtH2: 'Heading H2', rtH3: 'Heading H3', rtH4: 'Heading H4', rtH5: 'Heading H5', rtH6: 'Heading H6',
+      rtUl: 'Bulleted list', rtOl: 'Numbered list', rtLink: 'Link', rtUnlink: 'Remove link', rtImage: 'Image',
+      rtTable: 'Table', rtQuote: 'Quote', rtUndo: 'Undo', rtRedo: 'Redo', rtAlignStart: 'Align start',
+      rtAlignCenter: 'Centre', rtAlignEnd: 'Align end', rtRtl: 'Right to left', rtLtr: 'Left to right',
+      rtSource: 'HTML source', rtVisual: 'Visual editor', rtSourceHint: 'Safe HTML source: disallowed tags and attributes are removed when you return to the editor.',
+      rtModeVisual: 'Visual', rtModeSource: 'HTML',
+      rtParagraphs: 'paragraphs', rtLinks: 'links', rtImages: 'images', rtAltMissing: 'missing alt', rtHeadings: 'headings',
+      linkUrl: 'Link URL', linkText: 'Link text', linkNewTab: 'Open in a new tab', linkInvalid: 'Unsafe URL — use http(s), mailto:, tel: or a relative path.',
+      imageUrl: 'Image URL', imageAlt: 'Alt text', imageAltRequired: 'Alt text is required for the image check.', imageUpload: 'Upload image',
+      imageUploadHint: 'Upload is available through the plugin server when the source is a writable HTML file.', tableRows: 'Rows', tableCols: 'Columns',
+      insert: 'Insert', edit: 'Edit',
+      srcRecord: 'Source: stored record — the content body is read-only in this build.', srcRecordWhy: 'This build has no write path for the page body: what the interface can persist is saved (title, description, keyphrases, headings) and the content draft stays in your browser.',
+      srcStatic: 'Source: static HTML file', srcStaticWritable: 'Saving writes the page’s content region to the file and keeps one .bak per file.', srcStaticNoToken: 'Reading works; writing needs the plugin server token, which this host did not provide.',
+      saveContent: 'Write content to file', savingContent: 'Writing the file…', contentWritten: 'Content written to the file',
+      contentBackup: 'backup', contentConflict: 'The file changed elsewhere since it was opened — nothing was written. Load the saved version and re-apply.',
+      metadataOnly: 'Only metadata and structure were saved; the page body was not written',
+      draftSaved: 'Draft saved in this browser', draftNotPublished: 'draft · not published', draftRestored: 'Unsaved draft restored',
+      draftPending: 'A local draft exists for this page', draftRestore: 'Restore draft', draftDiscard: 'Discard draft',
+      draftAt: 'Draft from', exportPatch: 'Download HTML', copyHtml: 'Copy HTML', copied: 'Copied', saveDraft: 'Save draft',
+      reloadRegion: 'Load from the file', reloadedRegion: 'The file’s region was loaded again', notApplicable: 'not applicable',
+      shortcuts: 'Shortcuts: Ctrl+Enter saves · Esc closes · Ctrl+B/I/U formats inside the content'
     }
   };
 
@@ -166,7 +214,13 @@
   var state = {
     lang: root.getAttribute('data-lang') === 'en' ? 'en' : 'ar',
     csrf: '', user: null, sites: [], site: null, pages: [], pagesLoadedFor: null, pageId: null, record: null,
-    fields: { keyphrase: '', title: '', slug: '', description: '' }, content: '', extraKeyphrases: [],
+    fields: { keyphrase: '', title: '', slug: '', description: '', h1: '' }, content: '', extraKeyphrases: [],
+    // The content document: `contentHtml` is the canonical markup, `doc` its extracted structure and
+    // `content` the plain projection the analysis engine reads. They are derived, never hand-edited
+    // in three places — `captureDoc()` is the only writer.
+    contentHtml: '', contentBaseHtml: '', doc: null, editMode: 'visual', docDir: 'rtl',
+    source: null, baseRegion: null, savingContent: false, contentNotice: '', contentConflict: false,
+    draft: null, draftPending: null,
     analysis: null, analysisSeq: 0, analysisTimer: null, analysisInFlight: null,
     dirty: false, saving: false, revs: [], error: '', notice: '', conflict: false,
     pickerOpen: false, pickerQuery: '',
@@ -236,26 +290,246 @@
     return { text: out, cut: false };
   }
 
-  /** Headings for the structure assessments: `# `-prefixed lines (and <hN> tags) in the analysed text.
-   *  The API accepts `headings: string[]` where an H1 is an entry starting with "# ": sending it is
-   *  what makes the h1/emptyHeadings rows describe the page instead of an empty list. */
-  function headingsFrom(text) {
-    var out = [], seen = {};
-    var push = function (level, value) {
-      var clean = String(value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      if (!clean) return;
-      var line = new Array(level + 1).join('#') + ' ' + clean;
-      if (seen[line.toLowerCase()]) return;
-      seen[line.toLowerCase()] = true;
-      out.push(line);
-    };
-    String(text || '').split('\n').forEach(function (line) {
-      var m = /^\s*(#{1,6})\s+(.+?)\s*$/.exec(line);
-      if (m) push(m[1].length, m[2]);
+  /* ------------------------------------------------------------------ content document
+   * One document, four projections, all derived from the same markup by `documentOf()`:
+   *
+   *   html      the canonical markup the editor holds (and what a writable file region stores)
+   *   headings  `[{level, text}]` in document order — the stored shape the record accepts on PUT
+   *   lines     `'# H1'`, `'## H2'` … — the shape the analysis route's `headings` accepts
+   *   text      one line per block — what the engine tokenises for words/sentences/paragraphs
+   *
+   * The structure is NOT flattened before it is sent: the headings, the link anchors (each with its
+   * host, so `link_assess` can count internal vs external) and the image alt texts travel as their
+   * own arrays. `text` exists because the tokenizer reads it — it is an extra projection, never a
+   * replacement for the three structural ones.
+   */
+
+  /** Tags the editor may keep. Everything else is unwrapped (children kept) or dropped. */
+  var RT_TAGS = {
+    p: 1, br: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, strong: 1, b: 1, em: 1, i: 1, u: 1, s: 1,
+    sub: 1, sup: 1, code: 1, pre: 1, blockquote: 1, ul: 1, ol: 1, li: 1, a: 1, img: 1, table: 1,
+    thead: 1, tbody: 1, tfoot: 1, tr: 1, th: 1, td: 1, caption: 1, figure: 1, figcaption: 1, hr: 1, div: 1, span: 1
+  };
+  /** Never kept, never unwrapped: their *content* is executable or chrome, not text. */
+  var RT_DROP = {
+    script: 1, style: 1, iframe: 1, frame: 1, frameset: 1, object: 1, embed: 1, applet: 1, form: 1,
+    input: 1, button: 1, select: 1, textarea: 1, option: 1, svg: 1, math: 1, link: 1, meta: 1,
+    base: 1, noscript: 1, template: 1, audio: 1, video: 1, source: 1, track: 1, canvas: 1, map: 1, area: 1
+  };
+  var RT_BLOCK = { p: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, ul: 1, ol: 1, blockquote: 1, pre: 1, table: 1, figure: 1, hr: 1, div: 1 };
+
+  /** A URL we are willing to write into page markup. Anything else becomes '' (the node is kept,
+   *  the attribute is not) — no `javascript:`, no `data:`, no `vbscript:`. */
+  function safeUrl(raw, forImage) {
+    var u = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f]+/g, '').trim();
+    if (!u) return '';
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) {
+      if (/^https?:/i.test(u) || (!forImage && /^(mailto|tel):/i.test(u))) return u;
+      return '';
+    }
+    if (forImage) return /^(\/|\.{1,2}\/)/.test(u) ? u : '';
+    return /^(\/|#|\.{1,2}\/)/.test(u) ? u : '';
+  }
+
+  function rtDrop(el) { if (el.parentNode) el.parentNode.removeChild(el); }
+  function rtUnwrap(el) {
+    if (!el.parentNode) return;
+    while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+    el.parentNode.removeChild(el);
+  }
+
+  /** Allowlist sanitizer. Paste, source mode and every load pass through here, so the editor can
+   *  never hold markup the product is unwilling to write into a page. */
+  function sanitizeHtml(html) {
+    var box = document.createElement('div');
+    box.innerHTML = String(html == null ? '' : html);
+    var all = Array.prototype.slice.call(box.querySelectorAll('*'));
+    all.forEach(function (el) {
+      if (!el.parentNode) return;                                  // removed with an ancestor
+      var tag = String(el.tagName || '').toLowerCase();
+      if (RT_DROP[tag]) { rtDrop(el); return; }
+      if (!RT_TAGS[tag]) { rtUnwrap(el); return; }
+      if (tag === 'h1') {                                          // the H1 field owns level 1
+        var h2 = document.createElement('h2');
+        while (el.firstChild) h2.appendChild(el.firstChild);
+        if (el.parentNode) el.parentNode.replaceChild(h2, el);
+        el = h2;
+      }
+      Array.prototype.slice.call(el.attributes).forEach(function (attr) {
+        var name = String(attr.name || '').toLowerCase();
+        var value = attr.value;
+        var keep = false;
+        if (name === 'href' && tag === 'a') { value = safeUrl(value, false); keep = !!value; }
+        else if (name === 'src' && tag === 'img') { value = safeUrl(value, true); keep = !!value; }
+        else if (name === 'alt' || name === 'title' || name === 'scope' || name === 'loading') keep = true;
+        else if (name === 'rel') { value = String(value).toLowerCase().replace(/[^a-z_\- ]/g, '').trim(); keep = !!value; }
+        else if (name === 'target') keep = /^_(blank|self)$/.test(value);
+        else if (name === 'colspan' || name === 'rowspan' || name === 'width' || name === 'height') keep = /^\d{1,3}$/.test(String(value).trim());
+        else if (name === 'dir') keep = /^(rtl|ltr|auto)$/i.test(value);
+        else if (name === 'style') {
+          var m = /text-align\s*:\s*(left|center|right|start|end|justify)/i.exec(String(value));
+          value = m ? 'text-align:' + m[1].toLowerCase() : '';
+          keep = !!value;
+        }
+        if (keep) el.setAttribute(name, value); else el.removeAttribute(name);
+      });
     });
-    var re = /<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1\s*>/gi, hit;
-    while ((hit = re.exec(String(text || ''))) !== null) push(Number(hit[1]), hit[2]);
+    return box.innerHTML;
+  }
+
+  function textOf(el) {
+    var s = String((el && el.textContent) || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+    return s;
+  }
+
+  function hasBlockChild(el) {
+    for (var i = 0; i < el.children.length; i++) {
+      if (RT_BLOCK[String(el.children[i].tagName || '').toLowerCase()]) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Wrap every top-level node that is not a block in a paragraph, and turn a `<div>` that holds
+   * only phrasing content into a `<p>`. The result is a document the toolbar, the source view and
+   * the structure extractor all agree on. Nothing inside a block is touched, so the caret survives.
+   */
+  function blockify(html) {
+    var box = document.createElement('div');
+    box.innerHTML = String(html == null ? '' : html);
+    var kids = Array.prototype.slice.call(box.childNodes);
+    var out = document.createDocumentFragment();
+    var inline = [];
+    var flush = function () {
+      if (!inline.length) return;
+      var p = document.createElement('p');
+      var hasText = false;
+      inline.forEach(function (n) {
+        if (n.nodeType === 3 && !String(n.textContent || '').trim()) return;
+        if (n.nodeType === 1 || String(n.textContent || '').trim()) hasText = true;
+        p.appendChild(n);
+      });
+      if (hasText || p.firstChild) out.appendChild(p);
+      inline = [];
+    };
+    kids.forEach(function (node) {
+      if (node.nodeType === 3) {
+        if (String(node.textContent || '').trim()) { inline.push(node); }
+        return;
+      }
+      if (node.nodeType !== 1) { rtDrop(node); return; }
+      var tag = String(node.tagName || '').toLowerCase();
+      if (tag === 'div' && !hasBlockChild(node)) {
+        var p = document.createElement('p');
+        while (node.firstChild) p.appendChild(node.firstChild);
+        flush(); out.appendChild(p); return;
+      }
+      if (RT_BLOCK[tag]) { flush(); out.appendChild(node); return; }
+      inline.push(node);                                          // span/a/strong/img/br at the top
+    });
+    flush();
+    if (!out.childNodes.length) {
+      var empty = document.createElement('p');
+      empty.innerHTML = '<br>';
+      out.appendChild(empty);
+    }
     return out;
+  }
+
+  /** `main` + body markup → the document the whole screen works with. */
+  function documentOf(h1, bodyHtml) {
+    var body = blockify(sanitizeHtml(bodyHtml));
+    var box = document.createElement('div');
+    box.appendChild(body);
+
+    var blocks = [];
+    (function walk(node) {
+      Array.prototype.forEach.call(node.childNodes, function (el) {
+        if (el.nodeType !== 1) return;
+        var tag = String(el.tagName || '').toLowerCase();
+        if (/^h[1-6]$/.test(tag)) { blocks.push({ type: 'heading', level: Number(tag.charAt(1)), text: textOf(el) }); return; }
+        if (tag === 'ul' || tag === 'ol') {
+          Array.prototype.forEach.call(el.children, function (li) {
+            if (String(li.tagName || '').toLowerCase() === 'li') blocks.push({ type: 'item', ordered: tag === 'ol', text: textOf(li) });
+          });
+          return;
+        }
+        if (tag === 'table') {
+          // Cells are separate words, not one glued string: the text projection feeds the engine's
+          // tokenizer, and "الخطالطاقةحقن" is not a word anyone wrote.
+          var cells = Array.prototype.map.call(el.querySelectorAll('th,td'), function (c) { return textOf(c); })
+            .filter(function (s) { return s; }).join(' · ');
+          blocks.push({ type: 'table', text: cells });
+          return;
+        }
+        if (tag === 'blockquote') { blocks.push({ type: 'quote', text: textOf(el) }); return; }
+        if (tag === 'pre') { blocks.push({ type: 'pre', text: textOf(el) }); return; }
+        if (tag === 'hr') { return; }
+        if (tag === 'div' || tag === 'figure') {
+          if (hasBlockChild(el)) { walk(el); return; }
+          blocks.push({ type: 'paragraph', text: textOf(el) });
+          return;
+        }
+        blocks.push({ type: 'paragraph', text: textOf(el) });
+      });
+    })(box);
+
+    var main = String(h1 == null ? '' : h1).replace(/\s+/g, ' ').trim();
+    var headings = [];
+    if (main) headings.push({ level: 1, text: main });
+    blocks.forEach(function (b) { if (b.type === 'heading') headings.push({ level: b.level, text: b.text }); });
+
+    var links = Array.prototype.map.call(box.querySelectorAll('a[href]'), function (a) {
+      var href = String(a.getAttribute('href') || '');
+      var external = /^(https?:)?\/\//i.test(href);
+      var host = '';
+      if (external) {
+        try { host = new URL(href, location.href).origin; } catch (e) { host = href.replace(/\/.*$/, ''); }
+      } else {
+        host = href.split('#')[0].split('?')[0] || '/';
+      }
+      return { href: href, text: textOf(a), external: external, host: host, rel: a.getAttribute('rel') || '' };
+    });
+    var images = Array.prototype.map.call(box.querySelectorAll('img'), function (img) {
+      var alt = String(img.getAttribute('alt') == null ? '' : img.getAttribute('alt'));
+      return { src: String(img.getAttribute('src') || ''), alt: alt.trim(), hasAlt: !!alt.trim() };
+    });
+
+    var lines = [main].concat(blocks.map(function (b) {
+      if (b.type === 'heading') return new Array(b.level + 1).join('#') + ' ' + b.text;
+      return b.text;
+    })).filter(function (s) { return String(s || '').trim(); });
+    var text = lines.join('\n');
+    var words = text.split(/\s+/).filter(Boolean).length;
+
+    return {
+      html: box.innerHTML,
+      blocks: blocks,
+      headings: headings,
+      headingLines: headings.map(function (h) { return new Array(h.level + 1).join('#') + ' ' + h.text; }),
+      links: links,
+      images: images,
+      paragraphs: lines.length,
+      words: words,
+      chars: text.length,
+      text: text
+    };
+  }
+
+  /** Plain text (a stored record, a paste) → markup with one paragraph per non-empty line.
+   *  `#`-prefixed lines become headings, clamped to H2: the H1 field owns level 1. */
+  function textToHtml(text) {
+    var out = String(text == null ? '' : text).split(/\r?\n/).map(function (line) {
+      var raw = line.replace(/\u00a0/g, ' ').trim();
+      if (!raw) return '';
+      var m = /^(#{1,6})\s+(.+)$/.exec(raw);
+      if (m) {
+        var level = Math.max(2, Math.min(6, m[1].length));
+        return '<h' + level + '>' + esc(m[2]) + '</h' + level + '>';
+      }
+      return '<p>' + esc(raw) + '</p>';
+    }).filter(Boolean);
+    return out.join('') || '<p><br></p>';
   }
 
   function pageUrl() {
@@ -297,6 +571,7 @@
   /* ------------------------------------------------------------------ shell */
 
   function render() {
+    flushEditor();                                               // a full re-render must not eat typing
     if (!state.user) return renderLogin();
     root.innerHTML = ''
       + topBarHtml()
@@ -317,6 +592,7 @@
       + '<p class="ye-shortcuts">' + esc(t('shortcuts')) + '</p>'
       + '<div class="ye-sr" aria-live="polite" data-el="announcer"></div>';
     if (state.pickerOpen) focusPicker();
+    mountContentEditor();
   }
 
   function topBarHtml() {
@@ -416,6 +692,16 @@
       out += '<div class="ye-alert" data-kind="warn" role="alert">' + esc(t('conflict'))
         + ' <button type="button" class="ye-btn ye-small" data-action="reload-server">' + esc(t('reloadServer')) + '</button></div>';
     }
+    if (state.contentConflict) {
+      out += '<div class="ye-alert" data-kind="warn" role="alert" data-el="content-conflict">' + esc(t('contentConflict'))
+        + ' <button type="button" class="ye-btn ye-small" data-action="reload-content">' + esc(t('reloadRegion')) + '</button></div>';
+    }
+    if (state.draftPending) {
+      out += '<div class="ye-alert" data-kind="warn" role="status" data-el="draft-pending">' + esc(t('draftPending'))
+        + ' · ' + esc(t('draftAt')) + ' ' + esc(fmtDate(state.draftPending.at)) + ' · ' + esc(t('draftNotPublished'))
+        + ' <button type="button" class="ye-btn ye-small" data-action="restore-draft">' + esc(t('draftRestore')) + '</button>'
+        + '<button type="button" class="ye-btn ye-small ye-danger" data-action="discard-draft">' + esc(t('draftDiscard')) + '</button></div>';
+    }
     return out;
   }
 
@@ -426,7 +712,9 @@
       if (node.parentNode === root) node.remove();               // only the page-level alerts
     });
     var anchor = root.querySelector('.ye-picker') || top;
-    if (state.error || state.notice || state.conflict) anchor.insertAdjacentHTML('afterend', alertsHtml());
+    if (state.error || state.notice || state.conflict || state.contentConflict || state.draftPending) {
+      anchor.insertAdjacentHTML('afterend', alertsHtml());
+    }
   }
 
   /* ------------------------------------------------------------------ fields */
@@ -448,9 +736,7 @@
       + '<div class="ye-field"><label for="ye-description">' + esc(t('description')) + '</label>'
       + '<textarea id="ye-description" class="ye-textarea ye-textarea-short" data-f="description" rows="3">' + esc(f.description) + '</textarea>'
       + '<div class="ye-meters" data-el="desc-meters">' + descMetersHtml() + '</div></div>'
-      + '<div class="ye-field"><label for="ye-content">' + esc(t('content')) + '<span class="ye-hint">' + esc(t('contentHint')) + '</span></label>'
-      + '<textarea id="ye-content" class="ye-textarea" data-f="content" rows="8">' + esc(state.content) + '</textarea>'
-      + '<div class="ye-meters" data-el="content-meters">' + contentMetersHtml() + '</div></div>'
+      + contentFieldHtml()
       + '</div>'
       + '<div class="ye-actions">'
       + '<button type="button" class="ye-btn ye-primary" data-action="save"' + (state.saving ? ' disabled' : '') + '>' + esc(state.saving ? t('saving') : t('save')) + '</button>'
@@ -534,15 +820,151 @@
   }
 
   function contentMetersHtml() {
-    var a = state.analysis;
-    var words = a && a.measurements ? a.measurements.words : null;
-    var chars = (state.content || '').length;
-    var headings = headingsFrom(state.content).length;
+    var d = state.doc;
+    if (!d) return '';
+    var withAlt = d.images.filter(function (i) { return i.hasAlt; }).length;
+    var missing = d.images.length - withAlt;
     return metersHtml([
-      { label: t('charsShort'), value: String(chars), now: 0, max: 0, over: false },
-      { label: t('words'), value: words == null ? '—' : String(words), now: 0, max: 0, over: false },
-      { label: 'H1/H2', value: String(headings), now: 0, max: 0, over: false }
+      { label: t('words'), value: String(d.words), now: 0, max: 0, over: false },
+      { label: t('charsShort'), value: String(d.chars), now: 0, max: 0, over: false },
+      { label: t('rtParagraphs'), value: String(d.paragraphs), now: 0, max: 0, over: false },
+      { label: t('rtHeadings'), value: 'H1:' + (d.headings.length && d.headings[0].level === 1 ? 1 : 0) + ' · H2-6:' + d.blocks.filter(function (b) { return b.type === 'heading'; }).length, now: 0, max: 0, over: false },
+      { label: t('rtLinks'), value: String(d.links.length), now: 0, max: 0, over: false },
+      { label: t('rtImages'), value: d.images.length + (missing ? ' (' + missing + ' ' + t('rtAltMissing') + ')' : ''), now: 0, max: 0, over: missing > 0 }
     ]);
+  }
+
+  /* ------------------------------------------------------------------ content field
+   * The body of the page. A rich text surface (contenteditable + the browser's own editing
+   * commands, the same foundation the product's overlay editor uses) plus an HTML source view.
+   *
+   * Why not Tiptap: the editor ships as exactly two assets (`EDITOR_ASSETS` in src/index.mjs) and
+   * the installer writes exactly those two files, so a bundled vendor cannot be served or installed
+   * without changing packaging this session does not own. The editing core here is the same native
+   * one the overlay editor already uses — with an allowlist sanitizer in front of every input, which
+   * is what makes it safe to write the result into a page.
+   */
+
+  var RT_TOOLBAR = [
+    ['bold', 'rtBold', 'B'], ['italic', 'rtItalic', 'I'], ['underline', 'rtUnderline', 'U'],
+    '|', ['h2', 'rtH2', 'H2'], ['h3', 'rtH3', 'H3'], ['h4', 'rtH4', 'H4'], ['h5', 'rtH5', 'H5'], ['h6', 'rtH6', 'H6'], ['p', 'rtParagraph', '¶'],
+    '|', ['ul', 'rtUl', '•'], ['ol', 'rtOl', '1.'], ['blockquote', 'rtQuote', '❝'],
+    '|', ['link', 'rtLink', '🔗'], ['unlink', 'rtUnlink', '⛓'], ['image', 'rtImage', '🖼'], ['table', 'rtTable', '▦'],
+    '|', ['align-start', 'rtAlignStart', '⇤'], ['align-center', 'rtAlignCenter', '↔'], ['align-end', 'rtAlignEnd', '⇥'],
+    '|', ['dir-rtl', 'rtRtl', 'RTL'], ['dir-ltr', 'rtLtr', 'LTR'],
+    '|', ['undo', 'rtUndo', '↶'], ['redo', 'rtRedo', '↷']
+  ];
+
+  function contentFieldHtml() {
+    var d = state.doc || documentOf(state.fields.h1, textToHtml(state.content));
+    state.doc = d;
+    var h1 = state.fields.h1 || '';
+    var src = state.editMode === 'source';
+    return '<div class="ye-field ye-content" data-el="content-field">'
+      + '<label for="ye-h1" id="ye-content-label">' + esc(t('contentH1')) + '<span class="ye-hint">' + esc(t('contentH1Hint')) + '</span></label>'
+      + '<input id="ye-h1" class="ye-input ye-h1-input" type="text" data-f="h1" value="' + esc(h1) + '" autocomplete="off">'
+      + '<p class="ye-hint ye-hint-block" data-el="h1-state" data-state="' + (h1.trim() ? 'ok' : 'missing') + '">'
+      + esc(h1.trim() ? t('contentBody') + ' — ' + t('contentBodyHint') : t('h1Missing')) + '</p>'
+      + '<div class="ye-rt" data-el="rt" data-mode="' + (src ? 'source' : 'visual') + '">'
+      + rtToolbarHtml()
+      + '<div class="ye-rt-surface" id="ye-rt-surface" data-el="rt-surface" contenteditable="true" role="textbox"'
+      + ' aria-multiline="true" aria-labelledby="ye-content-label" spellcheck="true" dir="' + esc(state.docDir) + '"></div>'
+      + '<div class="ye-src' + (src ? '' : ' ye-rt-src-hidden') + '" data-el="source-panel">'
+      + '<p class="ye-hint ye-hint-block">' + esc(t('rtSourceHint')) + '</p>'
+      + '<label class="ye-sr" for="ye-content">' + esc(t('rtSource')) + '</label>'
+      + '<textarea id="ye-content" class="ye-textarea ye-code ye-src-area" data-f="content" rows="12" spellcheck="false">'
+      + esc(src ? state.contentHtml : '') + '</textarea>'
+      + '</div>'
+      + '<div class="ye-rt-foot">'
+      + '<div class="ye-meters" data-el="content-meters">' + contentMetersHtml() + '</div>'
+      + contentSourceHtml()
+      + '</div>'
+      + '</div>'
+      + '<div class="ye-content-actions">'
+      + contentActionsHtml()
+      + '</div>'
+      + '</div>';
+  }
+
+  function rtToolbarHtml() {
+    var parts = RT_TOOLBAR.map(function (item) {
+      if (item === '|') return '<span class="ye-rt-sep" aria-hidden="true"></span>';
+      var cmd = item[0];
+      return '<button type="button" class="ye-rt-btn" data-rt="' + esc(cmd) + '" aria-label="' + esc(t(item[1])) + '" title="' + esc(t(item[1])) + '"'
+        + ' aria-pressed="false"><span class="ye-rt-glyph" data-glyph="' + esc(cmd) + '">' + esc(item[2]) + '</span></button>';
+    }).join('');
+    return '<div class="ye-rt-bar" role="toolbar" aria-label="' + esc(t('rtToolbar')) + '" data-el="rt-toolbar">'
+      + parts
+      + '<span class="ye-grow"></span>'
+      + '<span class="ye-rt-modes" role="group" aria-label="' + esc(t('rtVisual')) + '">'
+      + '<button type="button" class="ye-rt-btn ye-rt-mode" data-rt="mode-visual" data-mode="visual" aria-pressed="' + (state.editMode === 'visual') + '">' + esc(t('rtModeVisual')) + '</button>'
+      + '<button type="button" class="ye-rt-btn ye-rt-mode" data-rt="mode-source" data-mode="source" aria-pressed="' + (state.editMode === 'source') + '">' + esc(t('rtModeSource')) + '</button>'
+      + '</span>'
+      + '</div>';
+  }
+
+  /** What this page's content can actually do here — read from the plugin server, not assumed. */
+  function contentSourceHtml() {
+    var s = state.source;
+    if (!s) {
+      return '<p class="ye-source" data-el="content-source" data-kind="probing" data-writable="0">'
+        + '<span class="ye-dot" aria-hidden="true"></span>' + esc(t('loading')) + '</p>';
+    }
+    if (s.kind === 'static') {
+      var why = s.writable ? t('srcStaticWritable') : t('srcStaticNoToken');
+      return '<p class="ye-source" data-el="content-source" data-kind="static" data-writable="' + (s.writable ? '1' : '0') + '">'
+        + '<span class="ye-dot" aria-hidden="true"></span><span class="ye-source-text">' + esc(t('srcStatic')) + ' · '
+        + esc(why) + '</span>' + (s.file ? ' <code class="ye-source-file">' + esc(s.file) + '</code>' : '') + '</p>';
+    }
+    return '<p class="ye-source" data-el="content-source" data-kind="record" data-writable="0">'
+      + '<span class="ye-dot" aria-hidden="true"></span><span class="ye-source-text">' + esc(t('srcRecord')) + ' '
+      + esc(t('srcRecordWhy')) + '</span></p>';
+  }
+
+  function contentActionsHtml() {
+    var staticSource = state.source && state.source.kind === 'static';
+    var writable = staticSource && state.source.writable;
+    var out = '';
+    if (staticSource) {
+      out += '<button type="button" class="ye-btn ye-small ye-primary" data-action="save-content"'
+        + (writable && !state.savingContent ? '' : ' disabled') + '>'
+        + esc(state.savingContent ? t('savingContent') : t('saveContent')) + '</button>';
+    }
+    out += '<button type="button" class="ye-btn ye-small" data-action="save-draft">' + esc(t('saveDraft')) + '</button>'
+      + '<button type="button" class="ye-btn ye-small" data-action="copy-html">' + esc(t('copyHtml')) + '</button>'
+      + '<button type="button" class="ye-btn ye-small" data-action="export-html">' + esc(t('exportPatch')) + '</button>'
+      + '<span class="ye-grow"></span>'
+      + contentStateHtml();
+    return out;
+  }
+
+  /** The one honest sentence about where the body currently lives. */
+  function contentStateHtml() {
+    var changed = state.contentHtml && state.contentHtml !== state.contentBaseHtml;
+    var draft = state.draft;
+    var text, kind;
+    if (state.contentNotice) { text = state.contentNotice; kind = 'ok'; }
+    else if (state.source && state.source.kind === 'static' && state.source.writable && !changed) { text = t('saved'); kind = 'saved'; }
+    else if (changed) { text = draft ? t('draftNotPublished') + ' · ' + fmtDate(draft.at) : t('unsaved'); kind = 'dirty'; }
+    else { text = t('saved'); kind = 'saved'; }
+    if (state.source && state.source.kind !== 'static' && changed && !draft) { kind = 'dirty'; }
+    return '<span class="ye-save ye-content-state" data-el="content-state" data-state="' + kind + '">'
+      + '<span class="ye-dot" aria-hidden="true"></span>' + esc(text) + '</span>';
+  }
+
+  function updateContentState() {
+    var node = root.querySelector('[data-el="content-state"]');
+    if (node) node.outerHTML = contentStateHtml();
+    var meters = root.querySelector('[data-el="content-meters"]');
+    if (meters) meters.innerHTML = contentMetersHtml();
+    var src = root.querySelector('[data-el="content-source"]');
+    if (src) src.outerHTML = contentSourceHtml().replace(/^<p/, '<p').replace(/<\/p>$/, '</p>');
+    var h1state = root.querySelector('[data-el="h1-state"]');
+    if (h1state) {
+      var has = !!(state.fields.h1 || '').trim();
+      h1state.setAttribute('data-state', has ? 'ok' : 'missing');
+      h1state.textContent = has ? t('contentBody') + ' — ' + t('contentBodyHint') : t('h1Missing');
+    }
   }
 
   function updateMeters() {
@@ -552,6 +974,666 @@
     if (d1) d1.innerHTML = descMetersHtml();
     var c1 = root.querySelector('[data-el="content-meters"]');
     if (c1) c1.innerHTML = contentMetersHtml();
+  }
+
+  /* ------------------------------------------------------------------ rich text behaviour
+   * The surface holds `state.contentHtml`; every projection (structure, text, meters, analysis
+   * body) is derived from it by `captureDoc()`. Nothing in this section scores anything: it edits,
+   * sanitises and reports — the numbers still come from the API.
+   */
+
+  var rtRange = null;
+  var rtTimer = null;
+
+  function rtSurface() { return root.querySelector('[data-el="rt-surface"]'); }
+  function sourcePanel() { return root.querySelector('[data-el="source-panel"]'); }
+  function sourceArea() { return root.querySelector('#ye-content'); }
+  function isRtl() { return state.docDir === 'rtl'; }
+
+  /** The caret is not in a toolbar button or a dialog: remember where it was. */
+  function rememberRange() {
+    var s = rtSurface();
+    if (!s || !window.getSelection) return;
+    var sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    var r = sel.getRangeAt(0);
+    if (!s.contains(r.commonAncestorContainer)) return;
+    rtRange = r.cloneRange();
+  }
+
+  function restoreRange() {
+    var s = rtSurface();
+    if (!s) return;
+    s.focus();
+    if (!rtRange || !window.getSelection) return;
+    try {
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(rtRange);
+    } catch (e) { /* the stored range died with a re-render; the caret goes to the end */ }
+  }
+
+  /** Read the surface into `state` — the only writer of contentHtml/doc/content. */
+  function captureDoc() {
+    var s = rtSurface();
+    if (s) state.contentHtml = sanitizeHtml(s.innerHTML);
+    state.doc = documentOf(state.fields.h1, state.contentHtml);
+    state.content = state.doc.text;
+    return state.doc;
+  }
+
+  /** Before any full re-render: whatever the two editors hold becomes the document. */
+  function flushEditor() {
+    var s = rtSurface();
+    if (s) { captureDoc(); return; }
+    var area = sourceArea();
+    if (area && state.editMode === 'source') {
+      var model = documentOf(state.fields.h1, area.value);
+      state.contentHtml = model.html;
+      state.doc = model;
+      state.content = model.text;
+    }
+  }
+
+  /** Sanitise + wrap in blocks, in place. Called on blur, never while typing (the caret dies). */
+  function normalizeSurface() {
+    var s = rtSurface();
+    if (!s) return;
+    var box = document.createElement('div');
+    box.appendChild(blockify(sanitizeHtml(s.innerHTML)));
+    if (box.innerHTML !== s.innerHTML) s.innerHTML = box.innerHTML;
+  }
+
+  function mountContentEditor() {
+    var s = rtSurface();
+    if (!s) return;
+    s.innerHTML = state.contentHtml || textToHtml(state.content);
+    s.setAttribute('dir', state.docDir);
+    if (!s.getAttribute('data-bound')) {
+      s.setAttribute('data-bound', '1');
+      s.addEventListener('input', onSurfaceInput);
+      s.addEventListener('blur', onSurfaceBlur);
+      s.addEventListener('paste', onSurfacePaste);
+      s.addEventListener('keyup', rememberRange);
+      s.addEventListener('mouseup', rememberRange);
+      s.addEventListener('keydown', onSurfaceKeydown);
+      s.addEventListener('drop', function (e) { e.preventDefault(); });   // a dropped file is not content
+    }
+    if (!state.doc) captureDoc();
+    applyMode();
+    updateContentState();
+  }
+
+  function onSurfaceInput() {
+    state.contentNotice = '';
+    if (rtTimer) clearTimeout(rtTimer);
+    rtTimer = setTimeout(function () {
+      captureDoc();
+      updateContentState();
+      setDirty(true);
+      scheduleDraft();
+      scheduleAnalysis();
+    }, 180);
+  }
+
+  function onSurfaceBlur() {
+    normalizeSurface();
+    captureDoc();
+    if (state.editMode === 'visual') syncSourceValue();
+    updateContentState();
+  }
+
+  function onSurfacePaste(event) {
+    var dt = event.clipboardData;
+    if (!dt) return;
+    event.preventDefault();
+    var html = dt.getData('text/html');
+    var text = dt.getData('text/plain');
+    var payload = html ? sanitizeHtml(html) : textToHtml(text);
+    if (!payload.trim()) return;
+    try { document.execCommand('insertHTML', false, payload); } catch (e) { return; }
+    onSurfaceInput();
+  }
+
+  function onSurfaceKeydown(event) {
+    // Tab walks table cells instead of leaving the document, the way a table editor should.
+    if (event.key !== 'Tab') return;
+    var s = rtSurface();
+    if (!s) return;
+    var cell = selectionCell();
+    if (!cell) return;
+    event.preventDefault();
+    var cells = Array.prototype.slice.call(s.querySelectorAll('th,td'));
+    var i = cells.indexOf(cell);
+    if (i < 0) return;
+    var next = cells[i + (event.shiftKey ? -1 : 1)];
+    if (!next) return;
+    var r = document.createRange();
+    r.selectNodeContents(next);
+    r.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(r);
+  }
+
+  function selectionNode() {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    var node = sel.getRangeAt(0).startContainer;
+    return node && node.nodeType === 3 ? node.parentNode : node;
+  }
+
+  function selectionCell() {
+    var node = selectionNode();
+    while (node && node.nodeType === 1) {
+      var tag = String(node.tagName || '').toLowerCase();
+      if (tag === 'td' || tag === 'th') return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  function blockTagAtCaret() {
+    var s = rtSurface();
+    var node = selectionNode();
+    while (node && node !== s && node.nodeType === 1) {
+      var tag = String(node.tagName || '').toLowerCase();
+      if (/^(p|h[1-6]|li|blockquote|pre|td|th)$/.test(tag)) return tag;
+      node = node.parentNode;
+    }
+    return '';
+  }
+
+  function currentLink() {
+    var s = rtSurface();
+    var node = selectionNode();
+    while (node && node !== s && node.nodeType === 1) {
+      if (String(node.tagName || '').toLowerCase() === 'a') return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
+
+  function exec(cmd, value) {
+    var s = rtSurface();
+    if (!s) return;
+    restoreRange();
+    try {
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+      document.execCommand(cmd, false, value == null ? null : value);
+    } catch (e) { /* an unsupported command is a no-op, never a crash */ }
+    updateToolbarState();
+    onSurfaceInput();
+  }
+
+  /** Route one toolbar command. Keys come from `data-rt`, never from inline handlers. */
+  function rtCommand(cmd) {
+    if (cmd === 'mode-visual' || cmd === 'mode-source') { setEditMode(cmd === 'mode-source' ? 'source' : 'visual'); return; }
+    if (cmd === 'dir-rtl' || cmd === 'dir-ltr') { setDocDir(cmd === 'dir-rtl' ? 'rtl' : 'ltr'); return; }
+    if (cmd === 'link') { openLinkDialog(); return; }
+    if (cmd === 'image') { openImageDialog(); return; }
+    if (cmd === 'table') { openTableDialog(); return; }
+    if (cmd === 'bold' || cmd === 'italic' || cmd === 'underline' || cmd === 'undo' || cmd === 'redo') { exec(cmd); return; }
+    if (cmd === 'ul') { exec('insertUnorderedList'); return; }
+    if (cmd === 'ol') { exec('insertOrderedList'); return; }
+    if (cmd === 'unlink') { exec('unlink'); return; }
+    if (cmd === 'blockquote') { exec('formatBlock', '<blockquote>'); return; }
+    if (/^h[2-6]$/.test(cmd)) { exec('formatBlock', '<' + cmd + '>'); return; }
+    if (cmd === 'p') { exec('formatBlock', '<p>'); return; }
+    if (cmd === 'align-start') { exec(isRtl() ? 'justifyRight' : 'justifyLeft'); return; }
+    if (cmd === 'align-center') { exec('justifyCenter'); return; }
+    if (cmd === 'align-end') { exec(isRtl() ? 'justifyLeft' : 'justifyRight'); return; }
+  }
+
+  /** Which formatting the caret is inside — the toolbar tells the truth about the selection. */
+  function updateToolbarState() {
+    var bar = root.querySelector('[data-el="rt-toolbar"]');
+    var s = rtSurface();
+    if (!bar || !s) return;
+    var active = {};
+    var sel = window.getSelection && window.getSelection();
+    var inside = sel && sel.rangeCount && s.contains(sel.getRangeAt(0).commonAncestorContainer);
+    if (inside) {
+      ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].forEach(function (c) {
+        try { if (document.queryCommandState(c)) active[c] = true; } catch (e) { /* unsupported */ }
+      });
+      var tag = blockTagAtCaret();
+      if (tag) active[tag] = true;
+    }
+    Array.prototype.forEach.call(bar.querySelectorAll('[data-rt]'), function (btn) {
+      var cmd = btn.getAttribute('data-rt');
+      var key = cmd === 'ul' ? 'insertUnorderedList' : cmd === 'ol' ? 'insertOrderedList' : cmd;
+      btn.setAttribute('aria-pressed', active[key] ? 'true' : 'false');
+      btn.classList.toggle('is-on', !!active[key]);
+    });
+  }
+
+  function setDocDir(dir) {
+    state.docDir = dir === 'ltr' ? 'ltr' : 'rtl';
+    var s = rtSurface();
+    if (s) s.setAttribute('dir', state.docDir);
+    var area = sourceArea();
+    if (area) area.setAttribute('dir', state.docDir);
+    setDirty(true);
+    updateContentState();
+    announce(t(state.docDir === 'rtl' ? 'rtRtl' : 'rtLtr'));
+  }
+
+  function syncSourceValue() {
+    var area = sourceArea();
+    if (area && document.activeElement !== area) area.value = state.contentHtml;
+  }
+
+  function applyMode() {
+    var wrap = root.querySelector('[data-el="rt"]');
+    var s = rtSurface();
+    var panel = sourcePanel();
+    var area = sourceArea();
+    if (!wrap || !s || !panel) return;
+    wrap.setAttribute('data-mode', state.editMode);
+    if (state.editMode === 'source') {
+      panel.classList.remove('ye-rt-src-hidden');
+      if (area) { area.value = state.contentHtml; area.setAttribute('dir', state.docDir); }
+      s.setAttribute('aria-hidden', 'true');
+    } else {
+      panel.classList.add('ye-rt-src-hidden');
+      s.removeAttribute('aria-hidden');
+      if (state.contentHtml !== s.innerHTML) s.innerHTML = state.contentHtml || textToHtml(state.content);
+      // The hidden textarea still carries the markup: `data-f="content"` means "the document's
+      // HTML" in both modes, so every consumer of the field sees the same bytes.
+      if (area && document.activeElement !== area) area.value = state.contentHtml;
+    }
+    Array.prototype.forEach.call(root.querySelectorAll('.ye-rt-mode'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-mode') === state.editMode ? 'true' : 'false');
+    });
+  }
+
+  function setEditMode(mode) {
+    if (mode === state.editMode) return;
+    var area = sourceArea();
+    if (mode === 'source') {
+      captureDoc();
+      state.editMode = 'source';
+      applyMode();
+      if (area) { area.focus(); try { area.setSelectionRange(area.value.length, area.value.length); } catch (e) { /* not a text control */ } }
+      return;
+    }
+    // source → visual: what the textarea holds is the document, so it goes through the same
+    // sanitiser as a paste. Disallowed markup disappears here, once, on the way back in.
+    if (area) {
+      var model = documentOf(state.fields.h1, area.value);
+      state.contentHtml = model.html;
+      state.doc = model;
+      state.content = model.text;
+    }
+    state.editMode = 'visual';
+    mountContentEditor();
+    var s = rtSurface();
+    if (s) s.focus();
+    updateContentState();
+    scheduleAnalysis();
+  }
+
+  /** Typing in the HTML source: the textarea keeps the user's bytes, the document is derived. */
+  function onSourceInput(el) {
+    var model = documentOf(state.fields.h1, el.value);
+    state.contentHtml = model.html;
+    state.doc = model;
+    state.content = model.text;
+    state.contentNotice = '';
+    setDirty(true);
+    updateContentState();
+    scheduleDraft();
+    scheduleAnalysis();
+  }
+
+  function setContentDocument(h1, html) {
+    state.fields.h1 = h1 || '';
+    var model = documentOf(state.fields.h1, html);
+    state.contentHtml = model.html;
+    state.doc = model;
+    state.content = model.text;
+    var h1Input = root.querySelector('#ye-h1');
+    if (h1Input) h1Input.value = state.fields.h1;
+    if (sourceArea()) syncSourceValue();
+    mountContentEditor();
+    updateContentState();
+  }
+
+  /* ---- link / image / table dialogs ---- */
+
+  function openLinkDialog() {
+    rememberRange();
+    var existing = currentLink();
+    var sel = window.getSelection && window.getSelection();
+    var selected = sel && String(sel.toString() || '').trim();
+    openModal('<header><h2 id="ye-modal-title">' + esc(t('rtLink')) + '</h2></header>'
+      + '<div class="ye-body">'
+      + '<div class="ye-field"><label for="ye-link-url">' + esc(t('linkUrl')) + '</label>'
+      + '<input id="ye-link-url" class="ye-input ye-code" type="text" dir="ltr" value="' + esc(existing ? existing.getAttribute('href') : '') + '" data-autofocus></div>'
+      + '<div class="ye-field"><label for="ye-link-text">' + esc(t('linkText')) + '</label>'
+      + '<input id="ye-link-text" class="ye-input" type="text" value="' + esc(existing ? textOf(existing) : selected) + '"></div>'
+      + '<label class="ye-row"><input type="checkbox" id="ye-link-blank"' + (existing && existing.getAttribute('target') === '_blank' ? ' checked' : '') + '> ' + esc(t('linkNewTab')) + '</label>'
+      + '<p class="ye-hint ye-hint-block" data-el="link-error" data-kind="error"></p>'
+      + '</div>'
+      + '<div class="ye-actions">'
+      + '<button type="button" class="ye-btn" data-modal-cancel>' + esc(t('cancel')) + '</button><span class="ye-grow"></span>'
+      + '<button type="button" class="ye-btn ye-primary" data-modal-ok>' + esc(existing ? t('edit') : t('insert')) + '</button>'
+      + '</div>', { name: 'link' });
+    var wrap = state.modal;
+    wrap.querySelector('[data-modal-cancel]').addEventListener('click', closeModal);
+    wrap.querySelector('[data-modal-ok]').addEventListener('click', function () {
+      var url = wrap.querySelector('#ye-link-url').value.trim();
+      var label = wrap.querySelector('#ye-link-text').value;
+      var blank = wrap.querySelector('#ye-link-blank').checked;
+      var href = safeUrl(url, false);
+      if (!href) { wrap.querySelector('[data-el="link-error"]').textContent = t('linkInvalid'); return; }
+      var target = currentLink();
+      restoreRange();
+      if (target) {
+        target.setAttribute('href', href);
+        if (label.trim()) target.textContent = label.trim();
+        if (blank) { target.setAttribute('target', '_blank'); target.setAttribute('rel', 'noopener'); }
+        else { target.removeAttribute('target'); target.removeAttribute('rel'); }
+      } else {
+        var text = esc(label.trim() || href);
+        var attrs = ' href="' + esc(href) + '"' + (blank ? ' target="_blank" rel="noopener"' : '') + (href.charAt(0) !== '/' && href.charAt(0) !== '#' ? ' rel="noopener"' : '');
+        document.execCommand('insertHTML', false, '<a' + attrs + '>' + text + '</a>');
+      }
+      closeModal();
+      onSurfaceInput();
+    });
+  }
+
+  function openImageDialog() {
+    rememberRange();
+    var canUpload = !!(state.source && state.source.kind === 'static' && state.source.writable);
+    openModal('<header><h2 id="ye-modal-title">' + esc(t('rtImage')) + '</h2></header>'
+      + '<div class="ye-body">'
+      + '<div class="ye-field"><label for="ye-img-src">' + esc(t('imageUrl')) + '</label>'
+      + '<input id="ye-img-src" class="ye-input ye-code" type="text" dir="ltr" data-autofocus></div>'
+      + '<div class="ye-field"><label for="ye-img-alt">' + esc(t('imageAlt')) + '</label>'
+      + '<input id="ye-img-alt" class="ye-input" type="text"></div>'
+      + (canUpload ? '<div class="ye-field"><label class="ye-row"><input type="file" id="ye-img-file" accept="image/png,image/jpeg,image/webp,image/gif"> ' + esc(t('imageUpload')) + '</label>'
+        + '<p class="ye-hint ye-hint-block">' + esc(t('imageUploadHint')) + '</p></div>' : '')
+      + '<p class="ye-hint ye-hint-block" data-el="image-error" data-kind="error"></p>'
+      + '</div>'
+      + '<div class="ye-actions">'
+      + '<button type="button" class="ye-btn" data-modal-cancel>' + esc(t('cancel')) + '</button><span class="ye-grow"></span>'
+      + '<button type="button" class="ye-btn ye-primary" data-modal-ok>' + esc(t('insert')) + '</button>'
+      + '</div>', { name: 'image' });
+    var wrap = state.modal;
+    wrap.querySelector('[data-modal-cancel]').addEventListener('click', closeModal);
+    var file = wrap.querySelector('#ye-img-file');
+    if (file) {
+      file.addEventListener('change', function () {
+        var f = file.files && file.files[0];
+        if (!f) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          fetch(pluginBase() + 'api/upload', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json', 'x-rankmadar-token': writeToken(), accept: 'application/json' },
+            body: JSON.stringify({ name: f.name, dataUrl: String(reader.result || '') })
+          }).then(function (res) { return res.json().catch(function () { return null; }); })
+            .then(function (json) {
+              if (json && json.url) { wrap.querySelector('#ye-img-src').value = json.url; return; }
+              wrap.querySelector('[data-el="image-error"]').textContent = (json && json.error) || t('network');
+            })
+            .catch(function () { wrap.querySelector('[data-el="image-error"]').textContent = t('network'); });
+        };
+        reader.readAsDataURL(f);
+      });
+    }
+    wrap.querySelector('[data-modal-ok]').addEventListener('click', function () {
+      var src = safeUrl(wrap.querySelector('#ye-img-src').value.trim(), true);
+      var alt = wrap.querySelector('#ye-img-alt').value.trim();
+      if (!src) { wrap.querySelector('[data-el="image-error"]').textContent = t('linkInvalid'); return; }
+      if (!alt) { wrap.querySelector('[data-el="image-alt-note"]') || null; }
+      restoreRange();
+      document.execCommand('insertHTML', false, '<img src="' + esc(src) + '" alt="' + esc(alt) + '">');
+      closeModal();
+      onSurfaceInput();
+      if (!alt) { state.error = t('imageAltRequired'); updateAlerts(); }
+    });
+  }
+
+  function openTableDialog() {
+    rememberRange();
+    openModal('<header><h2 id="ye-modal-title">' + esc(t('rtTable')) + '</h2></header>'
+      + '<div class="ye-body ye-row">'
+      + '<div class="ye-field ye-grow"><label for="ye-tbl-rows">' + esc(t('tableRows')) + '</label>'
+      + '<input id="ye-tbl-rows" class="ye-input" type="number" min="1" max="20" value="3" data-autofocus></div>'
+      + '<div class="ye-field ye-grow"><label for="ye-tbl-cols">' + esc(t('tableCols')) + '</label>'
+      + '<input id="ye-tbl-cols" class="ye-input" type="number" min="1" max="8" value="2"></div>'
+      + '</div>'
+      + '<div class="ye-actions">'
+      + '<button type="button" class="ye-btn" data-modal-cancel>' + esc(t('cancel')) + '</button><span class="ye-grow"></span>'
+      + '<button type="button" class="ye-btn ye-primary" data-modal-ok>' + esc(t('insert')) + '</button>'
+      + '</div>', { name: 'table' });
+    var wrap = state.modal;
+    wrap.querySelector('[data-modal-cancel]').addEventListener('click', closeModal);
+    wrap.querySelector('[data-modal-ok]').addEventListener('click', function () {
+      var rows = Math.max(1, Math.min(20, Number(wrap.querySelector('#ye-tbl-rows').value) || 3));
+      var cols = Math.max(1, Math.min(8, Number(wrap.querySelector('#ye-tbl-cols').value) || 2));
+      var head = '', body = '';
+      for (var c = 0; c < cols; c++) head += '<th><br></th>';
+      for (var r = 0; r < rows; r++) {
+        body += '<tr>';
+        for (var k = 0; k < cols; k++) body += '<td><br></td>';
+        body += '</tr>';
+      }
+      restoreRange();
+      document.execCommand('insertHTML', false, '<table><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table><p><br></p>');
+      closeModal();
+      onSurfaceInput();
+    });
+  }
+
+  /* ---- content source: what this page's body can actually do ---- */
+
+  function pluginBase() {
+    var raw = String(root.getAttribute('data-plugin') || '').trim();
+    if (!raw) return '/__rankmadar/';
+    return raw.replace(/\/+$/, '') + '/';
+  }
+
+  /** The plugin server's per-run write token, when the hosting page injects it. Never invented. */
+  function writeToken() {
+    return String(root.getAttribute('data-write-token') || (typeof window !== 'undefined' && window.__RANKMADAR_WRITE_TOKEN__) || '');
+  }
+
+  function probeContentSource() {
+    var rec = state.record || {};
+    var p = rec.url || state.fields.slug || '/';
+    state.source = { kind: 'probing', writable: false };
+    return fetch(pluginBase() + 'api/page?path=' + encodeURIComponent(p), {
+      headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+    }).then(function (res) {
+      var ct = res.headers.get('content-type') || '';
+      if (res.status !== 200 || ct.indexOf('json') < 0) return null;
+      return res.json().catch(function () { return null; });
+    }).then(function (json) {
+      if (!json || !json.region || typeof json.region.html !== 'string') {
+        state.source = { kind: 'record', writable: false, reason: 'no-static-file' };
+        return state.source;
+      }
+      state.baseRegion = json.region.html;
+      state.source = {
+        kind: 'static', writable: !!writeToken(), file: json.file || '',
+        tag: json.region.tag, reason: writeToken() ? '' : 'write-token-missing'
+      };
+      // A writable static file is the truth for the body: when the record carries no text, the
+      // region is what the author should be editing.
+      if (!String(state.content || '').trim() && json.region.html) {
+        setContentDocument(state.fields.h1, json.region.html);
+        state.contentBaseHtml = state.contentHtml;
+      }
+      return state.source;
+    }).catch(function () {
+      state.source = { kind: 'record', writable: false, reason: 'no-plugin-server' };
+      return state.source;
+    }).then(function (s) {
+      if (state.user) { updateContentState(); }
+      return s;
+    });
+  }
+
+  /** Write the body region to the page's real file — only where that is a supportable claim. */
+  function saveContent() {
+    var s = state.source;
+    if (!s || s.kind !== 'static' || state.savingContent) return;
+    if (!s.writable) { state.error = t('srcStaticNoToken'); updateAlerts(); return; }
+    var rec = state.record || {};
+    var p = rec.url || state.fields.slug || '/';
+    var html = state.contentHtml;
+    state.savingContent = true; state.contentConflict = false; state.error = ''; state.notice = '';
+    updateContentState();
+    var json = function (res) { return res.json().catch(function () { return null; }); };
+    fetch(pluginBase() + 'api/page?path=' + encodeURIComponent(p), {
+      headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+    }).then(json).then(function (current) {
+      var live = current && current.region ? String(current.region.html) : null;
+      // Optimistic concurrency without a server header: the region we loaded must still be the
+      // region on disk, otherwise this write would silently overwrite someone else's edit.
+      if (live != null && state.baseRegion != null && live !== state.baseRegion) {
+        state.savingContent = false; state.contentConflict = true;
+        updateContentState(); updateAlerts();
+        return null;
+      }
+      return fetch(pluginBase() + 'api/save', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', accept: 'application/json', 'x-rankmadar-token': writeToken() },
+        body: JSON.stringify({ path: p, body: html })
+      }).then(function (res) { return json(res).then(function (j) { return { status: res.status, json: j }; }); });
+    }).then(function (r) {
+      if (!r) return;                                              // conflict path already reported
+      state.savingContent = false;
+      if (r.status === 401 || r.status === 403) {
+        state.error = t('srcStaticNoToken'); updateContentState(); updateAlerts(); return;
+      }
+      if (r.status !== 200) {
+        state.error = (r.json && r.json.error) || t('network');
+        updateContentState(); updateAlerts(); return;
+      }
+      state.baseRegion = html;
+      state.contentBaseHtml = html;
+      state.contentNotice = (r.json && r.json.written ? t('contentWritten') : t('saved'))
+        + (r.json && r.json.backup ? ' · ' + t('contentBackup') + ': ' + r.json.backup : '');
+      dropDraft();
+      updateContentState();
+      announce(state.contentNotice);
+      save();                                                      // the revision that records it
+    }).catch(function () {
+      state.savingContent = false; state.error = t('network'); updateContentState(); updateAlerts();
+    });
+  }
+
+  /* ---- drafts (a body that has nowhere to be written yet) ---- */
+
+  function draftKey() { return 'rankmadar.content.draft.' + (state.site || '-') + '.' + (state.pageId || '-'); }
+
+  function readDraft() {
+    try {
+      var raw = window.localStorage.getItem(draftKey());
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+
+  function saveDraft(announceIt) {
+    if (!state.pageId || !state.contentHtml) return;
+    var payload = {
+      html: state.contentHtml, dir: state.docDir, h1: state.fields.h1 || '',
+      at: new Date().toISOString(), version: state.record && state.record.version
+    };
+    try { window.localStorage.setItem(draftKey(), JSON.stringify(payload)); } catch (e) { return; }
+    state.draft = payload;
+    if (announceIt) { state.contentNotice = t('draftSaved') + ' · ' + t('draftNotPublished'); announce(state.contentNotice); }
+    updateContentState();
+  }
+
+  function scheduleDraft() {
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () { saveDraft(false); }, 1200);
+  }
+  var draftTimer = null;
+
+  function dropDraft() {
+    try { window.localStorage.removeItem(draftKey()); } catch (e) { /* private mode */ }
+    state.draft = null; state.draftPending = null;
+    updateContentState();
+  }
+
+  function exportHtml() {
+    var html = '<!DOCTYPE html>\n<html>\n<head><meta charset="utf-8"><title>'
+      + esc(state.fields.title || state.fields.h1 || '') + '</title></head>\n<body dir="' + state.docDir + '">\n'
+      + (state.fields.h1 ? '<h1>' + esc(state.fields.h1) + '</h1>\n' : '')
+      + state.contentHtml + '\n</body>\n</html>\n';
+    var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (String(state.fields.slug || 'page').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'page') + '.html';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  function copyHtml() {
+    var html = (state.fields.h1 ? '<h1>' + esc(state.fields.h1) + '</h1>\n' : '') + state.contentHtml;
+    var done = function () { state.contentNotice = t('copied'); updateContentState(); announce(t('copied')); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(html).then(done).catch(function () { fallbackCopy(html); done(); });
+        return;
+      }
+    } catch (e) { /* no clipboard API: fall through */ }
+    fallbackCopy(html);
+    done();
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.className = 'ye-sr';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) { /* the user still has the download */ }
+    ta.remove();
+  }
+
+  function restoreDraft() {
+    var d = state.draftPending;
+    if (!d) return;
+    state.docDir = d.dir === 'ltr' ? 'ltr' : 'rtl';
+    setContentDocument(d.h1 || '', d.html || '');
+    state.draft = d;
+    state.draftPending = null;
+    state.contentNotice = t('draftRestored') + ' · ' + t('draftNotPublished');
+    state.dirty = true;
+    updateSaveState();
+    updateAlerts();
+    scheduleAnalysis();
+    announce(state.contentNotice);
+  }
+
+  /** The file changed under us: load it, and say that the draft was not applied. */
+  function reloadRegion() {
+    var rec = state.record || {};
+    var p = rec.url || state.fields.slug || '/';
+    fetch(pluginBase() + 'api/page?path=' + encodeURIComponent(p), {
+      headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store'
+    }).then(function (res) { return res.json().catch(function () { return null; }); })
+      .then(function (json) {
+        if (!json || !json.region) return;
+        state.baseRegion = json.region.html;
+        state.source = { kind: 'static', writable: !!writeToken(), file: json.file || '', tag: json.region.tag, reason: writeToken() ? '' : 'write-token-missing' };
+        setContentDocument(state.fields.h1, json.region.html);
+        state.contentBaseHtml = state.contentHtml;
+        state.contentConflict = false;
+        state.contentNotice = t('reloadedRegion');
+        updateContentState(); updateAlerts();
+      })
+      .catch(function () { state.error = t('network'); updateAlerts(); });
   }
 
   /* ------------------------------------------------------------------ scores */
@@ -969,8 +2051,17 @@
 
   function onFieldInput(el) {
     var name = el.getAttribute('data-f');
-    if (name === 'content') state.content = el.value;
-    else state.fields[name] = el.value;
+    if (name === 'content') { onSourceInput(el); return; }
+    if (name === 'h1') {
+      state.fields.h1 = el.value;
+      state.doc = documentOf(state.fields.h1, state.contentHtml);
+      state.content = state.doc.text;
+      updateContentState();
+      setDirty(true);
+      scheduleAnalysis();
+      return;
+    }
+    state.fields[name] = el.value;
     if (name === 'title' || name === 'description' || name === 'slug') updatePreviews();
     updateMeters();
     setDirty(true);
@@ -1059,22 +2150,42 @@
 
   function runAnalysis() {
     if (!state.pageId || !state.site) return;
-    if (!String(state.content || '').trim()) return;               // nothing to analyse: no fabricated score
+    captureDoc();
+    var doc = state.doc || documentOf(state.fields.h1, textToHtml(state.content));
+    if (!String(doc.text || '').trim()) return;                    // nothing to analyse: no fabricated score
     var seq = ++state.analysisSeq;
     if (state.analysisInFlight) { try { state.analysisInFlight.abort(); } catch (e) { /* already settled */ } }
     var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     state.analysisInFlight = ctrl;
     var body = {
-      content: state.content,
+      // The text projection: what the engine tokenises for words/sentences/paragraphs.
+      content: doc.text,
       keyphrase: state.fields.keyphrase,
       title: state.fields.title,
       description: state.fields.description,
       slug: state.fields.slug,
       lang: state.lang,
       keyphrases: state.extraKeyphrases.filter(function (k) { return String(k.phrase || '').trim(); }),
-      // The page's headings, derived from the analysed text: without them the structure assessments
-      // (h1, emptyHeadings) see an empty list and report a missing H1 for a page that has one.
-      headings: headingsFrom(state.content)
+      // Structure, not a flattened string: headings with their levels in document order, the anchor
+      // text of every link (with its host, so internal/external can be counted) and the alt text of
+      // every image. These are the fields the analysis route already accepts, and they are what make
+      // h1 / emptyHeadings / links / images describe THIS document.
+      headings: doc.headingLines,
+      alts: doc.images.map(function (i) { return i.alt; }),
+      anchors: doc.links.map(function (l) { return l.text; }),
+      anchorHosts: doc.links.map(function (l) { return l.host; }),
+      // The block structure the arrays above are derived from, sent alongside them so the request
+      // itself carries paragraphs/tables/quotes rather than only text. Additive: the route reads the
+      // keys it knows and ignores this one.
+      structure: {
+        direction: state.docDir,
+        paragraphs: doc.paragraphs,
+        words: doc.words,
+        headings: doc.headings,
+        blocks: doc.blocks,
+        links: doc.links.map(function (l) { return { href: l.href, text: l.text, external: l.external, host: l.host }; }),
+        images: doc.images.map(function (i) { return { src: i.src, alt: i.alt, hasAlt: i.hasAlt }; })
+      }
     };
     var progress = root.querySelector('[data-el="analysis-state"]');
     if (progress) progress.textContent = t('analysisRunning');
@@ -1116,6 +2227,7 @@
     updateMeters();
     updatePreviews();
     updateSaveState();
+    updateContentState();
     updateAlerts();
   }
 
@@ -1159,8 +2271,11 @@
     state.site = id;
     state.pages = []; state.pagesLoadedFor = null; state.pageId = null; state.record = null; state.analysis = null;
     state.extraKeyphrases = [];
-    state.fields = { keyphrase: '', title: '', slug: '', description: '' };
+    state.fields = { keyphrase: '', title: '', slug: '', description: '', h1: '' };
     state.content = '';
+    state.contentHtml = ''; state.contentBaseHtml = ''; state.doc = null;
+    state.draft = null; state.draftPending = null; state.source = null; state.baseRegion = null;
+    state.editMode = 'visual'; state.contentNotice = ''; state.contentConflict = false;
     setDirty(false);
     loadSettings();
     return api('/websites/' + encodeURIComponent(id) + '/pages?limit=200').then(function (r) {
@@ -1209,13 +2324,37 @@
       state.extraKeyphrases = Array.isArray(rec.keyphrases) ? rec.keyphrases.map(function (k) {
         return { phrase: k.phrase || '', synonyms: (k.synonyms || []).slice() };
       }).filter(function (k) { return k.phrase; }) : [];
-      state.content = rec.content || rec.text || '';
+      var storedText = rec.content || rec.text || '';
+      var storedHeadings = Array.isArray(rec.headings) ? rec.headings : [];
+      var h1 = '';
+      storedHeadings.forEach(function (h) {
+        if (!h1 && h && (Number(h.level) === 1 || h.tag === 'h1')) h1 = String(h.text || '');
+      });
+      state.fields.h1 = h1;
+      // A scanned record's text starts with the page's H1 (the scanner stored the article text as a
+      // flat string). The H1 is now its own field, so that line is dropped instead of being counted
+      // twice — once as the document heading and once as the first paragraph.
+      if (h1 && storedText.split(/\r?\n/).map(function (s) { return s.trim(); })[0] === h1.trim()) {
+        storedText = storedText.split(/\r?\n/).slice(1).join('\n').replace(/^\s*\n/, '');
+      }
+      state.contentHtml = textToHtml(storedText);
+      state.contentBaseHtml = state.contentHtml;
+      state.content = storedText;
+      state.doc = documentOf(state.fields.h1, state.contentHtml);
+      state.docDir = /^ar/i.test(String(rec.locale || '')) ? 'rtl' : (/^en/i.test(String(rec.locale || '')) ? 'ltr' : (state.lang === 'ar' ? 'rtl' : 'ltr'));
+      state.editMode = 'visual';
+      state.source = null; state.baseRegion = null; state.contentNotice = ''; state.contentConflict = false;
+      // A draft from an earlier visit is offered, never applied behind the author's back.
+      var draft = readDraft();
+      state.draft = draft && draft.html === state.contentBaseHtml ? null : draft;
+      state.draftPending = state.draft ? state.draft : null;
       state.conflict = false; state.error = ''; state.notice = ''; state.dirty = false;
       state.pickerOpen = false;
       render();
       return loadRevisions().then(function () {
         announce(t('revs') + ': ' + state.revs.length);
-        if (state.content) runAnalysis();
+        if (state.doc && state.doc.text) runAnalysis();
+        return probeContentSource();
       });
     }).catch(function () { state.error = t('network'); render(); });
   }
@@ -1325,12 +2464,21 @@
 
   function save() {
     if (!state.pageId || state.saving) return;
+    captureDoc();
     state.saving = true; state.error = ''; state.notice = ''; state.conflict = false;
     updateSaveState();
     updateAlerts();
     var version = state.record && state.record.version != null ? state.record.version : null;
     var headers = {};
     if (version != null) headers['if-match'] = '"v' + version + '"';   // an older write never wins
+    // The heading outline is stored with the record (the store's WRITABLE list accepts it), so the
+    // structure survives a reload and lands in the revision — the one part of the document this
+    // build's API can persist. `content` is deliberately absent: there is no write path for the body.
+    var headings = state.doc ? state.doc.headings : [];
+    var bodyNotWritten = !!state.contentHtml && state.contentHtml !== state.contentBaseHtml;
+    // The body has nowhere to be written here, so the local draft is snapshotted with the save:
+    // a reload can then offer exactly the text this revision was made against.
+    if (bodyNotWritten) saveDraft(false);
     api('/websites/' + encodeURIComponent(state.site) + '/pages/' + encodeURIComponent(state.pageId), {
       method: 'PUT', headers: headers,
       body: {
@@ -1338,7 +2486,8 @@
         description: state.fields.description,
         keyphrase: state.fields.keyphrase,
         keyphrases: state.extraKeyphrases.filter(function (k) { return String(k.phrase || '').trim(); }),
-        slug: state.fields.slug
+        slug: state.fields.slug,
+        headings: headings
       }
     }).then(function (r) {
       state.saving = false;
@@ -1365,7 +2514,10 @@
       state.record = Object.assign({}, state.record, rec, { version: rec.version });
       state.dirty = false;
       state.notice = (state.record.version != null ? tv('savedRev', { v: state.record.version }) : t('saved'))
-        + (revision ? ' · ' + revision : '');
+        + (revision ? ' · ' + revision : '')
+        // Never let "saved" mean "published": the body has no write path here, and the sentence
+        // says so whenever the document differs from what the source actually holds.
+        + (bodyNotWritten ? ' · ' + t('metadataOnly') : '');
       renderRegions();
       loadRevisions();
       announce(state.notice);
@@ -1382,6 +2534,29 @@
   /* ------------------------------------------------------------------ events (delegated) */
 
   root.addEventListener('click', onDelegatedClick);
+
+  /** Toolbar buttons act on the selection, so a mousedown must never move the caret. */
+  root.addEventListener('mousedown', function (event) {
+    var el = event.target && event.target.closest ? event.target.closest('[data-rt]') : null;
+    if (!el) return;
+    event.preventDefault();
+  });
+
+  root.addEventListener('click', function (event) {
+    var el = event.target && event.target.closest ? event.target.closest('[data-rt]') : null;
+    if (!el) return;
+    rtCommand(el.getAttribute('data-rt'));
+  });
+
+  document.addEventListener('selectionchange', function () {
+    var s = rtSurface();
+    if (!s) return;
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    if (!s.contains(sel.getRangeAt(0).commonAncestorContainer)) return;
+    rememberRange();
+    updateToolbarState();
+  });
 
   function onDelegatedClick(event) {
     var el = event.target.closest('[data-action], [data-var]');
@@ -1433,6 +2608,13 @@
     }
     if (action === 'pick-page') { selectPage(el.getAttribute('data-page-id')); return; }
     if (action === 'save') { save(); return; }
+    if (action === 'save-content') { saveContent(); return; }
+    if (action === 'save-draft') { saveDraft(true); return; }
+    if (action === 'copy-html') { copyHtml(); return; }
+    if (action === 'export-html') { exportHtml(); return; }
+    if (action === 'restore-draft') { restoreDraft(); return; }
+    if (action === 'discard-draft') { dropDraft(); updateAlerts(); return; }
+    if (action === 'reload-content') { reloadRegion(); return; }
     if (action === 'discard') { discard(); return; }
     if (action === 'login') { login(); return; }
     if (action === 'reload-server') { state.dirty = false; loadPage(state.pageId); return; }
