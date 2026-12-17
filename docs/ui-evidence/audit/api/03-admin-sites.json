@@ -1,0 +1,111 @@
+{
+ "rows": [
+  {
+   "id": "web_iNoEzTBVYD3b",
+   "orgId": "org_-8qPf6L9ZByD",
+   "name": "madeinegyptgate.com",
+   "baseUrl": "https://madeinegyptgate.com/",
+   "root": "E:/youst-demo/site",
+   "createdAt": "2026-12-16T12:13:20.616Z",
+   "status": "partial",
+   "pages": {
+    "total": 9,
+    "analysed": 8,
+    "unanalysed": 1,
+    "stale": 0,
+    "truncated": false
+   },
+   "scores": {
+    "seo": 69.6,
+    "readability": 65,
+    "seoPages": 8,
+    "readabilityPages": 8
+   },
+   "issues": {
+    "bad": 11,
+    "ok": 43,
+    "good": 28,
+    "total": 82
+   },
+   "states": {
+    "even": 2,
+    "uneven": 4,
+    "good": 26,
+    "ok": 11,
+    "missing": 5,
+    "needs_site": 24,
+    "not_applicable": 4,
+    "bad": 6
+   },
+   "lastAnalysedAt": "2026-12-17T15:43:44.360Z",
+   "modifiedAt": "2026-12-17T15:43:44.369Z",
+   "capabilities": {
+    "read": true,
+    "analyse": true,
+    "selectable": true
+   }
+  },
+  {
+   "id": "web_eWWLhjFZjoij",
+   "orgId": "org_-8qPf6L9ZByD",
+   "name": "Delta Packaging",
+   "baseUrl": "https://deltapack.example",
+   "root": "E:/youst-demo/site-2",
+   "createdAt": "2026-12-16T13:08:40.166Z",
+   "status": "ok",
+   "pages": {
+    "total": 2,
+    "analysed": 2,
+    "unanalysed": 0,
+    "stale": 0,
+    "truncated": false
+   },
+   "scores": {
+    "seo": 68,
+    "readability": 70,
+    "seoPages": 2,
+    "readabilityPages": 2
+   },
+   "issues": {
+    "bad": 4,
+    "ok": 10,
+    "good": 6,
+    "total": 20
+   },
+   "states": {
+    "not_applicable": 2,
+    "good": 6,
+    "bad": 2,
+    "missing": 2,
+    "needs_site": 6,
+    "ok": 2
+   },
+   "lastAnalysedAt": "2026-12-16T13:29:18.092Z",
+   "modifiedAt": "2026-12-16T13:29:18.092Z",
+   "capabilities": {
+    "read": true,
+    "analyse": true,
+    "selectable": true
+   }
+  }
+ ],
+ "total": 2,
+ "limit": 100,
+ "offset": 0,
+ "hasMore": false,
+ "counts": {
+  "sites": 2,
+  "filtered": 2,
+  "byStatus": {
+   "ok": 1,
+   "partial": 1,
+   "stale": 0,
+   "empty": 0
+  }
+ },
+ "limits": {
+  "defaultLimit": 20,
+  "maxLimit": 100
+ },
+ "generatedAt": "2026-12-17T16:32:40.102Z"
+}

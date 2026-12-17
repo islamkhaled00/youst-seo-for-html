@@ -1,0 +1,255 @@
+{
+ "websiteId": "web_iNoEzTBVYD3b",
+ "baseUrl": "http://127.0.0.1:4180",
+ "total": 9,
+ "count": 9,
+ "hasMore": false,
+ "summary": {
+  "pages": 9,
+  "withCanonical": 5,
+  "withRobots": 1,
+  "withHreflang": 0,
+  "withJsonLd": 1,
+  "jsonLdWithIssues": 1,
+  "analysed": 8,
+  "stale": 1
+ },
+ "pages": [
+  {
+   "id": "2b22af320e63a36a6905d38f",
+   "url": "/",
+   "title": "مصنع بلاستيك في مصر | مصنع النيل للبلاستيك",
+   "analysedAt": "2026-12-16T13:06:49.082Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": "https://nileplast.example/",
+   "jsonLd": null,
+   "scores": {
+    "seo": 67,
+    "readability": 70
+   },
+   "ratings": [
+    "keyphrase:مصنع بلاستيك في مصر:good",
+    "keyphrase:حاويات صناعية:ok",
+    "keyphrase:عبوات بلاستيكية:ok",
+    "title:good",
+    "description:good",
+    "contentLength:ok",
+    "h1:bad",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:ok"
+   ]
+  },
+  {
+   "id": "1fc60a8113afdd1f05dbf617",
+   "url": "/about/",
+   "title": "من نحن | مصنع النيل للبلاستيك",
+   "analysedAt": "2026-12-16T13:29:17.915Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": "https://nileplast.example/about/",
+   "jsonLd": null,
+   "scores": {
+    "seo": 68,
+    "readability": 70
+   },
+   "ratings": [
+    "keyphrase:من نحن | مصنع النيل للبلاستيك:ok",
+    "title:good",
+    "description:good",
+    "contentLength:bad",
+    "h1:bad",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:ok"
+   ]
+  },
+  {
+   "id": "4f403eadcc8ce1dcf94804f5",
+   "url": "/contact/",
+   "title": "Contact the factory | Nile Plastics",
+   "analysedAt": "2026-12-16T13:29:17.919Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": "https://nileplast.example/contact/",
+   "jsonLd": null,
+   "scores": {
+    "seo": 64,
+    "readability": 70
+   },
+   "ratings": [
+    "keyphrase:Contact the factory | Nile Plastics:ok",
+    "title:good",
+    "description:ok",
+    "contentLength:bad",
+    "h1:bad",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:ok"
+   ]
+  },
+  {
+   "id": "e3-noindex",
+   "url": "/draft-2027/",
+   "title": "Catalogue 2027 draft | Nile Plastics",
+   "analysedAt": "2026-12-17T15:43:44.358Z",
+   "stale": false,
+   "noindex": true,
+   "robots": "noindex, follow",
+   "canonical": null,
+   "jsonLd": null,
+   "scores": {
+    "seo": 76,
+    "readability": 40
+   },
+   "ratings": [
+    "keyphrase:catalogue 2027:ok",
+    "title:good",
+    "description:good",
+    "contentLength:bad",
+    "h1:good",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:bad"
+   ]
+  },
+  {
+   "id": "e3-strong",
+   "url": "/food-grade-containers/",
+   "title": "Food grade containers | Nile Plastics",
+   "analysedAt": "2026-12-17T15:43:44.360Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": null,
+   "jsonLd": null,
+   "scores": {
+    "seo": 80,
+    "readability": 70
+   },
+   "ratings": [
+    "keyphrase:food grade containers:good",
+    "title:good",
+    "description:good",
+    "contentLength:good",
+    "h1:good",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:ok"
+   ]
+  },
+  {
+   "id": "e3-schema",
+   "url": "/legacy-catalogue/",
+   "title": "Legacy catalogue | Nile Plastics",
+   "analysedAt": "2026-12-17T15:43:44.359Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": null,
+   "jsonLd": {
+    "valid": false,
+    "types": [
+     "Article"
+    ]
+   },
+   "scores": {
+    "seo": 76,
+    "readability": 40
+   },
+   "ratings": [
+    "keyphrase:legacy catalogue:ok",
+    "title:good",
+    "description:good",
+    "contentLength:bad",
+    "h1:good",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:bad"
+   ]
+  },
+  {
+   "id": "7d5e78018e3df25feab64c06",
+   "url": "/products/",
+   "title": "Products | Custom injection molding at Nile Plastics",
+   "analysedAt": "2026-12-16T13:29:17.927Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": "https://nileplast.example/products/",
+   "jsonLd": null,
+   "scores": {
+    "seo": 63,
+    "readability": 90
+   },
+   "ratings": [
+    "keyphrase:Products | Custom injection molding at Nile Plastics:ok",
+    "title:good",
+    "description:ok",
+    "contentLength:ok",
+    "h1:bad",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:good"
+   ]
+  },
+  {
+   "id": "1abd5a10408f50a2804cb3df",
+   "url": "/quality/",
+   "title": "Quality and ISO 9001 certification | Nile Plastics",
+   "analysedAt": "2026-12-16T13:29:17.930Z",
+   "stale": false,
+   "noindex": false,
+   "robots": null,
+   "canonical": "https://nileplast.example/quality/",
+   "jsonLd": null,
+   "scores": {
+    "seo": 63,
+    "readability": 70
+   },
+   "ratings": [
+    "keyphrase:Quality and ISO 9001 certification | Nile Plastics:ok",
+    "title:good",
+    "description:ok",
+    "contentLength:ok",
+    "h1:bad",
+    "emptyHeadings:good",
+    "images:ok",
+    "links:ok",
+    "siteWideChecks:ok",
+    "readability:ok"
+   ]
+  },
+  {
+   "id": "e3-unanalysed",
+   "url": "/wholesale/",
+   "title": "Wholesale packaging for bottlers",
+   "analysedAt": null,
+   "stale": true,
+   "noindex": false,
+   "robots": null,
+   "canonical": null,
+   "jsonLd": null,
+   "scores": null,
+   "ratings": []
+  }
+ ]
+}

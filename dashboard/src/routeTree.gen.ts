@@ -16,6 +16,7 @@ import { Route as errors404RouteImport } from './routes/(errors)/404'
 import { Route as errors500RouteImport } from './routes/(errors)/500'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAboutRouteImport } from './routes/_authenticated/about'
+import { Route as AuthenticatedAuditRouteImport } from './routes/_authenticated/audit'
 import { Route as AuthenticatedContentRouteImport } from './routes/_authenticated/content'
 import { Route as AuthenticatedEditorRouteImport } from './routes/_authenticated/editor'
 import { Route as AuthenticatedGithubRouteImport } from './routes/_authenticated/github'
@@ -67,6 +68,11 @@ const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
 const AuthenticatedAboutRoute = AuthenticatedAboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAuditRoute = AuthenticatedAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedContentRoute = AuthenticatedContentRouteImport.update({
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/about': typeof AuthenticatedAboutRoute
+  '/audit': typeof AuthenticatedAuditRoute
   '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
   '/github': typeof AuthenticatedGithubRoute
@@ -196,6 +203,7 @@ export interface FileRoutesByTo {
   '/404': typeof errors404Route
   '/500': typeof errors500Route
   '/about': typeof AuthenticatedAboutRoute
+  '/audit': typeof AuthenticatedAuditRoute
   '/content': typeof AuthenticatedContentRoute
   '/editor': typeof AuthenticatedEditorRoute
   '/github': typeof AuthenticatedGithubRoute
@@ -224,6 +232,7 @@ export interface FileRoutesById {
   '/(errors)/404': typeof errors404Route
   '/(errors)/500': typeof errors500Route
   '/_authenticated/about': typeof AuthenticatedAboutRoute
+  '/_authenticated/audit': typeof AuthenticatedAuditRoute
   '/_authenticated/content': typeof AuthenticatedContentRoute
   '/_authenticated/editor': typeof AuthenticatedEditorRoute
   '/_authenticated/github': typeof AuthenticatedGithubRoute
@@ -253,6 +262,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/about'
+    | '/audit'
     | '/content'
     | '/editor'
     | '/github'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/404'
     | '/500'
     | '/about'
+    | '/audit'
     | '/content'
     | '/editor'
     | '/github'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/(errors)/404'
     | '/(errors)/500'
     | '/_authenticated/about'
+    | '/_authenticated/audit'
     | '/_authenticated/content'
     | '/_authenticated/editor'
     | '/_authenticated/github'
@@ -383,6 +395,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AuthenticatedAboutRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/audit': {
+      id: '/_authenticated/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AuthenticatedAuditRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/content': {
@@ -516,6 +535,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAboutRoute: typeof AuthenticatedAboutRoute
+  AuthenticatedAuditRoute: typeof AuthenticatedAuditRoute
   AuthenticatedContentRoute: typeof AuthenticatedContentRoute
   AuthenticatedEditorRoute: typeof AuthenticatedEditorRoute
   AuthenticatedGithubRoute: typeof AuthenticatedGithubRoute
@@ -539,6 +559,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAboutRoute: AuthenticatedAboutRoute,
+  AuthenticatedAuditRoute: AuthenticatedAuditRoute,
   AuthenticatedContentRoute: AuthenticatedContentRoute,
   AuthenticatedEditorRoute: AuthenticatedEditorRoute,
   AuthenticatedGithubRoute: AuthenticatedGithubRoute,

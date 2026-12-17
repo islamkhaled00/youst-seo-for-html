@@ -1,0 +1,461 @@
+{
+ "baseUrl": "http://127.0.0.1:4613",
+ "websiteId": "web_iNoEzTBVYD3b",
+ "pages": 9,
+ "classes": {
+  "critical": 2,
+  "seo": 5,
+  "improve": 0,
+  "optimized": 1,
+  "unanalysed": 1,
+  "unavailable": 0
+ },
+ "total": 80,
+ "failed": 0,
+ "checks": [
+  {
+   "check": "POST /api/v1/auth/login",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "check": "GET /api/v1/auth/state",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "check": "the API session is authenticated",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "GET /api/admin/sites",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "check": "GET /api/v1/websites/:id/technical",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "check": "the copy carries the prepared page e3-strong",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "GET /api/v1/websites/:id/pages/:pid",
+   "expected": "200",
+   "actual": "200",
+   "ok": true
+  },
+  {
+   "check": "html[dir] in Arabic",
+   "expected": "rtl",
+   "actual": "rtl",
+   "ok": true
+  },
+  {
+   "check": "html[lang] in Arabic",
+   "expected": "ar",
+   "actual": "ar",
+   "ok": true
+  },
+  {
+   "check": "the screen title is translated",
+   "expected": "تدقيق SEO للموقع",
+   "actual": "تدقيق SEO للموقع",
+   "ok": true
+  },
+  {
+   "check": "rows rendered from the API count",
+   "expected": "9",
+   "actual": "9",
+   "ok": true
+  },
+  {
+   "check": "the summary strip reads the API row count",
+   "expected": "9",
+   "actual": "9",
+   "ok": true
+  },
+  {
+   "check": "the six class counts add up to the row count",
+   "expected": "9",
+   "actual": "9",
+   "ok": true
+  },
+  {
+   "screenshot": "01-audit-1440-ar-light",
+   "bytes": 196169
+  },
+  {
+   "check": "class of e3-unanalysed",
+   "expected": "unanalysed",
+   "actual": "unanalysed",
+   "ok": true
+  },
+  {
+   "check": "class of e3-noindex",
+   "expected": "critical",
+   "actual": "critical",
+   "ok": true
+  },
+  {
+   "check": "class of e3-schema",
+   "expected": "critical",
+   "actual": "critical",
+   "ok": true
+  },
+  {
+   "check": "class of e3-strong",
+   "expected": "optimized",
+   "actual": "optimized",
+   "ok": true
+  },
+  {
+   "check": "html[dir] in English",
+   "expected": "ltr",
+   "actual": "ltr",
+   "ok": true
+  },
+  {
+   "check": "the screen title in English",
+   "expected": "Website SEO audit",
+   "actual": "Website SEO audit",
+   "ok": true
+  },
+  {
+   "check": "the summary cards do not overlap at 1440px",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "check": "the strip carries a card per class plus the total",
+   "expected": "7",
+   "actual": "7",
+   "ok": true
+  },
+  {
+   "screenshot": "02-audit-1440-en-light",
+   "bytes": 203886
+  },
+  {
+   "check": "dark theme is applied",
+   "expected": "dark",
+   "actual": "dark",
+   "ok": true
+  },
+  {
+   "screenshot": "03-audit-1440-ar-dark",
+   "bytes": 195602
+  },
+  {
+   "screenshot": "04-audit-1440-en-dark",
+   "bytes": 203761
+  },
+  {
+   "check": "default sort is SEO score, worst first",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "a page without a score sorts last, not as a zero",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "05-audit-sort-score-1440-en-light",
+   "bytes": 203886
+  },
+  {
+   "check": "clicking the SEO header flips the direction",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "the unscored page still sorts last when descending",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "the direction is in the URL",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "sorting by findings is monotonic (most first)",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "06-audit-sort-findings-1440-en-light",
+   "bytes": 204105
+  },
+  {
+   "check": "sorting by last analysis is monotonic (newest first)",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "sorting by indexability puts noindex first",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "the critical card filters the table",
+   "expected": "2",
+   "actual": "2",
+   "ok": true
+  },
+  {
+   "check": "every filtered row is critical",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "the class filter is in the URL",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "07-audit-filter-critical-1440-en-light",
+   "bytes": 130132
+  },
+  {
+   "check": "clearing the filter restores every row",
+   "expected": "9",
+   "actual": "9",
+   "ok": true
+  },
+  {
+   "check": "the indexability filter keeps only noindex pages",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "check": "the filtered page is the noindex one",
+   "expected": "e3-noindex",
+   "actual": "e3-noindex",
+   "ok": true
+  },
+  {
+   "check": "the index filter is in the URL",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "08-audit-filter-noindex-1440-en-light",
+   "bytes": 119284
+  },
+  {
+   "check": "the search box filters client-side",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "check": "the search keeps the legacy catalogue page",
+   "expected": "e3-schema",
+   "actual": "e3-schema",
+   "ok": true
+  },
+  {
+   "check": "the search text reaches the URL",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "09-audit-search-1440-en-light",
+   "bytes": 119822
+  },
+  {
+   "check": "?row= opens that page's findings panel",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "check": "the stored JSON-LD defect is listed with its validator id",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "10-audit-findings-1440-en-light",
+   "bytes": 277049
+  },
+  {
+   "check": "the jump menu lists the page's technical finding",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "jumping writes the finding into the URL",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "the target finding is on screen and highlighted",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "screenshot": "11-audit-jump-finding-1440-ar-dark",
+   "bytes": 262349
+  },
+  {
+   "check": "a class with no page explains itself",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "check": "the empty class keeps the row count honest",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "12-audit-empty-class-1440-en-light",
+   "bytes": 118288
+  },
+  {
+   "check": "a refused read shows the server status and code",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "screenshot": "13-audit-error-403-1440-en-light",
+   "bytes": 75080
+  },
+  {
+   "check": "390px ar: no horizontal page overflow",
+   "expected": "390",
+   "actual": "390",
+   "ok": true
+  },
+  {
+   "check": "390px ar: the table scrolls inside its own card",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "390px ar: the scroll container stays inside the card",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "14-audit-390-ar-light",
+   "bytes": 109558
+  },
+  {
+   "check": "390px ar with findings open: no overflow",
+   "expected": "390",
+   "actual": "390",
+   "ok": true
+  },
+  {
+   "screenshot": "15-audit-390-findings-ar-light",
+   "bytes": 166180
+  },
+  {
+   "check": "390px ar: no page errors",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "check": "390px en: no horizontal page overflow",
+   "expected": "390",
+   "actual": "390",
+   "ok": true
+  },
+  {
+   "check": "390px en: the table scrolls inside its own card",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "check": "390px en: the scroll container stays inside the card",
+   "expected": "true",
+   "actual": "true",
+   "ok": true
+  },
+  {
+   "screenshot": "14-audit-390-en-dark",
+   "bytes": 113677
+  },
+  {
+   "check": "390px en with findings open: no overflow",
+   "expected": "390",
+   "actual": "390",
+   "ok": true
+  },
+  {
+   "screenshot": "15-audit-390-findings-en-dark",
+   "bytes": 174019
+  },
+  {
+   "check": "390px en: no page errors",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "check": "the editor deep link opens the page the row names",
+   "expected": "Food grade containers | Nile Plastics",
+   "actual": "Food grade containers | Nile Plastics",
+   "ok": true
+  },
+  {
+   "check": "the editor reports the stored SEO score",
+   "expected": "1",
+   "actual": "1",
+   "ok": true
+  },
+  {
+   "screenshot": "16-editor-deeplink-1440-en-light",
+   "bytes": 117595
+  },
+  {
+   "check": "no page errors or console errors on /audit (ar, light)",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  },
+  {
+   "check": "no page errors or console errors on /audit (en, dark)",
+   "expected": "0",
+   "actual": "0",
+   "ok": true
+  }
+ ]
+}
