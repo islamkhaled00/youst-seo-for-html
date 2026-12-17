@@ -212,7 +212,10 @@ function checkBundle({ inside, tracked, bundled, bundledManifests, repoPath }) {
     }
     const hasLicense = inside.some((p) => p === at + 'LICENSE' || p === at + 'LICENSE.md');
     if (manifest.license && !hasLicense) problems.push('@rankmadar/' + short + ': declared under ' + manifest.license + ' but ships no license notice');
-    if (inside.some((p) => p.startsWith(at + 'tests/') || p.includes('.test.'))) problems.push('@rankmadar/' + short + ': development tests are bundled');
+    // scoped to THIS package: the tracked repository has its own *.test.* files, and they are
+    // legitimately part of the source bundle — only a bundled package must not carry tests.
+    const own = inside.filter((p) => p.startsWith(at));
+    if (own.some((p) => p.startsWith(at + 'tests/') || /(\.test|_test|spec)\.[cm]?[jt]s$/.test(p))) problems.push('@rankmadar/' + short + ': development tests are bundled');
     if (inside.some((p) => p.startsWith(at + '.env') || p.endsWith('PRIVATE KEY'))) problems.push('@rankmadar/' + short + ': a secret-shaped file is bundled');
   }
   if (repoPath && inside.some((p) => p.includes(repoPath))) problems.push('source repository path leaked into the bundle');
