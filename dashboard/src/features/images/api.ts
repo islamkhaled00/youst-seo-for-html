@@ -12,7 +12,7 @@
  *
  * Nothing is computed here: every byte count, percentage and state arrives from the server.
  */
-import { get, post } from '@/lib/api'
+import { get, post, put, toApiFailure } from '@/lib/api'
 
 export type AssessmentState = 'ok' | 'problem' | 'unknown' | 'not-applicable'
 
@@ -210,12 +210,13 @@ export type ScanResponse = {
 }
 
 export type AuditParams = {
+  /** server-side page filter: the page URL exactly as the row reports it */
+  page?: string
   severity?: string
   check?: string
   state?: string
   format?: string
   alt?: string
-  page?: string
   q?: string
   sort?: string
   limit?: number
@@ -269,4 +270,59 @@ export function restoreImage(siteId: string, backupId: string) {
     site('/v1/images/restore', siteId),
     { backupId, confirm: true },
   )
+}
+
+/**
+ * Capability of *this server* — the same public route the audit embeds, fetched on its own so the
+ * toolbar can say what the optimiser can do before anything is measured.
+ */
+export function fetchCapability() {
+  return get<{ capability: SharpCapability; generatedAt: string }>('/v1/images/capability')
+}
+
+/* ---------------------------------------------------------------- metadata ---- */
+
+/**
+ * There is no image-metadata route in this build.
+ *
+ * `packages/rankmadar-images` carries `alt` and `title` per image (see `src/extract.mjs`) and the
+ * product documents the absence explicitly: "Editing `alt` text from this screen — **not
+ * implemented** — alt is edited in the editor or the site's markup" (`docs/IMAGE-SEO.md`). No
+ * endpoint accepts an alt/title/caption write, so this module **does not invent one**: it asks the
+ * server whether the route exists and reports the answer it got.
+ *
+ * A server that grows `PUT /api/v1/images/metadata` needs no change here: the probe flips to
+ * `present` and the fields become writable.
+ */
+export type MetadataProbe = {
+  /** `absent` — this build has no such endpoint; `present` — it answered; `blocked` — refused by role/CSRF. */
+  verdict: 'present' | 'absent' | 'blocked'
+  status: number
+  code: string
+  message: string
+  route: string
+}
+
+const METADATA_ROUTE = 'PUT /api/v1/images/metadata'
+
+export async function probeImageMetadata(siteId: string): Promise<MetadataProbe> {
+  const route = site('/v1/images/metadata', siteId)
+  try {
+    await put<unknown>(route, {})
+    return { verdict: 'present', status: 200, code: 'OK', message: 'the server accepted the request', route: METADATA_ROUTE }
+  } catch (error) {
+    const failure = toApiFailure(error)
+    // 404 = no such endpoint (the images module answers NOT_FOUND for any path it does not own).
+    if (failure.status === 404) return { verdict: 'absent', status: 404, code: failure.code, message: failure.message, route: METADATA_ROUTE }
+    // 405 / 400 / 422 mean the route exists and rejected *this* request.
+    if (failure.status === 405 || failure.status === 400 || failure.status === 422) {
+      return { verdict: 'present', status: failure.status, code: failure.code, message: failure.message, route: METADATA_ROUTE }
+    }
+    return { verdict: 'blocked', status: failure.status, code: failure.code, message: failure.message, route: METADATA_ROUTE }
+  }
+}
+
+/** Only meaningful when the probe said `present`; kept so a future server needs no UI change. */
+export function writeImageMetadata(siteId: string, body: { src: string; alt?: string; title?: string; caption?: string }) {
+  return put<{ src: string; written: boolean }>(site('/v1/images/metadata', siteId), { ...body, confirm: true })
 }

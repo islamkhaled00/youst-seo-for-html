@@ -203,6 +203,14 @@ function addNoHeadingPage(siteDir) {
   html = html.replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="https://nileplast.example/no-heading/">')
   html = html.replace(/\s*<h1>[^<]*<\/h1>\n?/, '\n')
   if (/<h1\b/i.test(html)) throw new Error('the no-heading fixture still contains an <h1>')
+  // One more page that references an image `/products/` already uses, with no alt text: the image
+  // studio needs two pages for its page filter, and a file two pages share for the server's
+  // shared-reference refusal (`ESHARED`). This is markup only; the page's analysis still comes from
+  // the real engine.
+  const gallery = '<img src="/assets/gallery/certified.png" width="96" height="96">'
+  html = /<\/article>/i.test(html)
+    ? html.replace(/<\/article>/i, gallery + '\n</article>')
+    : html.replace(/<\/main>/i, gallery + '\n</main>')
   const dir = path.join(siteDir, 'no-heading')
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8')
