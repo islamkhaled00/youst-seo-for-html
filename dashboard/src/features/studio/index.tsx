@@ -43,6 +43,7 @@ import { useStudioT } from './messages'
 import {
   probePublish,
   publishContent,
+  readContent,
   publishTarget as targetOf,
   saveMetadata,
   runAnalysis,
@@ -93,7 +94,16 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
   const queryClient = useQueryClient()
   const focus = useStudioFocus()
 
-  const storedHtml = useMemo(() => toEditorContent(record.content), [record.content])
+  // The FILE's revision and body, fetched from GET …/content. ifMatch compares against this,
+  // not the record's "v7", and the editor must be seeded from it or a publish flattens the body.
+  const [fileRevision, setFileRevision] = useState<string | null>(null)
+  const [fileHtml, setFileHtml] = useState<string | null>(null)
+  const [fileError, setFileError] = useState<string | null>(null)
+  const storedHtml = useMemo(
+    () => (fileHtml !== null ? fileHtml : toEditorContent(record.content)),
+    [fileHtml, record.content]
+  )
+
   const [draft, setDraft] = useState<{ json: JSONContent | null; html: string }>({ json: null, html: storedHtml })
   const [baseline, setBaseline] = useState<string | null>(null)
   const [meta, setMeta] = useState({
@@ -106,6 +116,25 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
   const [metaSavedAt, setMetaSavedAt] = useState<number | null>(null)
   const [metaError, setMetaError] = useState<string | null>(null)
   const [version, setVersion] = useState<number>(record.version)
+  useEffect(() => {
+    let live = true
+    readContent(pageId)
+      .then((snapshot) => {
+        if (!live) return
+        if (snapshot.revision) setFileRevision(snapshot.revision)
+        if (typeof snapshot.html === 'string') setFileHtml(snapshot.html)
+        setFileError(null)
+      })
+      .catch((error: unknown) => {
+        if (!live) return
+        const failure = toApiFailure(error)
+        setFileError(failure.code || failure.message || 'unknown')
+      })
+    return () => {
+      live = false
+    }
+  }, [pageId])
+
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
   const [analysisState, setAnalysisState] = useState<'idle' | 'running' | 'ready' | 'error'>('idle')
   const [analysisError, setAnalysisError] = useState<string | null>(null)
@@ -283,16 +312,32 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
   const publish = useCallback(async () => {
     if (!editor) return
+    if (!fileRevision) {
+      // Publishing without the file's revision would either lie about concurrency or be
+      // rejected; say which, instead of sending a tag the server cannot match.
+      setPublishState({
+        state: 'error',
+        failure: {
+          status: 0,
+          code: 'ENOREVISION',
+          message: fileError
+            ? 'the file revision could not be read: ' + fileError
+            : 'the file revision could not be read',
+        },
+      })
+      return
+    }
     setPublishState({ state: 'publishing' })
     try {
       const result = await publishContent(pageId, {
         html: sanitizeHtml(editor.getHTML()),
         title: metaRef.current.title,
-        ifMatch: versionTag(versionRef.current),
+        ifMatch: fileRevision ?? '',
         target: target.target,
         publish: true,
       })
       setPublishState({ state: 'done', result })
+      if (result.revision) setFileRevision(result.revision)
       void queryClient.invalidateQueries({ queryKey: qk.page(siteId, pageId) })
     } catch (error) {
       setPublishState({ state: 'error', failure: publishFailure(error) })

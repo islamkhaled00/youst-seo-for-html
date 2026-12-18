@@ -104,6 +104,28 @@ export type PublishResponse = {
   error?: { code?: string; message?: string }
 }
 
+/**
+ * The body as the file on disk holds it, plus the revision string that the contract's `ifMatch`
+ * compares against. Two things forced this call to exist:
+ *
+ *  - `ifMatch` is the FILE's revision (`sha256:<hex>`), not the page record's `"v7"` — sending the
+ *    record tag is rejected with 409, which is exactly what happened in the first end-to-end run;
+ *  - the record's `content` is extracted text, so seeding the editor from it would flatten the body
+ *    on the first publish.
+ */
+export type ContentSnapshot = {
+  html?: string
+  revision?: string
+  region?: string
+  file?: string
+  title?: string
+  error?: { code?: string; message?: string }
+}
+
+export function readContent(pageId: string) {
+  return get<ContentSnapshot>('/v1/pages/' + encodeURIComponent(pageId) + '/content')
+}
+
 export function publishContent(pageId: string, body: PublishRequest) {
   return post<PublishResponse>('/v1/pages/' + encodeURIComponent(pageId) + '/content', body)
 }
