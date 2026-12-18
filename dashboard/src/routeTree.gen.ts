@@ -29,6 +29,7 @@ import { Route as AuthenticatedRedirectsRouteImport } from './routes/_authentica
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
 import { Route as AuthenticatedRevisionsRouteImport } from './routes/_authenticated/revisions'
 import { Route as AuthenticatedSchemaRouteImport } from './routes/_authenticated/schema'
+import { Route as AuthenticatedSeoAssistantRouteImport } from './routes/_authenticated/seo-assistant'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSitemapsRouteImport } from './routes/_authenticated/sitemaps'
 import { Route as AuthenticatedTechnicalRouteImport } from './routes/_authenticated/technical'
@@ -137,6 +138,12 @@ const AuthenticatedSchemaRoute = AuthenticatedSchemaRouteImport.update({
   path: '/schema',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSeoAssistantRoute =
+  AuthenticatedSeoAssistantRouteImport.update({
+    id: '/seo-assistant',
+    path: '/seo-assistant',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -196,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof AuthenticatedReportsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
+  '/seo-assistant': typeof AuthenticatedSeoAssistantRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sitemaps': typeof AuthenticatedSitemapsRoute
   '/technical': typeof AuthenticatedTechnicalRoute
@@ -223,6 +231,7 @@ export interface FileRoutesByTo {
   '/reports': typeof AuthenticatedReportsRoute
   '/revisions': typeof AuthenticatedRevisionsRoute
   '/schema': typeof AuthenticatedSchemaRoute
+  '/seo-assistant': typeof AuthenticatedSeoAssistantRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sitemaps': typeof AuthenticatedSitemapsRoute
   '/technical': typeof AuthenticatedTechnicalRoute
@@ -253,6 +262,7 @@ export interface FileRoutesById {
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
   '/_authenticated/revisions': typeof AuthenticatedRevisionsRoute
   '/_authenticated/schema': typeof AuthenticatedSchemaRoute
+  '/_authenticated/seo-assistant': typeof AuthenticatedSeoAssistantRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/sitemaps': typeof AuthenticatedSitemapsRoute
   '/_authenticated/technical': typeof AuthenticatedTechnicalRoute
@@ -284,6 +294,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/revisions'
     | '/schema'
+    | '/seo-assistant'
     | '/settings'
     | '/sitemaps'
     | '/technical'
@@ -311,6 +322,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/revisions'
     | '/schema'
+    | '/seo-assistant'
     | '/settings'
     | '/sitemaps'
     | '/technical'
@@ -340,6 +352,7 @@ export interface FileRouteTypes {
     | '/_authenticated/reports'
     | '/_authenticated/revisions'
     | '/_authenticated/schema'
+    | '/_authenticated/seo-assistant'
     | '/_authenticated/settings'
     | '/_authenticated/sitemaps'
     | '/_authenticated/technical'
@@ -500,6 +513,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSchemaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/seo-assistant': {
+      id: '/_authenticated/seo-assistant'
+      path: '/seo-assistant'
+      fullPath: '/seo-assistant'
+      preLoaderRoute: typeof AuthenticatedSeoAssistantRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -567,6 +587,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
   AuthenticatedRevisionsRoute: typeof AuthenticatedRevisionsRoute
   AuthenticatedSchemaRoute: typeof AuthenticatedSchemaRoute
+  AuthenticatedSeoAssistantRoute: typeof AuthenticatedSeoAssistantRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSitemapsRoute: typeof AuthenticatedSitemapsRoute
   AuthenticatedTechnicalRoute: typeof AuthenticatedTechnicalRoute
@@ -592,6 +613,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,
   AuthenticatedRevisionsRoute: AuthenticatedRevisionsRoute,
   AuthenticatedSchemaRoute: AuthenticatedSchemaRoute,
+  AuthenticatedSeoAssistantRoute: AuthenticatedSeoAssistantRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSitemapsRoute: AuthenticatedSitemapsRoute,
   AuthenticatedTechnicalRoute: AuthenticatedTechnicalRoute,

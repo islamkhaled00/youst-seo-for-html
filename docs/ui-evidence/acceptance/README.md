@@ -17,15 +17,16 @@ server from this worktree, runs the specs, and stops the servers at the end. No 
 ## Result of the committed run (integrated branch)
 
 ```
-Running 45 tests using 1 worker
+Running 52 tests using 1 worker
 …
-  45 passed (49.6s)
+  52 passed (2.9m)
 ```
 
-* **45 tests** — 45 passed, **0 failed, 0 skipped**.
+* **52 tests** — 52 passed, **0 failed, 0 skipped**: the 45 UI-F3 specs plus the 7 STUDIO-3 specs in
+  `09-studio3.spec.ts` (image studio and SEO assistant).
 * One of them is a `test.fail()` marker: it executes, proves a **known defect** (`/technical` 500),
   and shows as `x` in the list output. It does not claim the section works. See *Known defect*.
-* 49 screenshots in this directory, one per operational screen/state (JPEG q=62, 4.7 MB).
+* 58 screenshots in this directory, one per operational screen/state (JPEG q=62).
   Re-running the suite rewrites them (timestamps inside some screens change a few pixels), so a
   re-run shows them as modified in `git status` — that is expected, not drift.
 
@@ -36,7 +37,7 @@ Running 45 tests using 1 worker
 | Path | What it is |
 |---|---|
 | `E:/tmp/uif3-data` | the product's `YOUST_DATA` (identity + seo store), wiped every run |
-| `E:/tmp/uif3-site-a` | copy of `E:/youst-demo/site` (6 pages, AR + EN) — website 1 |
+| `E:/tmp/uif3-site-a` | copy of `E:/youst-demo/site` (6 pages, AR + EN) — website 1; the no-H1 fixture page also references `/assets/gallery/certified.png`, so that file is shared by two pages (the image studio's `ESHARED` proof) |
 | `E:/tmp/uif3-site-b` | copy of `E:/youst-demo/site-2` (2 pages, EN) — website 2, same organization |
 | `E:/tmp/uif3-site-x` | copy of the demo site + a page only this tenant has — **another organization** |
 | `E:/tmp/uif3-site-empty` | an empty folder — a website with no pages (honest empty state) |
@@ -121,7 +122,9 @@ chip, H1 good, H1 missing, saved+reloaded, revisions dialog, restored by rollbac
 editor entry, settings, about · `30-content/links/sitemaps` sections · `31` empty website · `32`
 loading · `33` error · `34` foreign website refused · `35` sidebar with disabled sections · `36`–`37`
 other tenant inventory / refused page · `38`–`39` viewer 403 on analysis and save · `40` integrations
-setup state · `41`–`45` reports, redirects (501), Google Search Console, IndexNow, GitHub App.
+setup state · `41`–`45` reports, redirects (501), Google Search Console, IndexNow, GitHub App ·
+`studio3` (6) image studio grid, image details sheet, bulk queue refusal, the SEO assistant, a
+suggestion applied to the draft, and the assistant's unavailable state.
 
 ## What this suite does not cover
 
