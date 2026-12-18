@@ -223,7 +223,7 @@ export class PostgresStore extends BaseStore {
   }
 
   /* ---- Increment C: atomic writes inside the tenant transaction ---- */
-  async putTenant(orgIds, input, { expectedVersion = null, actor = 'system', source = 'manual' } = {}) {
+  async putTenant(orgIds, input, { expectedVersion = null, actor = 'system', source = 'manual', op = null, revisionExtra = null } = {}) {
     const id = input.id;
     if (!id) throw Object.assign(new Error('id required'), { code: 'EVALID' });
     return this.withTenant(orgIds, async (c) => {
@@ -246,10 +246,13 @@ export class PostgresStore extends BaseStore {
         [id, record.websiteId, input.contentType || record.contentType || 'page', record.url || '', version, JSON.stringify(record)]);
       if (!up.rows.length) throw Object.assign(new Error('ECONFLICT: concurrent write'), { code: 'ECONFLICT' });
       const revId = 'r_' + Math.random().toString(36).slice(2, 12);
+      // The revision row carries the page record (which already holds the publish audit) plus any
+      // extra the caller attached, so `historyTenant` can find the backup a publish produced.
+      const revRecord = Object.assign({}, record, revisionExtra || {});
       await c.query(
         `INSERT INTO youst_revisions (id, page_id, website_id, seq, op, actor, source, at, record)
          VALUES ($1,$2,$3,$4,$5,$6,$7, now(), $8::jsonb)`,
-        [revId, id, record.websiteId, version, prev ? 'update' : 'create', actor, source, JSON.stringify(record)]);
+        [revId, id, record.websiteId, version, op || (prev ? 'update' : 'create'), actor, source, JSON.stringify(revRecord)]);
       return { record, revisionId: revId, created: !prev };
     });
   }

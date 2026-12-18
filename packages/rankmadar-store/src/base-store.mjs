@@ -443,7 +443,7 @@ export class BaseStore {
    * Insert or update a page. Creates a revision when writable fields changed.
    * @returns {{record, revision, created:boolean}}
    */
-  async put(input, { actor = 'system', source = 'manual', expectedVersion = null } = {}) {
+  async put(input, { actor = 'system', source = 'manual', expectedVersion = null, op = null, revisionExtra = null } = {}) {
     const websiteId = await this._websiteIdForWrite(input);
     const sourceId = input.sourceId || input.url;
     const id = input.id || pageIdFor(websiteId, sourceId);
@@ -491,8 +491,10 @@ export class BaseStore {
 
     const diff = changedFields(prev, next);
     let revision = null;
-    if (!prev || Object.keys(diff).length) {
-      revision = this._addRevision(next, prev, { actor, source, diff, op: prev ? 'update' : 'create' });
+    // `op` is an explicit "this write is an event, record it" — a publish that changes no metadata
+    // field is still a publish, and its audit trail must exist.
+    if (!prev || op || Object.keys(diff).length) {
+      revision = this._addRevision(next, prev, { actor, source, diff, op: op || (prev ? 'update' : 'create'), extra: revisionExtra });
     }
     await this._maybePersist();
     return { record: next, revision, created: !prev };
@@ -513,8 +515,8 @@ export class BaseStore {
   }
 
   /* ---------------- revisions ---------------- */
-  _addRevision(record, prev, { actor, source, diff, op }) {
-    const rev = {
+  _addRevision(record, prev, { actor, source, diff, op, extra = null }) {
+    const rev = Object.assign({}, extra || {}, {
       id: newRevisionId(),
       seq: this.state.revisions.length + 1,
       revisionId: this.state.revisions.length + 1,
@@ -529,7 +531,7 @@ export class BaseStore {
       previous: prev ? pick(prev) : null,
       next: pick(record),
       diff,
-    };
+    });
     this.state.revisions.push(rev);
     return rev;
   }
@@ -721,7 +723,10 @@ function pageComparator(sort) {
 
 function pick(rec) {
   const out = {};
-  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId', 'headings', 'images']) {
+  for (const k of ['title', 'description', 'canonical', 'robots', 'keyphrase', 'keyphrases', 'relatedKeyphrases', 'synonyms', 'og', 'twitter', 'schema', 'hreflang', 'cornerstone', 'locale', 'contentType', 'slug', 'url', 'status', 'states', 'websiteId', 'sourceId', 'headings', 'images',
+    // The publish audit (file, region, bytes, backup, revision, actor, time) travels with the record:
+    // it is what `history` shows and what `restore … {revision}` reads to find its backup.
+    'publish']) {
     if (rec[k] !== undefined) out[k] = rec[k];
   }
   return out;
