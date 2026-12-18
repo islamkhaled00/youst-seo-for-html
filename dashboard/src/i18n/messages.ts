@@ -173,6 +173,9 @@ const en = {
   'pages.selectSiteBody': 'The page list is scoped to one website. Choose one in the sidebar.',
   'pages.count': '{n} pages',
   'pages.filtered': '{n} of {total}',
+  'pages.actions': 'Actions',
+  'pages.edit': 'Edit',
+  'pages.editAria': 'Edit {title} in the Content Studio',
   'pages.endpointNote': 'The endpoint returns up to 500 rows per request; filtering happens in the browser.',
 
   'page.title': 'Page',
@@ -535,6 +538,9 @@ const ar: Record<keyof Dict, string> = {
   'pages.selectSiteBody': 'قائمة الصفحات مرتبطة بموقع واحد. اختر موقعاً من الشريط الجانبي.',
   'pages.count': '{n} صفحة',
   'pages.filtered': '{n} من {total}',
+  'pages.actions': 'الإجراءات',
+  'pages.edit': 'تحرير',
+  'pages.editAria': 'تحرير {title} في استوديو المحتوى',
   'pages.endpointNote': 'تعيد النقطة حتى 500 صف في الطلب الواحد، والتصفية تتم في المتصفح.',
 
   'page.title': 'الصفحة',

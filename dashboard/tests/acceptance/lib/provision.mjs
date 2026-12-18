@@ -203,11 +203,28 @@ function addNoHeadingPage(siteDir) {
   html = html.replace(/<link rel="canonical" href="[^"]*">/, '<link rel="canonical" href="https://nileplast.example/no-heading/">')
   html = html.replace(/\s*<h1>[^<]*<\/h1>\n?/, '\n')
   if (/<h1\b/i.test(html)) throw new Error('the no-heading fixture still contains an <h1>')
-  // One more page that references an image `/products/` already uses, with no alt text: the image
-  // studio needs two pages for its page filter, and a file two pages share for the server's
-  // shared-reference refusal (`ESHARED`). This is markup only; the page's analysis still comes from
-  // the real engine.
-  const gallery = '<img src="/assets/gallery/certified.png" width="96" height="96">'
+  // The image studio's fixture lives on this page, not on the demo's own pages. Three files:
+  //   plant-line.png — the file `/products/` also declares, so the server's shared-reference
+  //                    refusal (`ESHARED`) has a subject two pages really share;
+  //   certified.png  — no alt text, the case the `alt=missing` filter has to find;
+  //   packaging.png  — unique to this page and described, so the missing filter narrows the list.
+  // They are written here because `E:/youst-demo/site/products/index.html` is itself a publish
+  // target of the Content Studio: a run that publishes into the demo replaces that body, and the
+  // images inside it with it (measured 2026-12-18: the page went from three images to one, which
+  // left the site declaring two and no file shared by two pages). The copy is disposable; the
+  // demo is not ours to repair.
+  const productsHtml = fs.readFileSync(path.join(siteDir, 'products', 'index.html'), 'utf8')
+  if (!productsHtml.includes('/assets/gallery/plant-line.png')) {
+    throw new Error(
+      'the demo products page no longer references /assets/gallery/plant-line.png — the image studio ' +
+        'fixture needs one file that two pages share, so this must fail here rather than in a spec',
+    )
+  }
+  const gallery = [
+    '<figure><img src="/assets/gallery/plant-line.png" alt="Injection moulding line at the Nile Plastics plant" width="600"><figcaption>The moulding line.</figcaption></figure>',
+    '<img src="/assets/gallery/certified.png" width="96" height="96">',
+    '<img src="/assets/gallery/packaging.png" alt="Cartons stacked and wrapped for dispatch" width="600">',
+  ].join('\n')
   html = /<\/article>/i.test(html)
     ? html.replace(/<\/article>/i, gallery + '\n</article>')
     : html.replace(/<\/main>/i, gallery + '\n</main>')

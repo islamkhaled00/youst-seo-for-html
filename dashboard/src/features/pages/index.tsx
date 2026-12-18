@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { Database, Search } from 'lucide-react'
+import { Database, PenLine, Search } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { useSiteContext } from '@/context/site-provider'
 import { usePages } from '@/hooks/use-api'
@@ -9,6 +9,7 @@ import { pathOf } from '@/lib/utils'
 import { PageHeader } from '@/components/page-header'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 /**
@@ -16,6 +17,11 @@ import { Input } from '@/components/ui/input'
  *
  * The endpoint has no text query, so the filter is applied to the rows actually returned. The
  * footer states how many rows were read so a filtered view is never mistaken for the whole site.
+ *
+ * Each row carries two destinations, deliberately different: the title opens the page record
+ * (metadata, stored scores, revisions) and «تحرير» opens the Content Studio for that page. The
+ * studio link is a row action rather than a second title link so a reader never has to guess
+ * which of the two links is the editor; both are real routes, so neither depends on JS state.
  */
 export function PagesFeature({ siteId }: { siteId: string | null }) {
   const { lang, t } = useI18n()
@@ -76,14 +82,25 @@ export function PagesFeature({ siteId }: { siteId: string | null }) {
               })}
             </span>
           </div>
-          <div className='overflow-x-auto'>
-            <table className='w-full min-w-[620px] text-sm'>
+          {/* `relative` is load-bearing: the visually hidden column name in the header is
+              `position: absolute`, and without a positioned ancestor it is laid out against the
+              initial containing block — at the far end of a 700px table, which widened the whole
+              document at 390px (measured: 705px instead of 390px). Pinning it to the scroll
+              container keeps the hidden text clipped where it belongs. */}
+          <div className='relative overflow-x-auto'>
+            <table className='w-full min-w-[700px] text-sm'>
               <thead className='bg-muted/40 text-xs text-muted-foreground'>
                 <tr>
                   <th className='px-4 py-2 text-start font-medium'>{t('pages.titleCol')}</th>
                   <th className='px-4 py-2 text-start font-medium'>{t('pages.path')}</th>
                   <th className='px-4 py-2 text-start font-medium'>{t('pages.version')}</th>
                   <th className='px-4 py-2 text-start font-medium'>{t('pages.state')}</th>
+                  {/* The row action column has no visible heading: «تحرير» is repeated on every row
+                      and a heading on it would be a label on a single repeated verb. Screen readers
+                      still get the column name from this header. */}
+                  <th className='w-0 px-2 py-2 text-end font-medium'>
+                    <span className='sr-only'>{t('pages.actions')}</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -114,6 +131,22 @@ export function PagesFeature({ siteId }: { siteId: string | null }) {
                           {t('status.unknown')}
                         </Badge>
                       )}
+                    </td>
+                    {/* `py-0.5` + `h-7` keeps this cell (32px) shorter than the title cell (36px), so
+                        adding the action does not raise the row: a table that grows a row the moment
+                        an action appears is a layout shift, not a feature. */}
+                    <td className='px-2 py-0.5 text-end'>
+                      <Button variant='ghost' size='sm' className='h-7 gap-1.5 px-2 text-xs' asChild>
+                        <Link
+                          to='/studio/$siteId/$pageId'
+                          params={{ siteId: siteId as string, pageId: row.id }}
+                          aria-label={t('pages.editAria', { title: row.title || row.id })}
+                          data-testid='page-row-edit'
+                        >
+                          <PenLine className='size-3.5' aria-hidden='true' />
+                          <span>{t('pages.edit')}</span>
+                        </Link>
+                      </Button>
                     </td>
                   </tr>
                 ))}

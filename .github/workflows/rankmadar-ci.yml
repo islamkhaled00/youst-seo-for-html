@@ -26,7 +26,26 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+          # Two lockfiles, two caches: the root one (server, engine, packages/*) and the
+          # dashboard's own (it is not a root workspace, see `workspaces` in package.json).
+          cache-dependency-path: |
+            package-lock.json
+            dashboard/package-lock.json
       - run: npm ci --no-audit --no-fund
+      # The dashboard lives in the repository but is NOT a root workspace — the root `workspaces`
+      # field covers `packages/*` only — so the root `npm ci` above never installs it and
+      # `dashboard/package-lock.json` is the only thing pinning its dependencies. Nothing else in
+      # this job compiles the dashboard, which means without these three steps a commit can ship a
+      # dist/ that no longer matches its source and still be green.
+      - name: dashboard dependencies (its own lockfile — not a root workspace)
+        run: npm ci --no-audit --no-fund
+        working-directory: dashboard
+      - name: dashboard type-check (tsc -b)
+        run: npx tsc -b
+        working-directory: dashboard
+      - name: dashboard build (vite, into dashboard/dist)
+        run: npm run build
+        working-directory: dashboard
       - run: npm run test:all
       - run: npm run test:m2-auth
       - run: npm run test:m2-security
