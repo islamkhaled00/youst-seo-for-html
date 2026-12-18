@@ -36,6 +36,7 @@ import { Route as AuthenticatedPagesIndexRouteImport } from './routes/_authentic
 import { Route as AuthenticatedPagesPageIdRouteImport } from './routes/_authenticated/pages/$pageId'
 import { Route as AuthenticatedWebsitesIndexRouteImport } from './routes/_authenticated/websites/index'
 import { Route as AuthenticatedWebsitesSiteIdRouteImport } from './routes/_authenticated/websites/$siteId'
+import { Route as AuthenticatedStudioSiteIdPageIdRouteImport } from './routes/_authenticated/studio/$siteId/$pageId'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -175,6 +176,12 @@ const AuthenticatedWebsitesSiteIdRoute =
     path: '/websites/$siteId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedStudioSiteIdPageIdRoute =
+  AuthenticatedStudioSiteIdPageIdRouteImport.update({
+    id: '/studio/$siteId/$pageId',
+    path: '/studio/$siteId/$pageId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -203,6 +210,7 @@ export interface FileRoutesByFullPath {
   '/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
   '/pages/': typeof AuthenticatedPagesIndexRoute
   '/websites/': typeof AuthenticatedWebsitesIndexRoute
+  '/studio/$siteId/$pageId': typeof AuthenticatedStudioSiteIdPageIdRoute
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof authSignInRoute
@@ -231,6 +239,7 @@ export interface FileRoutesByTo {
   '/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
   '/pages': typeof AuthenticatedPagesIndexRoute
   '/websites': typeof AuthenticatedWebsitesIndexRoute
+  '/studio/$siteId/$pageId': typeof AuthenticatedStudioSiteIdPageIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -261,6 +270,7 @@ export interface FileRoutesById {
   '/_authenticated/websites/$siteId': typeof AuthenticatedWebsitesSiteIdRoute
   '/_authenticated/pages/': typeof AuthenticatedPagesIndexRoute
   '/_authenticated/websites/': typeof AuthenticatedWebsitesIndexRoute
+  '/_authenticated/studio/$siteId/$pageId': typeof AuthenticatedStudioSiteIdPageIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/websites/$siteId'
     | '/pages/'
     | '/websites/'
+    | '/studio/$siteId/$pageId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/sign-in'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/websites/$siteId'
     | '/pages'
     | '/websites'
+    | '/studio/$siteId/$pageId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -348,6 +360,7 @@ export interface FileRouteTypes {
     | '/_authenticated/websites/$siteId'
     | '/_authenticated/pages/'
     | '/_authenticated/websites/'
+    | '/_authenticated/studio/$siteId/$pageId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -549,6 +562,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedWebsitesSiteIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/studio/$siteId/$pageId': {
+      id: '/_authenticated/studio/$siteId/$pageId'
+      path: '/studio/$siteId/$pageId'
+      fullPath: '/studio/$siteId/$pageId'
+      preLoaderRoute: typeof AuthenticatedStudioSiteIdPageIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -575,6 +595,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedWebsitesSiteIdRoute: typeof AuthenticatedWebsitesSiteIdRoute
   AuthenticatedPagesIndexRoute: typeof AuthenticatedPagesIndexRoute
   AuthenticatedWebsitesIndexRoute: typeof AuthenticatedWebsitesIndexRoute
+  AuthenticatedStudioSiteIdPageIdRoute: typeof AuthenticatedStudioSiteIdPageIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -600,6 +621,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedWebsitesSiteIdRoute: AuthenticatedWebsitesSiteIdRoute,
   AuthenticatedPagesIndexRoute: AuthenticatedPagesIndexRoute,
   AuthenticatedWebsitesIndexRoute: AuthenticatedWebsitesIndexRoute,
+  AuthenticatedStudioSiteIdPageIdRoute: AuthenticatedStudioSiteIdPageIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

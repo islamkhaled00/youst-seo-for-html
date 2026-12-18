@@ -156,6 +156,13 @@ export type PageRecord = {
   slug: string | null
   version: number
   websiteId: string
+  /** The stored body, when the record carries one; the studio edits this draft. */
+  content?: string | null
+  keyphrase?: string | null
+  /** A write target modelled by a build that serves the body route (docs/STUDIO-CONTRACTS.md §1). */
+  target?: { kind?: string; file?: string; region?: string } | null
+  file?: string | null
+  region?: string | null
   modifiedAt: string | null
   analysisStale?: boolean
   analysis?: {
