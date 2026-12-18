@@ -10,7 +10,10 @@
  */
 import crypto from 'node:crypto';
 import { sendMail, link, smtpConfigured } from '../packages/rankmadar-auth/src/mailer.mjs';
-import { resolveMetadata } from '@rankmadar/store';
+import { resolveMetadata, hashContent } from '@rankmadar/store';
+// STUDIO-2: the only module that writes a page's body (region resolution, allowlist sanitiser,
+// atomic write, versioned backups). The route below decides WHO may; this module decides WHAT is safe.
+import * as publish from './publish.mjs';
 // Heading outline conversion: the stored `[{level, text}]` → the analyzer's `'## Title'` strings.
 import { headingLines, headingText } from '../packages/rankmadar-core/src/lib/headings.mjs';
 // Pure localisation hint (no assessment code): the editor's own wording for a check id.
@@ -25,6 +28,8 @@ import { describeInstallation as describeGithubInstallation } from '../packages/
 
 const SESSION_COOKIE = 'rm_sid';
 const SESSION_COOKIE_LEGACY = 'yse_sid';
+/** A page body is HTML, not an upload: 8 MB is generous and keeps a hostile payload bounded. */
+const CONTENT_BODY_LIMIT = 8 * 1024 * 1024;
 
 /** Who is acting? A session user, or the API key that authenticated the request. */
 const actorFor = (ctx) => (ctx.user ? ctx.user.id : (ctx.apiKey ? 'apikey:' + ctx.apiKey.id : null));
@@ -1243,6 +1248,309 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
       ? await store.rollbackTenant(orgIdsOf(ctx), rec.id, b.revisionId, { actor: actorFor(ctx) })
       : await store.rollback(rec.id, b.revisionId, { actor: actorFor(ctx) });
     return { record: r.record, revision: r.revision && r.revision.id };
+  });
+
+  /* ================= STUDIO-2: page body publishing =================
+   *
+   * `docs/STUDIO-CONTRACTS.md` §1. One route writes body content, and it writes exactly one marked
+   * region of one static HTML file — validated, sanitised, backed up and audited before it reports
+   * success. Everything that touches the disk is in `server/publish.mjs`; everything that decides
+   * WHO may touch it is here.
+   */
+
+  /** A page the caller's tenants can see. A cross-tenant id is 404, never 403. */
+  async function contentPage(ctx, pageId) {
+    const id = String(pageId || '');
+    if (!id) throw Object.assign(new Error('page not found'), { code: 'ENOTFOUND' });
+    const rec = tenantCapable()
+      ? await store.getTenant(orgIdsOf(ctx), id)
+      : (store.get(id) || store.byUrl(id));
+    if (!rec || !rec.id) throw Object.assign(new Error('page not found'), { code: 'ENOTFOUND' });
+    return rec;
+  }
+
+  /**
+   * Rule 8, in order: session (route permission) → role → tenant → site membership → page belongs to
+   * that site. `websiteScope` is the same check every other website route uses, so a role that is
+   * refused a metadata edit is refused a body write for the same reason — and cross-tenant ids stay
+   * invisible.
+   */
+  async function contentScope(ctx, pageId, permission) {
+    const page = await contentPage(ctx, pageId);
+    if (!page.websiteId) throw Object.assign(new Error('page not found'), { code: 'ENOTFOUND' });
+    const site = await api.websiteScope(ctx, page.websiteId, permission);
+    if (String(page.websiteId) !== String(site.id)) throw Object.assign(new Error('page not found'), { code: 'ENOTFOUND' });
+    const settings = (await store.settingsFor(page.websiteId, orgIdsOf(ctx))) || {};
+    return { page, site, settings };
+  }
+
+  /**
+   * Rule 8's CSRF clause, enforced in the handler as well as in the shared middleware: a cookie
+   * session must send its own per-session token in `x-csrf-token`. It is never read from the query
+   * string, so a link cannot carry it. An API key is a bearer credential the browser does not attach
+   * by itself, so there is no cross-site request to forge.
+   */
+  function contentCsrf(ctx) {
+    if (!ctx.session) return null;
+    const sent = String(ctx.req.headers['x-csrf-token'] || '');
+    if (!sent || sent !== ctx.session.csrf) {
+      return { status: 403, body: { error: { code: 'CSRF_FAILED', message: 'csrf token missing or wrong', requestId: ctx.requestId } } };
+    }
+    return null;
+  }
+
+  /** Rule 9: a page whose integration cannot be written by a file says 501 and names what to use. */
+  function notWritable(ctx, kind) {
+    const w = publish.writabilityOf(kind);
+    return {
+      status: 501,
+      body: {
+        written: false,
+        kind: w.kind,
+        mechanism: w.mechanism,
+        error: { code: 'ENotWritable', message: w.message, kind: w.kind, mechanism: w.mechanism, requestId: ctx.requestId },
+      },
+    };
+  }
+
+  /** Record the write in the store: one revision carrying the whole audit trail (rule 7). */
+  async function auditContent(ctx, page, audit, extra = {}) {
+    const patch = Object.assign({ id: page.id, websiteId: page.websiteId }, extra);
+    const opts = { actor: actorFor(ctx), source: audit.op || 'publish', op: audit.op || 'publish', revisionExtra: { publish: audit } };
+    const r = tenantCapable()
+      ? await store.putTenant(orgIdsOf(ctx), patch, opts)
+      : await store.put(patch, opts);
+    return (r && (r.revision && r.revision.id)) || (r && r.revisionId) || null;
+  }
+
+  add('GET', 'pages/:pageId/content', 'metadata.read', async (ctx, p) => {
+    const scope = await contentScope(ctx, p.pageId, 'metadata.read');
+    const { page, site, settings } = scope;
+    const kind = publish.integrationKindOf({ page, site, settings, target: { kind: ctx.url.searchParams.get('kind') || '' } });
+    if (!publish.writabilityOf(kind).writable) return notWritable(ctx, kind);
+
+    const wantedFile = String(ctx.url.searchParams.get('file') || page.file || '').trim();
+    const root = String((site && site.root) || api.config.siteDir || '').trim();
+    if (!root) return { status: 422, body: { error: { code: 'ENoSiteRoot', message: 'this website has no filesystem root registered', requestId: ctx.requestId } } };
+    if (!wantedFile) return { status: 422, body: { error: { code: 'EVALID', message: 'pass ?file=<path inside the website root>', requestId: ctx.requestId } } };
+
+    const resolved = publish.resolveTargetFile({ root, file: wantedFile });
+    if (!resolved.ok) {
+      const status = resolved.code === 'ETRAVERSAL' || resolved.code === 'ESYMLINK' || resolved.code === 'EABS' ? 403 : (resolved.code === 'ENOENT' ? 404 : 422);
+      return { status, body: { error: { code: resolved.code, message: resolved.reason, requestId: ctx.requestId } } };
+    }
+    const file = publish.readPageFile(resolved.abs);
+    const region = publish.resolveRegion(file.text, {
+      region: String(ctx.url.searchParams.get('region') || '').trim(),
+      selector: publish.configuredRegionOf({ site, settings }),
+    });
+    if (!region.ok) return { status: 422, body: { error: { code: region.code, message: region.reason, requestId: ctx.requestId } } };
+
+    ctx.res.setHeader('etag', '"' + file.revision + '"');
+    return {
+      pageId: page.id,
+      websiteId: page.websiteId,
+      file: resolved.rel,
+      region: region.name,
+      regionTag: region.tag,
+      regionSource: region.source,
+      revision: file.revision,
+      bytes: file.size,
+      html: region.inner,
+      writable: true,
+      kind: publish.writabilityOf(kind).kind,
+      time: { standard: 'ISO-8601', zone: 'UTC' },
+    };
+  });
+
+  add('POST', 'pages/:pageId/content', 'metadata.edit', async (ctx, p) => {
+    const csrf = contentCsrf(ctx);
+    if (csrf) return csrf;
+    const scope = await contentScope(ctx, p.pageId, 'metadata.edit');
+    const { page, site, settings } = scope;
+    const b = await body(ctx.req, CONTENT_BODY_LIMIT);
+
+    // Rule 9 first: a non-writable integration must not be told anything about a file.
+    const kind = publish.integrationKindOf({ target: b && b.target, page, site, settings });
+    if (!publish.writabilityOf(kind).writable) return notWritable(ctx, kind);
+
+    if (typeof b.html !== 'string') {
+      return { status: 422, body: { error: { code: 'EVALID', message: 'html must be a string (the region body)', requestId: ctx.requestId } } };
+    }
+
+    const target = (b && typeof b.target === 'object' && b.target) || {};
+    const root = String((site && site.root) || api.config.siteDir || '').trim();
+    if (!root) return { status: 422, body: { error: { code: 'ENoSiteRoot', message: 'this website has no filesystem root registered, so no page file can be written', requestId: ctx.requestId } } };
+    const file = String(target.file || page.file || '').trim();
+    if (!file) return { status: 422, body: { error: { code: 'EVALID', message: 'target.file is required (a path inside the website root)', requestId: ctx.requestId } } };
+    const resolved = publish.resolveTargetFile({ root, file });
+    if (!resolved.ok) {
+      const status = resolved.code === 'ETRAVERSAL' || resolved.code === 'ESYMLINK' || resolved.code === 'EABS' ? 403 : (resolved.code === 'ENOENT' ? 404 : 422);
+      return { status, body: { error: { code: resolved.code, message: resolved.reason, requestId: ctx.requestId } } };
+    }
+
+    const region = String(target.region || '').trim();
+    const selector = publish.configuredRegionOf({ site, settings });
+    const ifMatch = String(b.ifMatch || ctx.req.headers['if-match'] || '');
+    const at = new Date();
+
+    const result = publish.publishToFile({
+      file: resolved.abs, body: b.html, region, selector, ifMatch, at,
+      dryRun: b.publish === false,                       // validate without writing
+    });
+    if (!result.ok) {
+      const status = result.status || 422;
+      const payload = { error: { code: result.code, message: result.reason, requestId: ctx.requestId } };
+      if (result.currentRevision) {
+        payload.error.currentRevision = result.currentRevision;
+        payload.currentRevision = result.currentRevision;
+      }
+      return { status, body: payload };
+    }
+
+    const audit = {
+      op: b.publish === false ? 'publish-dry-run' : 'publish',
+      at: at.toISOString(),
+      actor: actorFor(ctx),
+      websiteId: page.websiteId,
+      pageId: page.id,
+      file: resolved.rel,
+      region: result.region,
+      regionTag: result.regionTag,
+      regionSource: result.regionSource,
+      bytesBefore: result.bytesBefore,
+      bytesAfter: result.bytesAfter,
+      regionBytesBefore: result.regionBytesBefore,
+      regionBytesAfter: result.regionBytesAfter,
+      previousRevision: result.previousRevision,
+      revision: result.revision,
+      backup: result.backup,
+      legacyBackup: result.legacyBackup || null,
+      ifMatch: publish.normaliseIfMatch(ifMatch),
+      requestId: ctx.requestId,
+    };
+
+    let revisionId = null;
+    let title = null;
+    if (result.written) {
+      const patch = { analysisStale: true, publish: audit };
+      if (typeof b.title === 'string' && b.title.trim() && b.title.trim() !== page.title) {
+        title = b.title.trim().slice(0, 500);
+        patch.title = title;
+      }
+      patch.contentHash = hashContent(publish.readPageFile(resolved.abs).text);
+      try {
+        revisionId = await auditContent(ctx, page, audit, patch);
+      } catch (e) {
+        // The file IS written. Saying otherwise would be a lie the UI would amplify, so report the
+        // write and the audit failure separately, with the backup that can undo it.
+        return {
+          status: 500,
+          body: {
+            written: true, audited: false, revision: result.revision, backup: result.backup,
+            region: result.region, error: { code: 'EAuditFailed', message: 'the file was written but the audit record could not be stored: ' + (e.code || e.message), requestId: ctx.requestId },
+          },
+        };
+      }
+    }
+
+    if (result.written) ctx.res.setHeader('etag', '"' + result.revision + '"');
+    return {
+      written: result.written,
+      dryRun: !!result.dryRun,
+      revision: result.revision,
+      previousRevision: result.previousRevision,
+      backup: result.backup,                              // rule 10: the name the UI must show
+      legacyBackup: result.legacyBackup || null,
+      region: result.region,
+      regionTag: result.regionTag,
+      regionSource: result.regionSource,
+      bytesBefore: result.bytesBefore,
+      bytesAfter: result.bytesAfter,
+      regionBytesBefore: result.regionBytesBefore,
+      regionBytesAfter: result.regionBytesAfter,
+      unchangedOutsideRegion: result.unchangedOutsideRegion,
+      removedBySanitiser: !!result.removedBySanitiser,
+      file: resolved.rel,
+      pageId: page.id,
+      websiteId: page.websiteId,
+      title,
+      revisionId,
+    };
+  });
+
+  add('POST', 'pages/:pageId/content/restore', 'metadata.edit', async (ctx, p) => {
+    const csrf = contentCsrf(ctx);
+    if (csrf) return csrf;
+    const { page, site, settings } = await contentScope(ctx, p.pageId, 'metadata.edit');
+    const b = await body(ctx.req, CONTENT_BODY_LIMIT);
+    const kind = publish.integrationKindOf({ target: b && b.target, page, site, settings });
+    if (!publish.writabilityOf(kind).writable) return notWritable(ctx, kind);
+
+    const target = (b && typeof b.target === 'object' && b.target) || {};
+    const root = String((site && site.root) || api.config.siteDir || '').trim();
+    if (!root) return { status: 422, body: { error: { code: 'ENoSiteRoot', message: 'this website has no filesystem root registered', requestId: ctx.requestId } } };
+    const file = String(target.file || page.file || '').trim();
+    if (!file) return { status: 422, body: { error: { code: 'EVALID', message: 'target.file is required', requestId: ctx.requestId } } };
+    const resolved = publish.resolveTargetFile({ root, file });
+    if (!resolved.ok) {
+      const status = resolved.code === 'ETRAVERSAL' || resolved.code === 'ESYMLINK' || resolved.code === 'EABS' ? 403 : (resolved.code === 'ENOENT' ? 404 : 422);
+      return { status, body: { error: { code: resolved.code, message: resolved.reason, requestId: ctx.requestId } } };
+    }
+
+    let backup = String(b.backup || '').trim();
+    let fromRevision = null;
+    if (!backup) {
+      const wanted = String(b.revision || '').trim();
+      if (!wanted) return { status: 422, body: { error: { code: 'EVALID', message: 'send {backup: "<name>"} or {revision: "<id>"}', requestId: ctx.requestId } } };
+      const rows = tenantCapable() ? await store.historyTenant(orgIdsOf(ctx), page.id) : store.history(page.id);
+      const rev = (rows || []).find((r) => r && (r.id === wanted || r.revisionId === wanted));
+      if (!rev) return { status: 404, body: { error: { code: 'ENOTFOUND', message: 'no such revision for this page', requestId: ctx.requestId } } };
+      backup = String((rev.publish && rev.publish.backup) || '').trim();
+      fromRevision = rev.id || rev.revisionId || wanted;
+      if (!backup) return { status: 422, body: { error: { code: 'EVALID', message: 'that revision recorded no file backup to restore', requestId: ctx.requestId } } };
+    }
+
+    const region = String(target.region || '').trim();
+    const at = new Date();
+    const restored = publish.restoreBackupToFile({ file: resolved.abs, backup, region, selector: publish.configuredRegionOf({ site, settings }), at });
+    if (!restored.ok) {
+      const status = restored.status || 422;
+      return { status, body: { error: { code: restored.code, message: restored.reason, requestId: ctx.requestId } } };
+    }
+
+    const audit = {
+      op: 'restore', at: at.toISOString(), actor: actorFor(ctx), websiteId: page.websiteId, pageId: page.id,
+      file: resolved.rel, region: restored.region, regionTag: restored.regionTag,
+      bytesBefore: restored.bytesBefore, bytesAfter: restored.bytesAfter,
+      previousRevision: restored.previousRevision, revision: restored.revision,
+      backup: restored.backup, versionedBackup: restored.versioned && restored.versioned.name,
+      fromRevision, requestId: ctx.requestId,
+    };
+    let revisionId = null;
+    try {
+      revisionId = await auditContent(ctx, page, audit, { publish: audit, analysisStale: true, contentHash: hashContent(publish.readPageFile(resolved.abs).text) });
+    } catch (e) {
+      return {
+        status: 500,
+        body: { restored: true, audited: false, revision: restored.revision, backup: restored.backup, error: { code: 'EAuditFailed', message: 'the file was restored but the audit record could not be stored: ' + (e.code || e.message), requestId: ctx.requestId } },
+      };
+    }
+    ctx.res.setHeader('etag', '"' + restored.revision + '"');
+    return {
+      restored: true,
+      revision: restored.revision,
+      previousRevision: restored.previousRevision,
+      backup: restored.backup,
+      versionedBackup: restored.versioned && restored.versioned.name,
+      region: restored.region,
+      bytesBefore: restored.bytesBefore,
+      bytesAfter: restored.bytesAfter,
+      file: resolved.rel,
+      pageId: page.id,
+      websiteId: page.websiteId,
+      revisionId,
+    };
   });
 
   /* ---- users / memberships (admin) ---- */

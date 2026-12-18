@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -353,6 +354,117 @@ await ok('26. multi-instance without PostgreSQL identity is refused by config', 
     RANKMADAR_STORAGE: 'postgres://u@h/db', RANKMADAR_MULTI_INSTANCE: '1', RANKMADAR_IDENTITY: 'json',
   });
   assert.ok(cfg.problems.some((p) => p.includes('RANKMADAR_IDENTITY=postgres')), cfg.problems.join(' | '));
+});
+
+/* ---------------- STUDIO-2: publishing body content ---------------- */
+let pubSite = '', pubPage = '', pubFile = '', pubOriginal = '';
+await ok('27. publishing body content: every refusal leaves the file untouched', async () => {
+  // Item 21 revoked the owner's session; every check below is an authenticated one. Item 19 also
+  // exhausted the per-IP login window on purpose, so it is cleared before signing in again.
+  srv.api.limiter.reset('login:127.0.0.1');
+  srv.api.limiter.reset('login:::1');
+  srv.api.limiter.reset('login:::ffff:127.0.0.1');
+  const relog = await loginRaw('owner@a.test', PASS);
+  assert.equal(relog.status, 200);
+  cookie = relog.cookie; ownerCsrf = relog.csrf;
+  const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rankmadar-m2-pub-'));
+  fs.mkdirSync(path.join(siteDir, 'shop'), { recursive: true });
+  pubOriginal = '<!doctype html>\r\n<html lang="ar"><head><title>متجر</title></head><body>\r\n<main data-rm-region="main">\r\n<p>قديم</p>\r\n</main>\r\n</body></html>\r\n';
+  pubFile = path.join(siteDir, 'shop', 'index.html');
+  fs.writeFileSync(pubFile, pubOriginal);
+  fs.writeFileSync(path.join(siteDir, 'bare.html'), '<html><body><p>no region</p></body></html>');
+
+  const site = await call('POST', 'websites', { csrf: ownerCsrf, body: { orgId: srv.identity.state.orgs[0].id, name: 'Pub', root: siteDir } });
+  assert.equal(site.status, 201);
+  pubSite = site.json.website.id;
+  await srv.store.put({ websiteId: pubSite, url: 'https://a.test/shop/', title: 'متجر', file: 'shop/index.html' });
+  pubPage = (await call('GET', 'websites/' + pubSite + '/pages')).json.rows[0].id;
+  const read = await call('GET', 'pages/' + pubPage + '/content?file=shop%2Findex.html');
+  assert.equal(read.status, 200);
+  const rev = read.json.revision;
+  const target = { kind: 'static-html', file: 'shop/index.html', region: 'main' };
+  const untouched = () => assert.equal(fs.readFileSync(pubFile, 'utf8'), pubOriginal, 'the file must be untouched');
+
+  // 1. no CSRF token
+  const noCsrf = await call('POST', 'pages/' + pubPage + '/content', { body: { html: '<p>x</p>', ifMatch: rev, target } });
+  assert.equal(noCsrf.status, 403);
+  assert.equal(noCsrf.json.error.code, 'CSRF_FAILED');
+  untouched();
+
+  // 2. stale ifMatch → 409 with the current revision
+  const conflict = await call('POST', 'pages/' + pubPage + '/content', { csrf: ownerCsrf, body: { html: '<p>x</p>', ifMatch: 'sha256:' + '0'.repeat(64), target } });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.json.error.code, 'EConflict');
+  assert.equal(conflict.json.currentRevision, rev);
+  untouched();
+
+  // 3. traversal out of the site root
+  const traversal = await call('POST', 'pages/' + pubPage + '/content', { csrf: ownerCsrf, body: { html: '<p>x</p>', ifMatch: rev, target: { file: '../../etc/passwd', region: 'main' } } });
+  assert.equal(traversal.status, 403);
+  untouched();
+
+  // 4. no region in the target file (the revision comes from the bytes: a GET would refuse first)
+  const barePath = path.join(siteDir, 'bare.html');
+  const bareBytes = fs.readFileSync(barePath);
+  const bareRev = 'sha256:' + crypto.createHash('sha256').update(bareBytes).digest('hex');
+  const bare = await call('POST', 'pages/' + pubPage + '/content', { csrf: ownerCsrf, body: { html: '<p>x</p>', ifMatch: bareRev, target: { file: 'bare.html', region: 'main' } } });
+  assert.equal(bare.status, 422);
+  assert.equal(bare.json.error.code, 'ENoRegionWritable');
+  assert.deepEqual(fs.readFileSync(barePath), bareBytes, 'a file with no region is not rewritten');
+  untouched();
+
+  // 5. a non-writable integration says so, and does not claim publication
+  for (const kind of ['nextjs', 'ssr', 'ssg', 'cms']) {
+    const nw = await call('POST', 'pages/' + pubPage + '/content', { csrf: ownerCsrf, body: { html: '<p>x</p>', ifMatch: rev, target: { kind, file: 'shop/index.html', region: 'main' } } });
+    assert.equal(nw.status, 501, kind);
+    assert.equal(nw.json.error.code, 'ENotWritable');
+    assert.ok(nw.json.mechanism, kind + ' needs a mechanism');
+    assert.equal(nw.json.written, false);
+  }
+  untouched();
+
+  // 6. a read-only role
+  const saved = cookie; cookie = viewerCookie;
+  const viewer = await call('POST', 'pages/' + pubPage + '/content', { csrf: viewerCsrf, body: { html: '<p>x</p>', ifMatch: rev, target } });
+  assert.equal(viewer.status, 403);
+  cookie = saved;
+  untouched();
+
+  // 7. another tenant cannot even see the page id
+  cookie = tenantBCookie;
+  const cross = await call('POST', 'pages/' + pubPage + '/content', { csrf: tenantBCsrf, body: { html: '<p>x</p>', ifMatch: rev, target } });
+  assert.equal(cross.status, 404);
+  cookie = saved;
+  untouched();
+});
+
+await ok('28. publishing body content: the honest write is region-only, audited and restorable', async () => {
+  const read = await call('GET', 'pages/' + pubPage + '/content?file=shop%2Findex.html');
+  const w = await call('POST', 'pages/' + pubPage + '/content', {
+    csrf: ownerCsrf,
+    body: { html: '<p>جديد</p>', ifMatch: read.json.revision, target: { kind: 'static-html', file: 'shop/index.html', region: 'main' }, publish: true },
+  });
+  assert.equal(w.status, 200, JSON.stringify(w.json));
+  assert.equal(w.json.written, true);
+  assert.equal(w.json.region, 'main');
+  assert.equal(w.json.unchangedOutsideRegion, true);
+  assert.match(w.json.backup, /^\.bak\/[a-f0-9]{64}-/);
+  // the only changed bytes are inside the region: everything outside is identical
+  const rewritten = pubOriginal.replace(/<main data-rm-region="main">[\s\S]*?<\/main>/, '<main data-rm-region="main"><p>جديد</p></main>');
+  assert.equal(fs.readFileSync(pubFile, 'utf8'), rewritten);
+
+  const hist = await call('GET', 'websites/' + pubSite + '/pages/' + pubPage + '/revisions');
+  const rev = hist.json.rows.find((r) => r.id === w.json.revisionId);
+  assert.ok(rev, 'the publish is a revision');
+  assert.equal(rev.op, 'publish');
+  assert.equal(rev.publish.file, 'shop/index.html');
+  assert.equal(rev.publish.region, 'main');
+  assert.ok(rev.publish.actor);
+  assert.ok(rev.publish.backup);
+
+  const back = await call('POST', 'pages/' + pubPage + '/content/restore', { csrf: ownerCsrf, body: { backup: w.json.backup, target: { file: 'shop/index.html', region: 'main' } } });
+  assert.equal(back.status, 200, JSON.stringify(back.json));
+  assert.equal(fs.readFileSync(pubFile, 'utf8'), pubOriginal);
 });
 
 await new Promise((resolve) => srv.server.close(resolve));

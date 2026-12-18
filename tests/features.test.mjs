@@ -122,6 +122,38 @@ await ok('api/redirects: add a rule, reject a duplicate, refuse a loop, keep a .
   assert.equal(loop.status, 422, 'a redirect loop must be refused');
 });
 
+await ok('api/save: the body is sanitised, region-only, and keeps a versioned backup', async () => {
+  const file = path.join(site, 'factories/two/index.html');
+  const before = fs.readFileSync(file, 'utf8');
+  const r = await post('save', {
+    path: '/factories/two/',
+    body: '<h1>عنوان محدّث</h1><p onclick="steal()">نص</p><script>alert(1)</script><img src="/img/b.jpg" alt="صورة" onerror="x()">',
+  });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.written, true, JSON.stringify(j));
+  assert.equal(j.region, 'main');
+  const after = fs.readFileSync(file, 'utf8');
+  const head = (s) => s.slice(0, s.indexOf('<main>') + 6);
+  const tail = (s) => s.slice(s.indexOf('</main>'));
+  assert.equal(head(after), head(before), 'the head/prefix is byte-identical');
+  assert.equal(tail(after), tail(before), 'everything after the region is byte-identical');
+  const inner = after.slice(after.indexOf('<main>') + 6, after.indexOf('</main>'));
+  assert.ok(inner.includes('<h1>عنوان محدّث</h1>'));
+  assert.ok(inner.includes('<img src="/img/b.jpg" alt="صورة">'));
+  for (const bad of ['<script', 'onclick', 'onerror', 'javascript:']) {
+    assert.equal(inner.includes(bad), false, 'the written region must not contain ' + bad);
+  }
+  // the legacy sibling and the versioned copy both hold exactly the replaced bytes
+  assert.equal(fs.readFileSync(file + '.bak', 'utf8'), before);
+  const dir = path.join(site, 'factories/two', '.bak');
+  const names = fs.readdirSync(dir);
+  assert.equal(names.length, 1, 'one versioned backup: ' + names.join(','));
+  assert.match(names[0], /^[a-f0-9]{64}-[0-9TZ.-]+\.html$/);
+  assert.equal(fs.readFileSync(path.join(dir, names[0]), 'utf8'), before);
+  assert.equal(j.versioned, '.bak/' + names[0]);
+});
+
 await ok('api/link-suggest: same-section candidates with anchors', async () => {
   const r = await (await fetch(base + 'api/link-suggest?path=/factories/one/')).json();
   const urls = r.suggestions.map((x) => x.url);

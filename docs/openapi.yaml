@@ -159,6 +159,28 @@ paths:
         - { name: websiteId, in: path, required: true, schema: { type: string } }
         - { name: pageId, in: path, required: true, schema: { type: string } }
       responses: { '200': { description: updated }, '403': { description: forbidden }, '409': { description: conflict } }
+  /pages/{pageId}/content:
+    get:
+      summary: the current content of the writable region + the file revision (ETag) — STUDIO-2
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+        - { name: file, in: query, required: false, schema: { type: string } }
+        - { name: region, in: query, required: false, schema: { type: string } }
+      responses: { '200': { description: ok }, '403': { description: forbidden or a path outside the site root }, '404': { description: unknown page or file }, '422': { description: 'ENoRegionWritable when no region can be identified' }, '501': { description: 'ENotWritable with a mechanism for nextjs/ssr/ssg/cms' } }
+    post:
+      summary: write ONE marked region of one static HTML file (sanitised, validated, atomic, versioned, audited) — STUDIO-2
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: 'written, revision, backup, region, bytesBefore, bytesAfter, unchangedOutsideRegion' }, '403': { description: forbidden, CSRF failed, or a path/symlink outside the site root }, '404': { description: unknown page or file }, '409': { description: 'EConflict — ifMatch is not the current revision' }, '422': { description: 'ENoRegionWritable / EVALID — nothing was written' }, '428': { description: 'EPreconditionRequired — ifMatch missing' }, '501': { description: 'ENotWritable with a mechanism for nextjs/ssr/ssg/cms' } }
+  /pages/{pageId}/content/restore:
+    post:
+      summary: restore a versioned backup or a recorded publish revision, atomically and audited — STUDIO-2
+      security: [{ sessionCookie: [] }, { apiKey: [] }]
+      parameters:
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: restored, revision, backup }, '403': { description: forbidden }, '404': { description: unknown page, file or revision }, '422': { description: 'EVALID — no backup name and no revision given' }, '501': { description: 'ENotWritable' } }
   /websites/{websiteId}/technical:
     get:
       summary: one technical row per stored page (hreflang, canonical, robots, JSON-LD, title/meta lengths, stored analysis ids) — read-only adapter

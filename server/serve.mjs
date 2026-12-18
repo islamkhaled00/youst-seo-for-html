@@ -31,6 +31,10 @@ const arText = require('../engine/ar.js');
 const { regionMetrics } = await import('../lib/content-region.mjs');
 const { measurePage } = await import('../lib/render-text.mjs');
 const { loadMap } = await import('../lib/map.mjs');
+// STUDIO-2: the write path below is shared with the contract route — one atomic writer, one backup
+// layout, one allowlist sanitiser. `server/serve.mjs` is the overlay's legacy save; it must not have
+// a second, weaker implementation of the same three rules.
+const publish = await import('./publish.mjs');
 const { loadWidths, widthOf, verdict } = await import('../lib/title-width.mjs');
 
 const args = process.argv.slice(2);
@@ -112,18 +116,25 @@ export function findRegion(html) {
 }
 
 /**
- * Every write keeps a `.bak` holding exactly the bytes it replaced. The copy is refreshed on each
- * write rather than made once: a `.bak` left behind by an earlier edit is not the file this save
- * replaced, and "restore the original" would then silently revert the page to a version this write
- * never touched.
+ * Every write keeps a `.bak` holding exactly the bytes it replaced — and a versioned copy under
+ * `.bak/<sha256>-<iso>.html` so the second write cannot destroy the first one's original. The write
+ * itself is the shared atomic one (`server/publish.mjs`): temp file, fsync, rename.
+ *
+ * The `.bak` is refreshed on each write rather than made once: a `.bak` left behind by an earlier
+ * edit is not the file this save replaced, and "restore the original" would then silently revert the
+ * page to a version this write never touched.
  */
 function writeWithBackup(file, content) {
-  const bak = file + '.bak';
-  fs.copyFileSync(file, bak);
-  const tmp = file + '.rankmadar-tmp';
-  fs.writeFileSync(tmp, content);
-  fs.renameSync(tmp, file);
+  const before = fs.readFileSync(file);
+  let versioned = null;
+  try {
+    versioned = publish.writeVersionedBackup(file, before);       // .bak/<sha>-<iso>.html + <file>.bak
+  } catch {
+    fs.copyFileSync(file, file + '.bak');                          // never lose the legacy copy
+  }
+  publish.writeFileAtomic(file, content);
   logChange({ file: path.relative(SITE, file).split(path.sep).join('/'), action: 'write', bytes: Buffer.byteLength(content, 'utf8') });
+  return versioned;
 }
 
 /* ---- change log: who changed what, when (last 500) ---- */
@@ -613,14 +624,22 @@ async function api(req, res, url) {
       const original = fs.readFileSync(file, 'utf8');
       let html = original;
       const changes = [];
+      let writeRegion = null;
 
       // 1) body first (offsets are computed on the untouched file), then head tags
       if (typeof data.body === 'string') {
-        const region = findRegion(html);
-        if (!region) return json(res, 422, { error: 'no editable region (article/main/body)' });
-        if (html.slice(region.start, region.end) !== data.body) {
-          html = html.slice(0, region.start) + data.body + html.slice(region.end);
-          changes.push('body:' + region.tag);
+        // The explicit marker wins; the legacy article/main element is the fallback this overlay has
+        // always used. The body is sanitised through the shared allowlist before it can reach disk.
+        const marked = publish.resolveRegion(html, { region: String(data.region || ''), selector: '' });
+        const region = marked.ok
+          ? { tag: marked.tag, start: marked.contentStart, end: marked.contentEnd, name: marked.name }
+          : (() => { const legacy = findRegion(html); return legacy ? Object.assign(legacy, { name: legacy.tag }) : null; })();
+        if (!region) return json(res, 422, { error: 'no editable region (data-rm-region, or one article/main element)' });
+        const body = publish.sanitizeRegionHtml(data.body);
+        if (html.slice(region.start, region.end) !== body) {
+          html = html.slice(0, region.start) + body + html.slice(region.end);
+          changes.push('body:' + (region.name || region.tag));
+          writeRegion = region.name || region.tag;
         }
       }
       if (data.fields && typeof data.fields === 'object') {
@@ -642,8 +661,8 @@ async function api(req, res, url) {
         if (JSON.stringify(readSeoAll()[urlKeyOf(file)] || null) !== before) changes.push('keyphrase');
       }
       if (html === original) return json(res, 200, { written: false, changes });
-      writeWithBackup(file, html);
-      return json(res, 200, { written: true, changes, backup: path.basename(file) + '.bak' });
+      const versioned = writeWithBackup(file, html);
+      return json(res, 200, { written: true, changes, region: writeRegion, backup: path.basename(file) + '.bak', versioned: versioned && versioned.name });
     }
 
     if (route === 'api/site') {
@@ -680,9 +699,14 @@ async function api(req, res, url) {
       const rel = String(data.file || '');
       const file = path.join(SITE, rel);
       if (!file.startsWith(SITE) || !fs.existsSync(file + '.bak')) return json(res, 404, { error: 'لا توجد نسخة أصلية لهذا الملف' });
-      fs.copyFileSync(file + '.bak', file);
-      logChange({ file: rel, action: 'rollback' });
-      return json(res, 200, { ok: true, file: rel });
+      // Version what is being replaced before putting the old bytes back: a rollback is itself
+      // reversible, and it lands atomically (temp + fsync + rename). The bytes to restore are read
+      // FIRST: the versioned backup refreshes `.bak` to the current content.
+      const restoring = fs.readFileSync(file + '.bak');
+      const versioned = publish.writeVersionedBackup(file, fs.readFileSync(file));
+      publish.writeFileAtomic(file, restoring);
+      logChange({ file: rel, action: 'rollback', versioned: versioned && versioned.name });
+      return json(res, 200, { ok: true, file: rel, versioned: versioned && versioned.name });
     }
 
     if (route === 'api/bulk-plan' || route === 'api/bulk-apply') {
@@ -693,8 +717,10 @@ async function api(req, res, url) {
     if (route === 'api/restore') {
       const file = pageFileFor(data.path || '/');
       if (!file || !fs.existsSync(file + '.bak')) return json(res, 404, { error: 'no backup' });
-      fs.copyFileSync(file + '.bak', file);
-      return json(res, 200, { restored: true });
+      const restoring = fs.readFileSync(file + '.bak');
+      const versioned = publish.writeVersionedBackup(file, fs.readFileSync(file));
+      publish.writeFileAtomic(file, restoring);
+      return json(res, 200, { restored: true, versioned: versioned && versioned.name });
     }
 
     if (route === 'api/upload') {
