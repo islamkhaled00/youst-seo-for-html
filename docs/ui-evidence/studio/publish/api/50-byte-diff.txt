@@ -1,0 +1,12 @@
+pre-region original        : c253c4c13bd84b14687f1df00c9fd7b00f205d96f37dedf88ce3851df623ff56  2850 bytes
+pre-publish (region-marked): 439cbf0af5a09850f9690fc2d019fc350ef2370a8e77984ccf470fbc846db7bf  2872 bytes
+published                  : 2b263f7d46786af375821624885a1f37b892fb860a695e84fb12d18c2ff9be53  1913 bytes
+bytes outside region before: 1027   after: 1027   (identical set: True)
+sha256 of outside bytes    : 14fd8b41575efae5a8c868660c902812e076642f9641ade48302965948407409  ==  14fd8b41575efae5a8c868660c902812e076642f9641ade48302965948407409  -> True
+prefix outside region identical: True  (917 bytes)
+suffix outside region identical: True  (110 bytes)
+region bytes before -> after    : 1845 -> 886
+region == GET .../content html  : True
+region == body that was POSTed  : True
+outside-region diff vs original : 0 byte(s) beyond the inserted data-rm-region attribute (True)
+VERDICT: PASS — supported changes present, every byte outside <article data-rm-region="main"> identical

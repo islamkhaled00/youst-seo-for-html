@@ -1,0 +1,12 @@
+HTTP/1.1 409 Conflict
+x-request-id: 2def0060-a070-4176-8557-28892a639e83
+x-content-type-options: nosniff
+referrer-policy: no-referrer
+cache-control: no-store
+content-security-policy: default-src 'none'; frame-ancestors 'none'
+content-type: application/json; charset=utf-8
+Date: Fri, 18 Dec 2026 13:39:55 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Content-Length: 319
+

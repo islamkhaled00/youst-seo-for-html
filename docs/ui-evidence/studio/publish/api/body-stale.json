@@ -1,0 +1,1 @@
+{"html": "<h1>This must never be written</h1><p>stale ifMatch probe</p>", "ifMatch": "sha256:439cbf0af5a09850f9690fc2d019fc350ef2370a8e77984ccf470fbc846db7bf", "target": {"file": "products/index.html"}}

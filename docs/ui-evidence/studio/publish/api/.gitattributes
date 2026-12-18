@@ -1,0 +1,3 @@
+# Byte snapshots from the STUDIO-4b run: they must round-trip through git unchanged, or the sha256
+# values recorded in docs/STUDIO-PUBLISH-E2E.md stop matching the files next to this one.
+*.html -text

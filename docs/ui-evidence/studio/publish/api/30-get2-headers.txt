@@ -1,0 +1,13 @@
+HTTP/1.1 200 OK
+x-request-id: 7a5394bb-d85c-40fc-9245-bf0916644c46
+x-content-type-options: nosniff
+referrer-policy: no-referrer
+cache-control: no-store
+content-security-policy: default-src 'none'; frame-ancestors 'none'
+etag: "sha256:2b263f7d46786af375821624885a1f37b892fb860a695e84fb12d18c2ff9be53"
+content-type: application/json; charset=utf-8
+Date: Fri, 18 Dec 2026 12:58:16 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Content-Length: 1259
+
