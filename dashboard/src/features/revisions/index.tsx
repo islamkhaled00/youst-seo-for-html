@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { ChevronDown, FileCode2 } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { useSiteContext } from '@/context/site-provider'
 import { usePageRevisions, useSiteDetail } from '@/hooks/use-api'
@@ -10,12 +11,22 @@ import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/components/states'
  * Revisions. The server reports a window summary per website (`GET /api/admin/sites/:id`) and a
  * row list per page (`GET /api/v1/websites/:id/pages/:pid/revisions`); both are shown as they
  * arrive. When a page id is in the URL, that page's rows are listed.
+ *
+ * The empty message used to appear twice in the same viewport: once as the section heading, again
+ * as the panel inside it, with no way forward. It now appears once, with one action that takes the
+ * reader to a page — and the heading is only rendered when there is a page whose revisions are
+ * being listed.
+ *
+ * Endpoint paths and raw identifiers are not part of reading this screen, so they live in a native
+ * `<details>` disclosure that is closed by default: no state, no query, nothing to load. What
+ * remains on the surface is the server's own counts and the rows.
  */
 export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pageId: string | null }) {
   const { lang, t } = useI18n()
   const { site } = useSiteContext()
   const detail = useSiteDetail(siteId)
   const pageRevisions = usePageRevisions(siteId, pageId)
+  const rows = pageRevisions.data?.rows || []
 
   return (
     <div className='grid gap-5'>
@@ -36,7 +47,7 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
       ) : detail.isLoading ? (
         <LoadingPanel rows={3} />
       ) : detail.data ? (
-        <section className='grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3'>
+        <section className='grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-3' data-testid='revisions-summary'>
           <div>
             <p className='text-xs text-muted-foreground'>{t('common.updated')}</p>
             <p className='text-lg font-semibold tabular-nums'>
@@ -62,12 +73,27 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
         </section>
       ) : null}
 
-      <section className='overflow-hidden rounded-xl border bg-card'>
-        <header className='flex items-center justify-between border-b px-4 py-3'>
-          <h2 className='text-sm font-semibold'>
-            {pageId ? t('rev.pageRevisions') : t('rev.none')}
-          </h2>
-          {pageId ? (
+      {!siteId ? null : !pageId ? (
+        <div data-testid='revisions-empty'>
+          <EmptyPanel
+            title={t('rev.none')}
+            body={t('rev.noneBody')}
+            action={
+              <Link
+                to='/pages'
+                search={{ site: siteId || undefined }}
+                className='inline-flex items-center rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-accent'
+                data-testid='revisions-empty-action'
+              >
+                {t('rev.emptyAction')}
+              </Link>
+            }
+          />
+        </div>
+      ) : (
+        <section className='overflow-hidden rounded-xl border bg-card'>
+          <header className='flex items-center justify-between border-b px-4 py-3'>
+            <h2 className='text-sm font-semibold'>{t('rev.pageRevisions')}</h2>
             <Link
               to='/pages/$pageId'
               params={{ pageId }}
@@ -76,53 +102,80 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
             >
               {t('nav.pages')}
             </Link>
-          ) : null}
-        </header>
-        {!pageId ? (
-          <EmptyPanel title={t('rev.none')} body={t('rev.noneBody')} />
-        ) : pageRevisions.error ? (
-          <div className='p-4'>
-            <ErrorPanel error={pageRevisions.error} onRetry={() => void pageRevisions.refetch()} />
-          </div>
-        ) : pageRevisions.isLoading ? (
-          <div className='p-4'>
-            <LoadingPanel rows={3} />
-          </div>
-        ) : (pageRevisions.data?.rows || []).length === 0 ? (
-          <EmptyPanel title={t('rev.none')} body={t('rev.noneBody')} />
-        ) : (
-          <div className='overflow-x-auto'>
-            <table className='w-full min-w-[560px] text-sm'>
-              <thead className='bg-muted/40 text-xs text-muted-foreground'>
-                <tr>
-                  <th className='px-4 py-2 text-start font-medium'>{t('common.id')}</th>
-                  <th className='px-4 py-2 text-start font-medium'>{t('rev.at')}</th>
-                  <th className='px-4 py-2 text-start font-medium'>{t('rev.version')}</th>
-                  <th className='px-4 py-2 text-start font-medium'>{t('rev.actor')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(pageRevisions.data?.rows || []).map((row, index) => (
-                  <tr key={String(row.id || index)} className='border-t'>
-                    <td className='px-4 py-2 font-mono text-xs'>
-                      <bdi dir='ltr'>{String(row.id || '—')}</bdi>
-                    </td>
-                    <td className='whitespace-nowrap px-4 py-2 text-xs text-muted-foreground'>
-                      {row.at ? formatDateTime(row.at, lang) : '—'}
-                    </td>
-                    <td className='px-4 py-2 tabular-nums'>
-                      {row.fromVersion ?? '—'} → {row.toVersion ?? '—'}
-                    </td>
-                    <td className='max-w-40 truncate px-4 py-2 text-xs'>
-                      <bdi dir='ltr'>{String(row.actor || '—')}</bdi>
-                    </td>
+          </header>
+          {pageRevisions.error ? (
+            <div className='p-4'>
+              <ErrorPanel error={pageRevisions.error} onRetry={() => void pageRevisions.refetch()} />
+            </div>
+          ) : pageRevisions.isLoading ? (
+            <div className='p-4'>
+              <LoadingPanel rows={3} />
+            </div>
+          ) : rows.length === 0 ? (
+            <EmptyPanel title={t('rev.none')} body={t('rev.noneBody')} />
+          ) : (
+            <div className='overflow-x-auto'>
+              <table className='w-full min-w-[560px] text-sm'>
+                <thead className='bg-muted/40 text-xs text-muted-foreground'>
+                  <tr>
+                    <th className='px-4 py-2 text-start font-medium'>{t('common.id')}</th>
+                    <th className='px-4 py-2 text-start font-medium'>{t('rev.at')}</th>
+                    <th className='px-4 py-2 text-start font-medium'>{t('rev.version')}</th>
+                    <th className='px-4 py-2 text-start font-medium'>{t('rev.actor')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {rows.map((row, index) => (
+                    <tr key={String(row.id || index)} className='border-t'>
+                      <td className='px-4 py-2 font-mono text-xs'>
+                        <bdi dir='ltr'>{String(row.id || '—')}</bdi>
+                      </td>
+                      <td className='whitespace-nowrap px-4 py-2 text-xs text-muted-foreground'>
+                        {row.at ? formatDateTime(row.at, lang) : '—'}
+                      </td>
+                      <td className='px-4 py-2 tabular-nums'>
+                        {row.fromVersion ?? '—'} → {row.toVersion ?? '—'}
+                      </td>
+                      <td className='max-w-40 truncate px-4 py-2 text-xs'>
+                        <bdi dir='ltr'>{String(row.actor || '—')}</bdi>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      <details className='rounded-xl border bg-card/60' data-testid='revisions-diagnostics'>
+        <summary className='flex cursor-pointer items-center gap-2 px-4 py-3 text-xs font-medium text-muted-foreground'>
+          <FileCode2 className='size-3.5' aria-hidden='true' />
+          {t('rev.diagnostics')}
+          <ChevronDown className='ms-auto size-3.5' aria-hidden='true' />
+        </summary>
+        <div className='grid gap-2 border-t px-4 py-3 text-[11px] text-muted-foreground'>
+          <p>{t('rev.diagBody')}</p>
+          <dl className='grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3'>
+            <dt className='font-medium'>{t('rev.page')}</dt>
+            <dd className='font-mono'>
+              <bdi dir='ltr'>{pageId || '—'}</bdi>
+            </dd>
+            <dt className='font-medium'>GET</dt>
+            <dd className='font-mono'>
+              <bdi dir='ltr'>/api/v1/websites/{siteId || ':id'}/pages/{pageId || ':pageId'}/revisions</bdi>
+            </dd>
+            <dt className='font-medium'>GET</dt>
+            <dd className='font-mono'>
+              <bdi dir='ltr'>/api/admin/sites/{siteId || ':id'}</bdi>
+            </dd>
+            <dt className='font-medium'>{t('common.rows')}</dt>
+            <dd className='font-mono'>
+              <bdi dir='ltr'>{String(rows.length)}</bdi>
+            </dd>
+          </dl>
+        </div>
+      </details>
     </div>
   )
 }

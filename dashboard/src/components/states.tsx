@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AlertTriangle, Inbox, Loader2, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { toApiFailure, type ApiFailure } from '@/lib/api'
@@ -62,13 +63,22 @@ export function ErrorPanel({
   )
 }
 
-export function EmptyPanel({ title, body }: { title: string; body?: string }) {
+export function EmptyPanel({
+  title,
+  body,
+  action,
+}: {
+  title: string
+  body?: string
+  action?: ReactNode
+}) {
   return (
     <Card>
       <CardContent className='flex flex-col items-center gap-2 py-10 text-center'>
         <Inbox className='size-6 text-muted-foreground' aria-hidden='true' />
         <p className='font-medium'>{title}</p>
         {body ? <p className='max-w-md text-sm text-muted-foreground'>{body}</p> : null}
+        {action ? <div className='mt-2'>{action}</div> : null}
       </CardContent>
     </Card>
   )
