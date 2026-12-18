@@ -17,7 +17,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useBlocker } from '@tanstack/react-router'
 import type { JSONContent } from '@tiptap/core'
 import type { Editor } from '@tiptap/react'
-import { ArrowLeft, Eye, EyeOff, Maximize2, Minimize2, Save } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, Maximize2, Minimize2, Monitor, Save } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { usePage } from '@/hooks/use-api'
 import { qk } from '@/hooks/use-api'
@@ -66,6 +66,7 @@ import {
   useTransientHighlight,
 } from './inspector'
 import { PublishDialog, PublishResultView, publishFailure, type PublishState } from './publish'
+import { buildPreviewDocument, StudioPreviewDialog, usePagePreview } from './preview'
 
 const WIDTH_KEY = 'rm.studio.inspectorWidth'
 
@@ -96,9 +97,13 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
   // The FILE's revision and body, fetched from GET …/content. ifMatch compares against this,
   // not the record's "v7", and the editor must be seeded from it or a publish flattens the body.
+  // The route requires ?file and ?region — the same target the publish call sends — so the read,
+  // the editor and the publish agree on one file.
+  const target = useMemo(() => targetOf(record), [record])
   const [fileRevision, setFileRevision] = useState<string | null>(null)
   const [fileHtml, setFileHtml] = useState<string | null>(null)
   const [fileError, setFileError] = useState<string | null>(null)
+  const [contentSettled, setContentSettled] = useState(false)
   const storedHtml = useMemo(
     () => (fileHtml !== null ? fileHtml : toEditorContent(record.content)),
     [fileHtml, record.content]
@@ -118,7 +123,7 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
   const [version, setVersion] = useState<number>(record.version)
   useEffect(() => {
     let live = true
-    readContent(pageId)
+    readContent(pageId, { file: target.target.file, region: target.target.region })
       .then((snapshot) => {
         if (!live) return
         if (snapshot.revision) setFileRevision(snapshot.revision)
@@ -130,10 +135,13 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
         const failure = toApiFailure(error)
         setFileError(failure.code || failure.message || 'unknown')
       })
+      .finally(() => {
+        if (live) setContentSettled(true)
+      })
     return () => {
       live = false
     }
-  }, [pageId])
+  }, [pageId, target])
 
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
   const [analysisState, setAnalysisState] = useState<'idle' | 'running' | 'ready' | 'error'>('idle')
@@ -168,13 +176,18 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
   useSetBreadcrumbTail([{ label: tt('st.title') }], [tt('st.title'), record.title, pageId])
 
-  // One baseline for the draft: the JSON the editor loaded with. Comparing HTML strings would
-  // report a difference for two serialisations of the same document.
+  // One hydration for the draft. The editor is created from the record's text as a placeholder, so
+  // it must adopt the file's marked region exactly once — after that GET settled — and the baseline
+  // must be taken from that same document, or every later comparison invents a change.
+  const hydrated = useRef(false)
   useEffect(() => {
-    if (!editor) return
-    setDraft({ json: editor.getJSON(), html: editor.getHTML() })
-    setBaseline((prev) => prev ?? JSON.stringify(editor.getJSON()))
-  }, [editor])
+    if (!editor || !contentSettled || hydrated.current) return
+    hydrated.current = true
+    editor.commands.setContent(fileHtml !== null ? fileHtml : toEditorContent(record.content), { emitUpdate: false })
+    const json = editor.getJSON()
+    setDraft({ json, html: editor.getHTML() })
+    setBaseline(JSON.stringify(json))
+  }, [editor, contentSettled, fileHtml, record.content])
 
   // The shell hides the navigation while focus mode is on; leaving the screen must restore it.
   useEffect(() => () => useStudioFocus.getState().disable(), [])
@@ -281,10 +294,10 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
   const autoRan = useRef(false)
   useEffect(() => {
-    if (!editor || autoRan.current) return
+    if (!editor || !contentSettled || autoRan.current) return
     autoRan.current = true
     void analyse()
-  }, [editor, analyse])
+  }, [editor, contentSettled, analyse])
 
   const saveMeta = useCallback(async () => {
     setMetaSaving(true)
@@ -307,8 +320,6 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
       setMetaSaving(false)
     }
   }, [meta, pageId, queryClient, siteId])
-
-  const target = useMemo(() => targetOf(record), [record])
 
   const publish = useCallback(async () => {
     if (!editor) return
@@ -342,7 +353,7 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
     } catch (error) {
       setPublishState({ state: 'error', failure: publishFailure(error) })
     }
-  }, [editor, pageId, queryClient, siteId, target])
+  }, [editor, pageId, queryClient, siteId, target, fileRevision, fileError])
 
   const jump = useCallback(
     (finding: Finding) => {
@@ -390,6 +401,44 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
     [analyse, analysis, editor]
   )
 
+  // ---- page preview -------------------------------------------------------------------------
+  // Opening only snapshots the ProseMirror selection and builds a document from the draft; the
+  // editor document is never mutated. Closing restores the exact range, so the author lands on the
+  // caret they left, not on the top of the page.
+  const previewSelection = useRef<{ from: number; to: number } | null>(null)
+  const buildPagePreview = useCallback(
+    () =>
+      buildPreviewDocument({
+        draftHtml: draft.html,
+        record,
+        site: site ? { id: site.id, name: site.name, baseUrl: site.baseUrl } : null,
+        lang: lang === 'ar' ? 'ar' : 'en',
+        dir: dir === 'rtl' ? 'rtl' : 'ltr',
+      }),
+    [draft.html, record, site, lang, dir]
+  )
+  const pagePreview = usePagePreview(buildPagePreview)
+  const openPagePreview = useCallback(() => {
+    if (!editor) return
+    previewSelection.current = { from: editor.state.selection.from, to: editor.state.selection.to }
+    pagePreview.show()
+  }, [editor, pagePreview])
+  const closePagePreview = useCallback(() => pagePreview.hide(), [pagePreview])
+  const restorePreviewSelection = useCallback(
+    (event?: Event) => {
+      event?.preventDefault()
+      const saved = previewSelection.current
+      if (!editor || !saved) return
+      const max = editor.state.doc.content.size
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from: Math.min(saved.from, max), to: Math.min(saved.to, max) })
+        .run()
+    },
+    [editor]
+  )
+
   const saveState = draftDirty ? 'dirty' : metaDirty ? 'dirty' : metaSavedAt ? 'saved' : 'idle'
   const published = publishState.state === 'done' ? publishState.result : null
 
@@ -430,6 +479,18 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
         ) : null}
 
         <div className='ms-auto flex items-center gap-1'>
+          <Button
+            size='sm'
+            variant='ghost'
+            className='h-8 gap-1 px-1.5'
+            onClick={openPagePreview}
+            disabled={!editor || baseline === null}
+            aria-label={tt('st.preview.page')}
+            data-testid='studio-preview-open'
+          >
+            <Monitor className='size-4' aria-hidden='true' />
+            <span className='hidden text-xs lg:inline'>{tt('st.preview.page')}</span>
+          </Button>
           {focus.active ? null : (
             <Button
               size='sm'
@@ -478,7 +539,7 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
       ) : null}
 
       <div ref={rowRef} className='flex min-h-0 flex-1' data-testid='studio-workspace'>
-        {editor ? (
+        {editor && contentSettled ? (
           <StudioEditor editor={editor} highlight={highlight === 'heading' || highlight === 'body' || highlight === 'image' || highlight === 'link'} />
         ) : (
           <div className='flex flex-1 items-center justify-center text-sm text-muted-foreground'>{tt('st.loading')}</div>
@@ -527,6 +588,15 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
           <bdi dir='ltr'>{tt('st.footer.max', { n: Math.max(INSPECTOR_MIN, Math.floor(workspace * INSPECTOR_MAX_RATIO)) })}</bdi>
         </span>
       </footer>
+
+      <StudioPreviewDialog
+        open={pagePreview.open}
+        onOpenChange={(open) => (open ? pagePreview.show() : closePagePreview())}
+        documentHtml={pagePreview.documentHtml}
+        loading={pagePreview.busy}
+        error={pagePreview.error}
+        onCloseAutoFocus={restorePreviewSelection}
+      />
 
       <PatchDialog patch={patch} open={patchOpen} onOpenChange={setPatchOpen} onApply={applyPatch} />
 
