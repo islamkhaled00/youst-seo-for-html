@@ -109,3 +109,173 @@
     height: 0;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Content Studio document
+   The editor's own typography, scoped to the ProseMirror root the studio renders. It uses the same
+   tokens as the rest of the dashboard (no second stylesheet, no external prose plugin), and every
+   rule is written with logical properties so Arabic/RTL and English/LTR share one file.
+   --------------------------------------------------------------------------------------------- */
+.rm-studio-content {
+  min-height: 55vh;
+  outline: none;
+  color: var(--foreground);
+  font-size: 1rem;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.rm-studio-content:focus-visible {
+  outline: none;
+}
+
+.rm-studio-content > * + * {
+  margin-block-start: 0.75em;
+}
+
+.rm-studio-content h1,
+.rm-studio-content h2,
+.rm-studio-content h3 {
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.rm-studio-content h1 {
+  font-size: 1.75rem;
+  margin-block-start: 0.4em;
+}
+
+.rm-studio-content h2 {
+  font-size: 1.35rem;
+  margin-block-start: 1.2em;
+}
+
+.rm-studio-content h3 {
+  font-size: 1.1rem;
+  margin-block-start: 1em;
+}
+
+.rm-studio-content p {
+  margin: 0;
+}
+
+.rm-studio-content ul,
+.rm-studio-content ol {
+  padding-inline-start: 1.5rem;
+}
+
+.rm-studio-content ul {
+  list-style: disc;
+}
+
+.rm-studio-content ol {
+  list-style: decimal;
+}
+
+.rm-studio-content li > p {
+  margin: 0;
+}
+
+.rm-studio-content blockquote {
+  border-inline-start: 3px solid var(--primary);
+  padding-inline-start: 0.9rem;
+  color: var(--muted-foreground);
+}
+
+.rm-studio-content a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rm-studio-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.rm-studio-content figure {
+  margin: 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rm-studio-content figure[data-align='center'] {
+  align-items: center;
+  text-align: center;
+}
+
+.rm-studio-content figure[data-align='start'] {
+  align-items: flex-start;
+  text-align: start;
+}
+
+.rm-studio-content figure[data-align='end'] {
+  align-items: flex-end;
+  text-align: end;
+}
+
+.rm-studio-content figcaption {
+  font-size: 0.8rem;
+  color: var(--muted-foreground);
+}
+
+.rm-studio-content .tableWrapper {
+  overflow-x: auto;
+}
+
+.rm-studio-content table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.rm-studio-content th,
+.rm-studio-content td {
+  border: 1px solid var(--border);
+  padding: 0.4rem 0.55rem;
+  vertical-align: top;
+}
+
+.rm-studio-content th {
+  background: var(--muted);
+  font-weight: 600;
+  text-align: start;
+}
+
+.rm-studio-content code {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.9em;
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.25rem;
+}
+
+.rm-studio-content pre {
+  background: var(--muted);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.rm-studio-content hr {
+  border-color: var(--border);
+  margin-block: 1.25rem;
+}
+
+.rm-studio-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  float: inline-start;
+  height: 0;
+  pointer-events: none;
+}
+
+.rm-studio-content .ProseMirror-selectednode {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
