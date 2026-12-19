@@ -1,0 +1,59 @@
+{
+  "recordedAt": "2026-12-19T14:48:48.028Z",
+  "readme": "disposable instance provisioned by tests/acceptance/lib/provision.mjs (own data/ports)",
+  "baseURL": "http://127.0.0.1:4591",
+  "provisionedData": "E:\\tmp\\sa-walkthrough-data",
+  "siteRoot": "E:\\tmp\\sa-walkthrough-site-a",
+  "sha": "92df871",
+  "video": {
+    "path": "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-92df871.webm",
+    "bytes": 5963967,
+    "probe": {
+      "programs": [],
+      "stream_groups": [],
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "width": 1280,
+          "height": 800
+        }
+      ],
+      "format": {
+        "format_name": "matroska,webm",
+        "duration": "26.600000",
+        "size": "5963967"
+      }
+    }
+  },
+  "poster": {
+    "path": "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-92df871-poster.png",
+    "bytes": 171549
+  },
+  "screenshots": [
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-01-sign-in-ar.png",
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-02-pages-list-ar.png",
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-03-studio-draft-ar.png",
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-04-preview-open-ar.png",
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-05-publish-result-ar.png",
+    "E:\\tmp\\sa-delivery\\docs\\ui-evidence\\studio-final\\walkthrough-06-published-page.png"
+  ],
+  "sentence": "جملة التوثيق المرئي للنسخة النهائية ٢٠٢٦",
+  "publishResult": "كُتب: · true · المنطقة · main · النسخة الاحتياطية · .bak/2b263f7d46786af375821624885a1f37b892fb860a695e84fb12d18c2ff9be53-2026-12-19T14-48-38.639Z.html · المراجعة · sha256:0dc4993614e94e222b16531853d7d86d7e68245ad887dfa0f6775900e857bc9b · bytes · الحجم 1913 → 2027 · خارج المنطقة دون تغيير · true",
+  "publishedUrl": "http://127.0.0.1:51489/products/",
+  "publishedPageTitleInFile": "Products | Custom injection molding at Nile Plastics",
+  "h1": "Custom injection molding for the 2027 packaging lines",
+  "fileBytes": {
+    "before": 1913,
+    "after": 2027
+  },
+  "fileSha256": {
+    "before": "2b263f7d46786af375821624885a1f37b892fb860a695e84fb12d18c2ff9be53",
+    "after": "0dc4993614e94e222b16531853d7d86d7e68245ad887dfa0f6775900e857bc9b"
+  },
+  "publishedShowsSentence": true,
+  "pageErrors": [
+    "console: Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)",
+    "console: Setting the document's base URI to 'https://nileplast.example/' violates the following Content Security Policy directive: \"base-uri 'none'\". The action has been blocked."
+  ],
+  "elapsedSeconds": 41.9
+}
