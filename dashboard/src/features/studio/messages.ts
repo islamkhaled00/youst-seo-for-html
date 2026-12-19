@@ -115,12 +115,20 @@ const en = {
   'st.inspector.close': 'Hide the inspector',
   'st.inspector.open': 'Show the inspector',
 
-  'st.search.title': 'Search appearance',
+  'st.search.title': 'Search result preview',
   'st.search.estimate': 'estimated width',
   'st.search.measured': 'measured width',
   'st.search.titleChars': '{n} characters',
   'st.search.descChars': '{n} characters',
   'st.search.hint': 'Title and description as a search result shows them; the width is what the engine measured.',
+
+  'st.preview.page': 'Page preview',
+  'st.preview.title': 'Page preview',
+  'st.preview.note':
+    "Preview assembled in the browser from the file's editable region and the draft — nothing is written and the publish route is not called. The product API returns the file's region, not the surrounding template, so the page frame around it is rebuilt here.",
+  'st.preview.loading': 'Assembling the preview…',
+  'st.preview.frame': 'Draft page preview',
+  'st.preview.close': 'Close the preview',
 
   'st.analysis.title': 'Analysis',
   'st.analysis.run': 'Analyse the draft',
@@ -278,12 +286,20 @@ const ar = {
   'st.inspector.close': 'إخفاء اللوحة',
   'st.inspector.open': 'إظهار اللوحة',
 
-  'st.search.title': 'المظهر في نتائج البحث',
+  'st.search.title': 'معاينة نتيجة البحث',
   'st.search.estimate': 'عرض تقديري',
   'st.search.measured': 'عرض مقيس',
   'st.search.titleChars': '{n} حرفاً',
   'st.search.descChars': '{n} حرفاً',
   'st.search.hint': 'العنوان والوصف كما تعرضهما نتيجة البحث؛ العرض هو ما قاسه المحرك.',
+
+  'st.preview.page': 'معاينة الصفحة',
+  'st.preview.title': 'معاينة الصفحة',
+  'st.preview.note':
+    'تُركّب المعاينة في المتصفح من المنطقة القابلة للتحرير في الملف ومن المسودة — لا يُكتب أي ملف ولا يُستدعى مسار النشر. واجهة المنتج تعيد منطقة الملف، لا القالب المحيط بها، فإطار الصفحة حولها يُعاد بناؤه هنا.',
+  'st.preview.loading': 'جارٍ تجهيز المعاينة…',
+  'st.preview.frame': 'معاينة الصفحة للمسودة',
+  'st.preview.close': 'إغلاق المعاينة',
 
   'st.analysis.title': 'التحليل',
   'st.analysis.run': 'تحليل المسودة',

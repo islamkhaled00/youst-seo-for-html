@@ -122,8 +122,17 @@ export type ContentSnapshot = {
   error?: { code?: string; message?: string }
 }
 
-export function readContent(pageId: string) {
-  return get<ContentSnapshot>('/v1/pages/' + encodeURIComponent(pageId) + '/content')
+export function readContent(pageId: string, target?: { file?: string | null; region?: string | null }) {
+  const query = new URLSearchParams()
+  const file = String(target?.file || '').trim()
+  const region = String(target?.region || '').trim()
+  // The route requires the file: without it the server answers 422 EVALID and the studio would
+  // seed the editor from the record's extracted text and lose the file's revision. The target is
+  // the same one the publish call sends, so preview, editor seeding and publishing agree.
+  if (file) query.set('file', file)
+  if (region) query.set('region', region)
+  const suffix = query.toString() ? '?' + query.toString() : ''
+  return get<ContentSnapshot>('/v1/pages/' + encodeURIComponent(pageId) + '/content' + suffix)
 }
 
 export function publishContent(pageId: string, body: PublishRequest) {

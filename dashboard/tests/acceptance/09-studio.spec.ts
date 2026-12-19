@@ -136,7 +136,20 @@ test.describe('content studio', () => {
     await setCookie(page, 'lang', 'en')
 
     let publishBody: Record<string, unknown> | null = null
+    // The same path serves GET (the file's region + sha256 revision) and POST (publish). Only the
+    // write is stubbed; the read must reach the server, or the screen has no revision to send.
+    let fileRevision = ''
+    page.on('response', async (response) => {
+      if (response.request().method() !== 'GET' || !/\/api\/v1\/pages\/[^/]+\/content\?/.test(response.url())) return
+      try {
+        const body = (await response.json()) as { revision?: string }
+        if (body.revision) fileRevision = body.revision
+      } catch {
+        /* not the region read */
+      }
+    })
     await page.route('**/api/v1/pages/*/content', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue()
       const body = route.request().postDataJSON() as Record<string, unknown> | null
       if (!body || body.html === undefined) {
         // the capability probe: an empty body. Contract rule 2 rejects it before any write.
@@ -163,7 +176,11 @@ test.describe('content studio', () => {
       })
     })
 
-    await openStudio(page)
+    // A writable page for this contract: only /products/ carries `data-rm-region="main"` in the
+    // disposable demo copy, so it is the one the GET/POST pair can read and publish.
+    await page.goto(app(`/studio/${SITE}/${state().pages.products.id}`))
+    await expect(page.getByTestId('studio-screen')).toBeVisible()
+    await expect(page.locator('.rm-studio-content')).toBeVisible()
     await page.getByTestId('studio-publish').click()
     await expect(page.getByTestId('studio-publish-dialog')).toBeVisible()
     await page.getByTestId('studio-publish-confirm').click()
@@ -185,7 +202,8 @@ test.describe('content studio', () => {
       target: { kind: string; file: string; region: string }
     }
     expect(sent.publish).toBe(true)
-    expect(sent.ifMatch).toMatch(/^"v\d+"$/)
+    expect(sent.ifMatch).toMatch(/^sha256:[0-9a-f]{64}$/)
+    expect(sent.ifMatch, 'publish compares against the file revision the GET reported').toBe(fileRevision)
     expect(sent.target.kind).toBe('static-html')
     expect(sent.target.file.length).toBeGreaterThan(0)
     expect(sent.target.region.length).toBeGreaterThan(0)
