@@ -89,6 +89,8 @@ const en = {
   'img.alt.ok': '—',
   'img.dim.none': 'none',
   'img.bytes.unknown': 'unknown',
+  'img.thumb.missing': 'picture could not be read',
+  'img.thumb.noFile': 'file not found on disk',
   'img.remote': 'other host',
 
   'img.checks.title': '{n} checks',
@@ -333,6 +335,8 @@ const ar: Record<keyof typeof en, string> = {
   'img.alt.ok': '—',
   'img.dim.none': 'غير معلنة',
   'img.bytes.unknown': 'غير معروف',
+  'img.thumb.missing': 'تعذّرت قراءة الصورة',
+  'img.thumb.noFile': 'الملف غير موجود على القرص',
   'img.remote': 'نطاق آخر',
 
   'img.checks.title': '{n} فحصاً',

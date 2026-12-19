@@ -15,6 +15,19 @@
 :root {
   --radius: 0.625rem;
 
+  /* ------------------------------------------------------------- form field gutter ----
+     One set of numbers for every input with a trailing control (only the password reveal has
+     one). Logical properties only: the control sits on the inline-end in Arabic and in English,
+     and the text box stops before it.
+       gutter = inset + size + gap   →   4 + 24 + 8 = 36px of inline-end padding
+     A spec asserts the gap between the text box and the control is ≥ 8px in both directions. */
+  --field-control-size: 1.5rem; /* 24px hit area */
+  --field-control-inset: 0.25rem; /* 4px from the field's inline-end edge */
+  --field-control-gap: 0.5rem; /* 8px clear space between text and control */
+  --field-gutter: calc(
+    var(--field-control-size) + var(--field-control-inset) + var(--field-control-gap)
+  );
+
   /* brand swatches — used by brand surfaces, never as the only carrier of meaning */
   --brand-midnight: #070f23;
   --brand-navy: #111d35;

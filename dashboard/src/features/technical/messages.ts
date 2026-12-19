@@ -101,10 +101,19 @@ const en = {
   'map.title': 'Sitemaps & robots',
   'map.subtitle':
     'The public documents the server actually serves, plus the structure it built them from. Nothing is fetched from the live website and no value is guessed.',
-  'map.config': 'Base URL configuration',
+  'map.config': 'Where each URL comes from',
   'map.configBody':
-    'A sitemap needs an absolute origin. The server takes it from the website settings, falling back to the website record; this section only displays it.',
-  'map.baseUrl': 'Base URL',
+    'The documents are built from the website record\u2019s base URL; the settings screen stores its own base URL, which the record overrides while it has one. Both are listed with their source so a host that does not match cannot hide.',
+  'map.baseUrl': 'Host used in the documents',
+  'map.srcDocs': 'Source: the website record (GET /api/v1/websites), read by the server\u2019s baseUrlFor before the settings are consulted.',
+  'map.srcSettings': 'Source: GET /api/v1/websites/:id/settings \u2014 the value the Settings screen edits.',
+  'map.srcRobots': 'Source: the robots.txt Sitemap line, built from the same base URL as the sitemap.',
+  'map.settingsBaseUrl': 'Base URL in the website settings',
+  'map.settingsNotUsed': 'Not used: the website record wins',
+  'map.robotsSitemapLine': 'Sitemap line in robots.txt',
+  'map.hostsMismatch':
+    'These two hosts differ. A crawler reads sitemap.xml and robots.txt on the host the documents use; the settings value is ignored until the record has no base URL.',
+  'map.hostsAgree': 'The settings value and the document host agree.',
   'map.noBaseUrl': 'No base URL is configured for this website',
   'map.noBaseUrlBody':
     'Without an absolute origin the server cannot put absolute <loc> values in a sitemap: GET /sitemap.xml answers 503 NOT_CONFIGURED. Set the base URL through the website settings (PUT /api/v1/websites/:id/settings) — this read-only section does not write it.',
@@ -120,6 +129,8 @@ const en = {
   'map.excluded': 'Excluded records',
   'map.excludedNone': 'No stored record was excluded',
   'map.excludedBody': 'Each exclusion carries the server’s reason, never a silent drop.',
+  'map.reasonCanonical':
+    'canonicalised_elsewhere: the page file declares its own <link rel="canonical"> on a different host than the document host above, so the server keeps that URL out of the sitemap. The value comes from the page, not from a setting.',
   'map.reason': 'Reason',
   'map.raw': 'Served document',
   'map.rawNote': 'Exactly the bytes the server returned',
@@ -241,10 +252,19 @@ const ar: Dict = {
   'map.title': 'خرائط الموقع و robots',
   'map.subtitle':
     'المستندات العامة التي يخدمها الخادم فعلاً، والبنية التي بُنيَت منها. لا شيء يُجلب من الموقع الحقيقي ولا قيمة تُخمَّن.',
-  'map.config': 'إعداد الرابط الأساسي',
+  'map.config': 'من أين يأتي كل رابط',
   'map.configBody':
-    'خريطة الموقع تحتاج أصلاً مطلقاً. يأخذه الخادم من إعدادات الموقع ثم من سجل الموقع، وهذا القسم يعرضه فقط.',
-  'map.baseUrl': 'الرابط الأساسي',
+    'يُبنى المستندان من الرابط الأساسي في سجل الموقع، بينما تحفظ شاشة الإعدادات رابطاً أساسياً خاصاً بها يتجاوزه السجل ما دام له رابط. كلاهما معروض مع مصدره كي لا يختفي اختلاف النطاق.',
+  'map.baseUrl': 'النطاق المستخدم في المستندات',
+  'map.srcDocs': 'المصدر: سجل الموقع (GET /api/v1/websites) — يقرأه الخادم في baseUrlFor قبل الإعدادات.',
+  'map.srcSettings': 'المصدر: GET /api/v1/websites/:id/settings — القيمة التي تحرّرها شاشة الإعدادات.',
+  'map.srcRobots': 'المصدر: سطر Sitemap في robots.txt، ويُبنى من نفس رابط الخريطة.',
+  'map.settingsBaseUrl': 'الرابط الأساسي في إعدادات الموقع',
+  'map.settingsNotUsed': 'غير مستخدم: سجل الموقع يسبقه',
+  'map.robotsSitemapLine': 'سطر Sitemap في robots.txt',
+  'map.hostsMismatch':
+    'النطاقان مختلفان. الزاحف يقرأ sitemap.xml و robots.txt على النطاق الذي تستخدمه المستندات، وقيمة الإعدادات مُهمَلة ما دام للسجل رابط أساسي.',
+  'map.hostsAgree': 'قيمة الإعدادات ونطاق المستندات متطابقان.',
   'map.noBaseUrl': 'لا يوجد رابط أساسي مضبوط لهذا الموقع',
   'map.noBaseUrlBody':
     'بدون أصل مطلق لا يستطيع الخادم كتابة قيم <loc> مطلقة: يرد /sitemap.xml بالحالة 503 NOT_CONFIGURED. اضبط الرابط الأساسي من إعدادات الموقع (PUT /api/v1/websites/:id/settings) — هذا القسم للقراءة فقط ولا يكتبه.',
@@ -260,6 +280,8 @@ const ar: Dict = {
   'map.excluded': 'سجلات مستبعدة',
   'map.excludedNone': 'لم يُستبعد أي سجل مخزّن',
   'map.excludedBody': 'كل استبعاد يحمل سبب الخادم، ولا يُسقط شيء بصمت.',
+  'map.reasonCanonical':
+    'السبب canonicalised_elsewhere: ملف الصفحة يعلن <link rel="canonical"> على نطاق مختلف عن نطاق المستند أعلاه، فيُبقي الخادم هذا الرابط خارج الخريطة. القيمة تأتي من الصفحة لا من إعداد.',
   'map.reason': 'السبب',
   'map.raw': 'المستند المخدوم',
   'map.rawNote': 'نفس البايتات التي أعادها الخادم',

@@ -8,6 +8,7 @@
  * Nothing here decides anything about an image: the state badge, the shared-file count and the alt
  * verdict all come from the audit row the server produced.
  */
+import { useState } from 'react'
 import type { Lang } from '@/i18n/messages'
 import { Badge } from '@/components/ui/badge'
 import { ImageOff, Images, Share2 } from 'lucide-react'
@@ -22,6 +23,58 @@ export type LibraryViewMode = 'grid' | 'list'
 const CARD_HEIGHT = 236
 const CARD_GAP = 12
 const LIST_HEIGHT = 68
+
+/**
+ * The card's picture.
+ *
+ * The source is the site's own file through `GET /api/v1/images/file` (a thumbnail of the bytes on
+ * disk). When that request fails — file deleted since the audit, a path the server refuses, a
+ * format the browser cannot decode — the card renders a labelled placeholder. It used to render
+ * nothing but an empty grey box, which reads as "the dashboard is broken" rather than "this file
+ * could not be read"; and nothing in this component ever draws a brand asset, so a card can never
+ * show the product logo in place of the site's picture.
+ */
+function Thumb({
+  siteId,
+  src,
+  width,
+  tt,
+  className,
+}: {
+  siteId: string
+  src: string
+  width: number
+  tt: ReturnType<typeof useImageT>
+  className: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <span
+        className={'grid size-full place-items-center gap-0.5 bg-muted/60 px-1 text-center ' + className}
+        data-testid='image-thumb-missing'
+        data-src={src}
+      >
+        <ImageOff className='size-4 text-muted-foreground' aria-hidden='true' />
+        <span className='line-clamp-2 text-[9px] leading-tight text-muted-foreground'>
+          {tt('img.thumb.missing')}
+        </span>
+      </span>
+    )
+  }
+  return (
+    <img
+      src={imageUrl(siteId, src, width)}
+      alt=''
+      aria-hidden='true'
+      loading='lazy'
+      className={className}
+      data-testid='image-thumb'
+      data-src={src}
+      onError={() => setFailed(true)}
+    />
+  )
+}
 
 export function LibraryView({
   rows,
@@ -160,9 +213,18 @@ function ImageCard({
       >
         <span className='relative grid h-[112px] w-full shrink-0 place-items-center overflow-hidden bg-muted/50'>
           {row.file && !row.file.vector ? (
-            <img src={imageUrl(siteId, row.src, 320)} alt='' aria-hidden='true' loading='lazy' className='size-full object-cover' />
+            <Thumb siteId={siteId} src={row.src} width={320} tt={tt} className='size-full object-cover' />
           ) : (
-            <ImageOff className='size-5 text-muted-foreground' aria-hidden='true' />
+            <span
+              className='grid size-full place-items-center gap-1 bg-muted/60 px-2 text-center'
+              data-testid='image-thumb-missing'
+              data-src={row.src}
+            >
+              <ImageOff className='size-5 text-muted-foreground' aria-hidden='true' />
+              <span className='line-clamp-2 text-[10px] leading-tight text-muted-foreground'>
+                {tt('img.thumb.noFile')}
+              </span>
+            </span>
           )}
           <span className='absolute start-1.5 top-1.5 flex flex-wrap gap-1'>
             <Badge variant={row.severity === 'problem' ? 'destructive' : 'secondary'} className='text-[10px]'>
@@ -276,7 +338,7 @@ function WindowedList({
                 />
                 <span className='grid size-10 shrink-0 place-items-center overflow-hidden rounded border bg-muted/50'>
                   {row.file && !row.file.vector ? (
-                    <img src={imageUrl(siteId, row.src, 80)} alt='' aria-hidden='true' loading='lazy' className='size-full object-cover' />
+                    <Thumb siteId={siteId} src={row.src} width={80} tt={tt} className='size-full object-cover' />
                   ) : (
                     <Images className='size-3.5 text-muted-foreground' aria-hidden='true' />
                   )}

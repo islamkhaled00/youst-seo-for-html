@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, FileCode2, Map, RefreshCw, SearchCheck } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { useSiteContext } from '@/context/site-provider'
+import { useSiteSettings } from '@/hooks/use-api'
 import { PageHeader } from '@/components/page-header'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/components/states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatNumber } from '@/lib/format'
+import type { SiteSettings } from '@/lib/types'
 import {
   fetchRawDocument,
   fetchRobots,
@@ -17,6 +19,30 @@ import {
   type SitemapResponse,
 } from '@/features/technical/api'
 import { useTechT } from '@/features/technical/messages'
+
+/** Host comparison for the two base URLs: protocol and trailing slash are not the difference. */
+function sameHost(a: string, b: string) {
+  const host = (value: string) =>
+    String(value || '')
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '')
+      .replace(/:\d+$/, '')
+  return !!a && !!b && host(a) === host(b)
+}
+
+/** `GET /api/v1/websites/:id/settings` answers either `{settings}` or the settings themselves. */
+function readSettingsBaseUrl(data: { settings: SiteSettings } | SiteSettings | undefined) {
+  if (!data) return ''
+  const settings = (data as { settings?: SiteSettings }).settings || (data as SiteSettings)
+  return String(settings?.baseUrl || '').replace(/\/+$/, '')
+}
+
+/** The first `Sitemap:` line the server emitted for robots.txt. */
+function readRobotsSitemapLine(robots: RobotsResponse | undefined) {
+  const settings = (robots?.settings || {}) as { sitemaps?: string[] }
+  return Array.isArray(settings.sitemaps) ? String(settings.sitemaps[0] || '') : ''
+}
 
 /**
  * Sitemaps & robots — the two public documents the product serves, plus the structure it built
@@ -33,7 +59,8 @@ import { useTechT } from '@/features/technical/messages'
 export function SitemapsFeature() {
   const { t } = useI18n()
   const tt = useTechT()
-  const { siteId, site } = useSiteContext()
+  const { siteId } = useSiteContext()
+  const settings = useSiteSettings(siteId)
 
   const sitemap = useQuery({
     queryKey: ['integrations-sitemap', siteId || 'none'],
@@ -64,6 +91,14 @@ export function SitemapsFeature() {
     refetchOnWindowFocus: false,
   })
 
+  // The three values the two documents and the configuration are built from, each from its own
+  // source. Nothing here is inferred: the document host is what the sitemap API reported, the
+  // settings host is what the settings endpoint stores, and the robots line is what the server
+  // wrote into robots.txt.
+  const docBaseUrl = sitemap.data?.baseUrl ?? ''
+  const settingsBaseUrl = readSettingsBaseUrl(settings.data)
+  const robotsSitemapLine = readRobotsSitemapLine(robots.data)
+
   if (!siteId) {
     return (
       <div className='grid gap-5'>
@@ -88,28 +123,77 @@ export function SitemapsFeature() {
         }
       />
 
-      <Card>
+      <Card data-testid='sitemap-hosts'>
         <CardHeader>
           <CardTitle className='flex items-center gap-2 text-sm'>
             <FileCode2 className='size-4' aria-hidden='true' />
             {tt('map.config')}
           </CardTitle>
         </CardHeader>
-        <CardContent className='grid gap-2 text-sm'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <span className='text-xs text-muted-foreground'>{tt('map.baseUrl')}</span>
-            {site?.baseUrl ? (
-              <Badge variant='outline' className='font-mono text-[11px]'>
-                <bdi dir='ltr'>{site.baseUrl}</bdi>
-              </Badge>
-            ) : (
-              <Badge variant='outline' className='text-[11px] text-status-bad'>
-                {tt('map.noBaseUrl')}
-              </Badge>
-            )}
-          </div>
+        <CardContent className='grid gap-3 text-sm'>
+          <dl className='grid gap-3'>
+            <div className='grid gap-1'>
+              <dt className='text-xs text-muted-foreground'>{tt('map.baseUrl')}</dt>
+              <dd className='flex flex-wrap items-center gap-2'>
+                {docBaseUrl ? (
+                  <Badge variant='outline' className='font-mono text-[11px]'>
+                    <bdi dir='ltr'>{docBaseUrl}</bdi>
+                  </Badge>
+                ) : (
+                  <Badge variant='outline' className='text-[11px] text-status-bad'>
+                    {tt('map.noBaseUrl')}
+                  </Badge>
+                )}
+                <span className='text-[11px] text-muted-foreground'>{tt('map.srcDocs')}</span>
+              </dd>
+            </div>
+
+            <div className='grid gap-1 border-t pt-2'>
+              <dt className='text-xs text-muted-foreground'>{tt('map.settingsBaseUrl')}</dt>
+              <dd className='flex flex-wrap items-center gap-2'>
+                {settingsBaseUrl ? (
+                  <Badge variant='outline' className='font-mono text-[11px]'>
+                    <bdi dir='ltr'>{settingsBaseUrl}</bdi>
+                  </Badge>
+                ) : (
+                  <span className='text-[11px] text-muted-foreground'>—</span>
+                )}
+                {settingsBaseUrl && docBaseUrl && !sameHost(settingsBaseUrl, docBaseUrl) ? (
+                  <Badge variant='destructive' className='text-[10px]' data-testid='sitemap-settings-overridden'>
+                    {tt('map.settingsNotUsed')}
+                  </Badge>
+                ) : null}
+                <span className='text-[11px] text-muted-foreground'>{tt('map.srcSettings')}</span>
+              </dd>
+            </div>
+
+            <div className='grid gap-1 border-t pt-2'>
+              <dt className='text-xs text-muted-foreground'>{tt('map.robotsSitemapLine')}</dt>
+              <dd className='flex flex-wrap items-center gap-2'>
+                <Badge variant='outline' className='font-mono text-[11px]'>
+                  <bdi dir='ltr'>{robotsSitemapLine || '—'}</bdi>
+                </Badge>
+                <span className='text-[11px] text-muted-foreground'>{tt('map.srcRobots')}</span>
+              </dd>
+            </div>
+          </dl>
+
+          {docBaseUrl && settingsBaseUrl ? (
+            <p
+              className={
+                'rounded-lg border p-2 text-[11px] ' +
+                (sameHost(settingsBaseUrl, docBaseUrl)
+                  ? 'text-muted-foreground'
+                  : 'border-status-warning/40 text-status-warning')
+              }
+              data-testid='sitemap-host-verdict'
+            >
+              {sameHost(settingsBaseUrl, docBaseUrl) ? tt('map.hostsAgree') : tt('map.hostsMismatch')}
+            </p>
+          ) : null}
+
           <p className='text-xs text-muted-foreground'>{tt('map.configBody')}</p>
-          {site?.baseUrl ? (
+          {docBaseUrl ? (
             <p className='text-[11px] text-muted-foreground'>{tt('map.baseUrlReadonly')}</p>
           ) : (
             <p className='text-[11px] text-status-bad'>{tt('map.noBaseUrlBody')}</p>
@@ -256,6 +340,11 @@ function SitemapCard({
                 </ul>
               )}
               <p className='text-[10px] text-muted-foreground'>{tt('map.excludedBody')}</p>
+              {excluded.some((row) => row.reason === 'canonicalised_elsewhere') ? (
+                <p className='text-[10px] text-status-warning' data-testid='sitemap-reason-canonical'>
+                  {tt('map.reasonCanonical')}
+                </p>
+              ) : null}
             </div>
 
             <RawDocumentView

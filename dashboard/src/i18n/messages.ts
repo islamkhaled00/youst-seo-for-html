@@ -15,7 +15,10 @@ const en = {
   'app.founder': 'by Eng. Islam Khaled',
   'app.founderFull': 'Founder & Lead Developer: Eng. Islam Khaled',
   'app.footer': 'RankMadar — Developed by Eng. Islam Khaled',
-  'app.engine': 'RankMadar Engine',
+  'app.engine': 'RankMadar',
+  // The approved attribution line, shown as text under the lockup. The alt text of the artwork
+  // carries the same string, so the attribution is readable even when the image does not paint.
+  'brand.attribution': 'RankMadar — by Eng. Islam Khaled',
 
   'nav.overview': 'Overview',
   'nav.images': 'Images',
@@ -62,6 +65,9 @@ const en = {
   'auth.signOutBody': 'The server session is revoked. You will need to sign in again.',
   'auth.cancel': 'Cancel',
   'auth.signedIn': 'Signed in',
+  'auth.showPassword': 'Show password',
+  'auth.hidePassword': 'Hide password',
+  'auth.brandMissing': 'The approved logo could not be loaded.',
 
   'shell.selectSite': 'Website',
   'shell.noSites': 'No websites',
@@ -119,6 +125,7 @@ const en = {
   'common.version': 'Version',
   'common.url': 'URL',
   'common.id': 'ID',
+  'common.rows': 'Rows',
   'common.days': 'days',
 
   'dash.title': 'Dashboard',
@@ -204,6 +211,9 @@ const en = {
   'rev.subtitle': 'Recent revisions recorded by the server for the selected website.',
   'rev.none': 'No revision in the last window',
   'rev.noneBody': 'The server reports no revision for this website in its recent window.',
+  'rev.emptyAction': 'Choose a page to see its revisions',
+  'rev.diagnostics': 'Diagnostic details',
+  'rev.diagBody': 'The endpoints and identifiers this screen read. Nothing here is needed to use the screen.',
   'rev.at': 'When',
   'rev.page': 'Page',
   'rev.action': 'Action',
@@ -380,7 +390,8 @@ const ar: Record<keyof Dict, string> = {
   'app.founder': 'تطوير المهندس إسلام خالد',
   'app.founderFull': 'المؤسس والمطوّر الرئيسي: المهندس إسلام خالد',
   'app.footer': 'RankMadar — تطوير المهندس إسلام خالد',
-  'app.engine': 'RankMadar Engine',
+  'app.engine': 'RankMadar',
+  'brand.attribution': 'RankMadar — تطوير المهندس إسلام خالد',
 
   'nav.overview': 'نظرة عامة',
   'nav.images': 'الصور',
@@ -427,6 +438,9 @@ const ar: Record<keyof Dict, string> = {
   'auth.signOutBody': 'ستُلغى الجلسة على الخادم، وستحتاج إلى تسجيل الدخول مرة أخرى.',
   'auth.cancel': 'إلغاء',
   'auth.signedIn': 'مسجّل الدخول',
+  'auth.showPassword': 'إظهار كلمة المرور',
+  'auth.hidePassword': 'إخفاء كلمة المرور',
+  'auth.brandMissing': 'تعذّر تحميل الشعار المعتمد.',
 
   'shell.selectSite': 'الموقع',
   'shell.noSites': 'لا توجد مواقع',
@@ -484,6 +498,7 @@ const ar: Record<keyof Dict, string> = {
   'common.version': 'الإصدار',
   'common.url': 'الرابط',
   'common.id': 'المعرّف',
+  'common.rows': 'الصفوف',
   'common.days': 'يوم',
 
   'dash.title': 'لوحة التحكم',
@@ -569,6 +584,9 @@ const ar: Record<keyof Dict, string> = {
   'rev.subtitle': 'أحدث المراجعات التي سجّلها الخادم للموقع المحدد.',
   'rev.none': 'لا توجد مراجعات في الفترة الأخيرة',
   'rev.noneBody': 'أبلغ الخادم بعدم وجود مراجعات لهذا الموقع في فترته الأخيرة.',
+  'rev.emptyAction': 'اختر صفحة لعرض مراجعاتها',
+  'rev.diagnostics': 'تفاصيل تشخيصية',
+  'rev.diagBody': 'المسارات والمعرّفات التي قرأتها هذه الشاشة. لا شيء منها مطلوب لاستخدامها.',
   'rev.at': 'الوقت',
   'rev.page': 'الصفحة',
   'rev.action': 'الإجراء',
