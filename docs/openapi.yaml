@@ -283,6 +283,45 @@ paths:
                 templates: { type: object }
                 sample: { type: object, description: "title, slug, keyphrase, contentType, excerpt" }
       responses: { '200': { description: "resolved title/description/canonical with their state" } }
+  /websites/{websiteId}/redirects:
+    get:
+      summary: list the redirect rules of one website (from its _redirects file)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: "rules and their parsed form" }, '403': { description: needs redirect.read }, '404': { description: no such website } }
+    post:
+      summary: append one redirect rule (source, status 301|302|410, destination) to the website's _redirects file
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, status]
+              properties:
+                from: { type: string, description: "path on this website" }
+                status: { type: integer, enum: [301, 302, 410] }
+                to: { type: string, description: "required for 301/302, ignored for 410" }
+      responses: { '201': { description: written, with a numbered backup }, '400': { description: invalid rule }, '403': { description: needs redirect.manage }, '409': { description: duplicate source }, '422': { description: redirect loop or chain refused, nothing written } }
+  /websites/{websiteId}/redirects/{line}:
+    delete:
+      summary: delete one redirect rule by its line reference
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: line, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: deleted }, '403': { description: needs redirect.manage }, '404': { description: no such rule } }
+  /websites/{websiteId}/pages/{pageId}/schema/preview:
+    post:
+      summary: build the JSON-LD schema the current page would emit, using the engine buildSchema (writes nothing)
+      security: [{ sessionCookie: [] }]
+      parameters:
+        - { name: websiteId, in: path, required: true, schema: { type: string } }
+        - { name: pageId, in: path, required: true, schema: { type: string } }
+      responses: { '200': { description: "{ wrote:false, preview, saved } — preview differs from the saved block" }, '403': { description: needs schema.read } }
   /users:
     get:
       summary: users of the caller's organizations
@@ -330,13 +369,6 @@ paths:
       security: [{ sessionCookie: [] }]
       responses: { '200': { description: ok } }
   /jobs:
-    get:
-      summary: not implemented in M2
-      responses: { '501': { description: NOT_IMPLEMENTED } }
-    post:
-      summary: not implemented in M2
-      responses: { '501': { description: NOT_IMPLEMENTED } }
-  /redirects:
     get:
       summary: not implemented in M2
       responses: { '501': { description: NOT_IMPLEMENTED } }
