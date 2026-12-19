@@ -36,7 +36,10 @@
 | memberships | `POST /memberships` | `role.manage` |
 | api keys | `GET/POST /api-keys` · `DELETE /api-keys/:id` · `POST /api-keys/:id/rotate` | `apikey.read/manage` |
 | audit | `GET /audit` | `audit.read` |
-| غير مدعوم | `GET/POST /redirects · /sitemaps · /reports · /jobs` | **501 NOT_IMPLEMENTED** |
+| redirects | `GET/POST /websites/:wid/redirects` · `DELETE /websites/:wid/redirects/:line` | `redirect.read` / `redirect.manage` |
+| schema preview | `POST /websites/:wid/pages/:pid/schema/preview` (writes nothing) | `schema.read` |
+| redirect resolver | `GET /__redirects?site=:wid&path=/x` (public, no session) | — |
+| غير مدعوم | `GET /sitemaps · /reports · /jobs` | **501 NOT_IMPLEMENTED** |
 
 ## الأخطاء
 

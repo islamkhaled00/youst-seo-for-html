@@ -95,6 +95,7 @@ export type TechnicalResponse = {
 export type SitemapResponse = {
   websiteId: string
   baseUrl: string | null
+  baseUrlSource?: 'site_settings' | 'website_record' | 'server_config' | null
   kind: 'urlset' | 'index'
   count: number
   excluded: { url: string | null; reason: string }[]
@@ -103,6 +104,8 @@ export type SitemapResponse = {
 
 export type RobotsResponse = {
   websiteId: string
+  baseUrl?: string | null
+  baseUrlSource?: 'site_settings' | 'website_record' | 'server_config' | null
   settings: unknown
   valid: boolean
   errors: { code: string; message: string; path: string }[]

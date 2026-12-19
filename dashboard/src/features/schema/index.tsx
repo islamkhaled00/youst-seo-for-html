@@ -1,6 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useSchemaPreview } from './api'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Link } from '@tanstack/react-router'
-import { Braces, Database, Info, ShieldAlert } from 'lucide-react'
+import { Braces, Database } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { useSiteContext } from '@/context/site-provider'
 import { PageHeader, StatCard } from '@/components/page-header'
@@ -161,29 +165,35 @@ export function SchemaFeature() {
             </section>
           )}
 
-          <Card className='border-status-warning/40'>
-            <CardHeader>
-              <CardTitle className='flex items-center gap-2 text-sm'>
-                <Braces className='size-4' aria-hidden='true' />
-                {tt('schema.generation')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className='grid gap-3 text-sm'>
-              <p className='flex items-start gap-2 text-muted-foreground'>
-                <ShieldAlert className='mt-0.5 size-4 shrink-0 text-status-warning' aria-hidden='true' />
-                <span data-testid='schema-generation-note'>{tt('schema.generationOff')}</span>
-              </p>
-              <div className='rounded-lg border bg-muted/30 p-3 text-xs'>
-                <p className='flex items-center gap-2 font-medium'>
-                  <Info className='size-3.5' aria-hidden='true' />
-                  {tt('schema.generationWhat')}
-                </p>
-                <p className='mt-1 text-muted-foreground'>{tt('schema.generationWhatBody')}</p>
-              </div>
-            </CardContent>
-          </Card>
+          <SchemaPreviewPanel siteId={siteId} rows={rows.map((row) => ({ id: row.id, title: String(row.title.value || row.id) }))} />
         </>
       )}
     </div>
+  )
+}
+
+function SchemaPreviewPanel({ siteId, rows }: { siteId: string; rows: { id: string; title: string }[] }) {
+  const { lang } = useI18n()
+  const [selected, setSelected] = useState<string | null>(null)
+  const preview = useSchemaPreview(siteId)
+  return (
+    <Card>
+      <CardHeader><CardTitle className='flex items-center gap-2 text-sm'><Braces className='size-4' />{lang === 'ar' ? 'معاينة المخطط' : 'Schema preview'}</CardTitle></CardHeader>
+      <CardContent className='grid gap-3'>
+        <p className='text-xs text-muted-foreground'>{lang === 'ar' ? 'المعاينة تُولد الآن ولا تحفظ أي تغيير.' : 'Generated now; nothing is saved.'}</p>
+        <div className='flex flex-wrap gap-2'>
+          <Select value={selected || undefined} onValueChange={setSelected}>
+            <SelectTrigger data-testid='schema-preview-page' className='min-w-48'><SelectValue placeholder={lang === 'ar' ? 'اختر صفحة' : 'Select page'} /></SelectTrigger>
+            <SelectContent>{rows.map((row) => <SelectItem key={row.id} value={row.id}>{row.title}</SelectItem>)}</SelectContent>
+          </Select>
+          <Button data-testid='schema-preview-run' disabled={!selected || preview.isPending} onClick={() => selected && preview.mutate(selected)}>{lang === 'ar' ? 'إنشاء معاينة' : 'Generate preview'}</Button>
+        </div>
+        {preview.error ? <ErrorPanel error={preview.error} /> : null}
+        {preview.data ? <div className='grid gap-3 md:grid-cols-2'>
+          <section data-testid='schema-preview-generated'><h3 className='mb-2 text-sm font-medium'>{lang === 'ar' ? 'مُولّد (غير محفوظ)' : 'Generated (not saved)'}</h3><pre dir='ltr' className='max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs'>{JSON.stringify(preview.data.preview, null, 2)}</pre></section>
+          <section data-testid='schema-preview-saved'><h3 className='mb-2 text-sm font-medium'>{lang === 'ar' ? 'المحفوظ' : 'Saved'}</h3><pre dir='ltr' className='max-h-80 overflow-auto rounded-md bg-muted p-3 text-xs'>{JSON.stringify(preview.data.saved, null, 2)}</pre></section>
+        </div> : null}
+      </CardContent>
+    </Card>
   )
 }

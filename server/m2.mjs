@@ -7,6 +7,7 @@
  *   node server/m2.mjs
  */
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig, assertConfig } from './config.mjs';
 import { createApi } from './api-v1.mjs';
@@ -18,6 +19,8 @@ import { openStore } from '@rankmadar/store';
 import { editorHtml, editorAsset } from '@rankmadar/editor';
 import { createIntegrations } from './integrations.mjs';
 import { createImages } from './images.mjs';
+// The same `_redirects` parser/matcher the manager writes against (no second implementation).
+import { parseRedirectsText, matchRedirect } from '../packages/rankmadar-integrations/src/redirects.mjs';
 
 export async function startServer({ env = process.env } = {}) {
   const cfg = loadConfig(env);
@@ -80,10 +83,42 @@ export async function startServer({ env = process.env } = {}) {
   // JSON API because it owns its paths, its authentication and its refusals.
   const images = createImages({ store, identity, config: cfg, env, dataDir: path.resolve(cfg.dataDir) });
 
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://local');
     if (integrations.owns(url.pathname)) return integrations.handle(req, res);
     if (images.owns(url.pathname)) return images.handle(req, res);
+    // Public redirect resolver: applies a website's `_redirects` file with the same matcher the
+    // manager edits. Default answer is the redirect itself (301/302 with Location, 410 bare);
+    // `?format=json` reports the decision without moving the client, for evidence and tests.
+    if (url.pathname === '/__redirects') {
+      const websiteId = url.searchParams.get('site') || url.searchParams.get('websiteId') || '';
+      const target = url.searchParams.get('path') || '/';
+      const siteRec = websiteId ? await identity.getWebsite(websiteId) : null;
+      const root = siteRec && siteRec.root ? path.resolve(siteRec.root) : '';
+      const file = root ? path.join(root, '_redirects') : '';
+      let hit = null;
+      if (file && fs.existsSync(file)) {
+        try { hit = matchRedirect(parseRedirectsText(fs.readFileSync(file, 'utf8')).rules, target); }
+        catch { hit = null; }
+      }
+      const asJson = url.searchParams.get('format') === 'json';
+      if (asJson) {
+        res.statusCode = hit ? 200 : 404;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        res.setHeader('cache-control', 'no-store');
+        return res.end(JSON.stringify({ websiteId: websiteId || null, path: target, matched: !!hit, status: hit ? hit.status : null, location: hit ? hit.location : null, from: hit ? hit.from : null }));
+      }
+      if (!hit) {
+        res.statusCode = 404;
+        res.setHeader('content-type', 'application/json; charset=utf-8');
+        return res.end(JSON.stringify({ error: { code: 'NO_REDIRECT', message: 'no rule matches this path for that website' } }));
+      }
+      res.statusCode = hit.status;
+      if (hit.location) res.setHeader('location', hit.location);
+      res.setHeader('cache-control', 'no-store');
+      res.setHeader('x-rankmadar-redirect', String(hit.status));
+      return res.end();
+    }
     if (url.pathname.startsWith('/api/v1/')) return api.handle(req, res);
     // M9: central multi-site dashboard — inventory API, bulk analysis and the AR/EN UI.
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/') || url.pathname.startsWith('/__rankmadar/admin/') || url.pathname.startsWith('/api/admin')) return admin.handle(req, res);

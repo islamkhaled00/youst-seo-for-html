@@ -53,6 +53,15 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
 const keyOf = (record) => String((record && record.url) || '');
 
+/** Resolve relative stored paths against the selected site's origin before joining provider URLs. */
+export function keyForUrl(baseUrl, value) {
+  try {
+    const base = new URL(String(baseUrl || ''));
+    const url = new URL(String(value || ''), base.origin + '/');
+    return url.origin.toLowerCase() + url.pathname.replace(/\/+$/, '') + url.search;
+  } catch { return String(value || '').toLowerCase().replace(/\/+$/, ''); }
+}
+
 /** Compare stored URLs with Search Console URLs without depending on trailing slashes or host case. */
 export function sameUrl(a, b) {
   const norm = (u) => String(u || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/+$/, '');
@@ -81,7 +90,7 @@ function makeOpportunity({ type, severity, title, url = null, query = null, evid
  *          thresholds?:object, limit?:number}} input
  * @returns {{state:string, opportunities:object[], checked:number, skipped:object[], thresholds:object}}
  */
-export function buildOpportunities({ searchAnalytics, dimension = 'query', pages = [], thresholds = {}, limit = null } = {}) {
+export function buildOpportunities({ searchAnalytics, dimension = 'query', baseUrl = '', pages = [], thresholds = {}, limit = null } = {}) {
   const t = Object.assign({}, DEFAULT_THRESHOLDS, thresholds);
   const max = limit == null ? t.limit : limit;
   const report = searchAnalytics || null;
@@ -102,8 +111,8 @@ export function buildOpportunities({ searchAnalytics, dimension = 'query', pages
   const opportunities = [];
 
   const pageByUrl = new Map();
-  for (const p of pages || []) if (keyOf(p)) pageByUrl.set(keyOf(p).toLowerCase().replace(/\/+$/, ''), p);
-  const findPage = (url) => pageByUrl.get(String(url || '').toLowerCase().replace(/\/+$/, '')) || null;
+  for (const p of pages || []) if (keyOf(p)) pageByUrl.set(keyForUrl(baseUrl, keyOf(p)), p);
+  const findPage = (url) => pageByUrl.get(keyForUrl(baseUrl, url)) || null;
 
   const byQueryPage = dimension === 'queryPage' || dimension === 'query,page';
 

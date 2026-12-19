@@ -133,7 +133,7 @@ export function SitemapsFeature() {
         <CardContent className='grid gap-3 text-sm'>
           <dl className='grid gap-3'>
             <div className='grid gap-1'>
-              <dt className='text-xs text-muted-foreground'>{tt('map.baseUrl')}</dt>
+              <dt className='text-xs text-muted-foreground'>{tt('map.baseUrl')} · source: <bdi dir='ltr'>{sitemap.data?.baseUrlSource || '—'}</bdi></dt>
               <dd className='flex flex-wrap items-center gap-2'>
                 {docBaseUrl ? (
                   <Badge variant='outline' className='font-mono text-[11px]'>
