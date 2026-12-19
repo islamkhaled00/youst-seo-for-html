@@ -1,1 +1,0 @@
-import{I as e}from"./index-DInPxNCp.js";var t=e;export{t as component};

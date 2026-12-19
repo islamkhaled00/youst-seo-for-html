@@ -1,14 +1,20 @@
 /**
- * One audited page: the row, its findings panel, and the two deep links the row owns.
+ * One audited page: the row (three axes, three chips) and the findings panel it opens.
  *
- * The row never derives a value the API did not send — the score cells print the stored number,
- * a page without one prints "no score", and every finding is the analysis row itself (id, rating,
- * score, state, text, source) with an anchor so the screen can jump straight to it.
+ * The row never derives a value the API did not send: the score cells print the stored number, a
+ * page without one says so, and the chips are the three separate answers —
+ *
+ *   content analysis   Not analysed · No score · Bad band (≤ 40) · Ok band (41–70) · Good band (≥ 71)
+ *   indexing directive noindex · indexable · no directive stored
+ *   technical issues   the validators' findings (JSON-LD, hreflang) or "no structural defect"
+ *
+ * A page that was never analysed *and* carries `noindex` therefore shows both facts at once, and the
+ * panel lists a finding under each axis with what was discovered, where it lives, and the actions
+ * this build can really perform.
  */
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, ExternalLink, Link2, MoreHorizontal, PenLine, ShieldAlert } from 'lucide-react'
+import { ChevronDown, ExternalLink, Link2, MoreHorizontal, PenLine, Play, Wrench } from 'lucide-react'
 import { useI18n } from '@/i18n'
-import type { MessageKey } from '@/i18n/messages'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { cn, pathOf } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -24,38 +30,48 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import {
-  findingAnchor,
-  isScored,
-  type AssessmentFinding,
-  type ClassifiedPage,
-  type TechnicalFinding,
-} from './classify'
-import { editorHref, scoreTone } from './links'
+import { findingAnchor, isScored, type AssessmentFinding, type ClassifiedPage } from './classify'
+import { previewAssessment, previewDirective, previewTechnical, previewAnalysis, whereFor, type FixPreview } from './fixes'
+import { scoreTone } from './links'
 import { useAuditT } from './messages'
-import { ClassBadge, IndexBadge } from './parts'
+import { AnalysisBadge, AxisHeading, IndexBadge, TechnicalChip } from './parts'
+
+export type PreviewRequest = { page: ClassifiedPage; preview: FixPreview }
 
 export function PageRow({
   page,
   siteId,
   expanded,
   activeFinding,
+  analysisBusy,
   onToggle,
   onJump,
+  onAnalyse,
+  onPreview,
 }: {
   page: ClassifiedPage
   siteId: string | null
   expanded: boolean
   activeFinding: string | null
+  analysisBusy: boolean
   onToggle: () => void
   onJump: (pageId: string, key: string) => void
+  onAnalyse: (page: ClassifiedPage) => void
+  onPreview: (request: PreviewRequest) => void
 }) {
   const { lang, t } = useI18n()
   const tt = useAuditT()
   const row = page.row
   const seo = row.analysis?.scores.seo ?? null
   const readability = row.analysis?.scores.readability ?? null
-  const jumpable = [...page.technical.map((finding) => ({ kind: 'technical' as const, finding })), ...page.findings.filter((f) => f.check.rating === 'bad').map((finding) => ({ kind: 'assessment' as const, finding }))]
+  const chip = page.analysisState === 'scored' ? page.band ?? 'unanalysed' : page.analysisState
+  const jumpable = [
+    ...page.directives.map((finding) => ({ kind: 'directive' as const, key: finding.key })),
+    ...page.technical.map((finding) => ({ kind: 'technical' as const, key: finding.key })),
+    ...page.findings
+      .filter((finding) => finding.check.rating === 'bad')
+      .map((finding) => ({ kind: 'assessment' as const, key: finding.key })),
+  ]
 
   return (
     <>
@@ -64,13 +80,15 @@ export function PageRow({
         className={cn('border-t align-top', expanded && 'bg-muted/30')}
         data-testid='audit-row'
         data-page={row.id}
-        data-class={page.cls}
+        data-analysis={page.analysisState}
+        data-band={page.band ?? ''}
         data-index={page.indexability}
         // the sort keys, so a reader (and the evidence script) can verify the order against the
         // number the API carried instead of parsing a formatted cell
         data-score={seo == null ? '' : seo}
         data-readability={readability == null ? '' : readability}
         data-problems={page.problems}
+        data-technical={page.technical.length}
         data-analysed={row.analyzedAt || ''}
       >
         <td className='max-w-80 px-3 py-2.5'>
@@ -102,16 +120,18 @@ export function PageRow({
           </div>
         </td>
 
-        <td className='px-3 py-2.5'>
-          <ClassBadge cls={page.cls} />
-        </td>
-
-        <td className='px-3 py-2.5 tabular-nums'>
-          {seo == null ? (
-            <span className='text-[11px] text-muted-foreground'>{tt('audit.row.noScore')}</span>
-          ) : (
-            <span className={cn('font-medium', scoreTone(seo))}>{formatNumber(seo, lang)}</span>
-          )}
+        {/* axis 1 — content analysis: the state, and the number when there is one */}
+        <td className='px-3 py-2.5' data-cell='analysis'>
+          <div className='grid gap-1'>
+            <AnalysisBadge value={chip} />
+            <span className='tabular-nums text-[11px]'>
+              {seo == null ? (
+                <span className='text-muted-foreground'>{tt('audit.row.noScore')}</span>
+              ) : (
+                <span className={cn('font-medium', scoreTone(seo))}>{formatNumber(seo, lang)}</span>
+              )}
+            </span>
+          </div>
         </td>
 
         <td className='px-3 py-2.5 tabular-nums'>
@@ -122,15 +142,11 @@ export function PageRow({
           )}
         </td>
 
-        <td className='px-3 py-2.5 tabular-nums'>
+        {/* the findings the analysis itself rated — never the directive, never the validators */}
+        <td className='px-3 py-2.5 tabular-nums' data-cell='findings'>
           <span className={page.bad > 0 ? 'font-medium text-status-bad' : 'text-muted-foreground'}>
             {formatNumber(page.bad, lang)}
           </span>
-          {page.technical.length > 0 ? (
-            <span className='block text-[11px] text-status-bad/90'>
-              +{formatNumber(page.technical.length, lang)} {tt('audit.row.technical')}
-            </span>
-          ) : null}
           {page.bad > 0 && page.ok > 0 ? (
             <span className='block text-[11px] text-muted-foreground'>
               {formatNumber(page.ok, lang)} {t('assessment.ok')}
@@ -138,13 +154,20 @@ export function PageRow({
           ) : null}
         </td>
 
-        <td className='px-3 py-2.5'>
-          <IndexBadge value={page.indexability} />
-          {row.robots.from !== 'none' && row.robots.state !== 'generated' ? (
-            <span className='mt-0.5 block text-[10px] text-muted-foreground'>
-              <bdi dir='ltr'>{row.robots.from}</bdi>
-            </span>
-          ) : null}
+        {/* axis 2 + 3 — the directive, then the structural defects, as separate chips */}
+        <td className='px-3 py-2.5' data-cell='index'>
+          <div className='grid gap-1'>
+            <IndexBadge value={page.indexability} />
+            {row.robots.from !== 'none' && row.robots.state !== 'generated' && page.indexability !== 'unstated' ? (
+              <span className='text-[10px] text-muted-foreground'>
+                <bdi dir='ltr'>{row.robots.from}</bdi>
+              </span>
+            ) : null}
+          </div>
+        </td>
+
+        <td className='px-3 py-2.5' data-cell='technical'>
+          <TechnicalChip count={page.technical.length} />
         </td>
 
         <td className='whitespace-nowrap px-3 py-2.5 text-[11px] text-muted-foreground'>
@@ -172,21 +195,40 @@ export function PageRow({
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end' className='w-64'>
                 <DropdownMenuItem asChild>
-                  <a href={editorHref(siteId, row.id, lang)} target='_blank' rel='noreferrer'>
-                    <PenLine className='size-4' />
-                    {tt('audit.row.openEditor')}
-                    <ExternalLink className='ms-auto size-3 opacity-60' />
-                  </a>
+                  {siteId ? (
+                    <Link
+                      to='/studio/$siteId/$pageId'
+                      params={{ siteId, pageId: row.id }}
+                      data-testid='audit-row-studio'
+                    >
+                      <PenLine className='size-4' />
+                      {tt('audit.row.openStudio')}
+                      <ExternalLink className='ms-auto size-3 opacity-60' />
+                    </Link>
+                  ) : (
+                    <Link to='/pages/$pageId' params={{ pageId: row.id }}>
+                      <PenLine className='size-4' />
+                      {tt('audit.row.openStudio')}
+                    </Link>
+                  )}
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to='/pages/$pageId' params={{ pageId: row.id }} search={{ site: siteId || undefined }}>
                     {tt('audit.row.openPage')}
                   </Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onAnalyse(page)}
+                  disabled={!siteId || analysisBusy}
+                  data-testid='audit-row-analyse'
+                >
+                  <Play className='size-4' />
+                  {analysisBusy ? tt('audit.action.analysing') : tt('audit.action.analyse')}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
-                    <ShieldAlert className='size-4' />
+                    <Wrench className='size-4' />
                     {tt('audit.row.jump')}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className='max-h-72 w-72 overflow-y-auto'>
@@ -196,36 +238,13 @@ export function PageRow({
                     {jumpable.length === 0 ? (
                       <DropdownMenuItem disabled>{tt('audit.row.noOpenFinding')}</DropdownMenuItem>
                     ) : (
-                      jumpable.map((entry) =>
-                        entry.kind === 'technical' ? (
-                          <DropdownMenuItem
-                            key={'t:' + entry.finding.key}
-                            onClick={() => onJump(row.id, entry.finding.key)}
-                          >
-                            <span className='truncate text-[11px]'>
-                              <bdi dir='ltr'>{entry.finding.key}</bdi>
-                            </span>
-                          </DropdownMenuItem>
-                        ) : (
-                          <DropdownMenuItem
-                            key={'a:' + entry.finding.key}
-                            onClick={() => onJump(row.id, entry.finding.key)}
-                          >
-                            <Badge
-                              variant='outline'
-                              className={cn(
-                                'text-[10px]',
-                                entry.finding.check.rating === 'bad' ? 'text-status-bad' : 'text-muted-foreground'
-                              )}
-                            >
-                              {entry.finding.check.rating === 'bad' ? t('assessment.bad') : t('assessment.ok')}
-                            </Badge>
-                            <span className='truncate text-[11px]'>
-                              <bdi dir='ltr'>{entry.finding.check.id}</bdi>
-                            </span>
-                          </DropdownMenuItem>
-                        )
-                      )
+                      jumpable.map((entry) => (
+                        <DropdownMenuItem key={entry.kind + ':' + entry.key} onClick={() => onJump(row.id, entry.key)}>
+                          <span className='truncate text-[11px]'>
+                            <bdi dir='ltr'>{entry.key}</bdi>
+                          </span>
+                        </DropdownMenuItem>
+                      ))
                     )}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
@@ -237,7 +256,15 @@ export function PageRow({
       {expanded ? (
         <tr className='border-t bg-muted/20'>
           <td colSpan={8} className='px-3 py-3'>
-            <FindingsPanel page={page} siteId={siteId} activeFinding={activeFinding} onJump={onJump} />
+            <FindingsPanel
+              page={page}
+              siteId={siteId}
+              activeFinding={activeFinding}
+              analysisBusy={analysisBusy}
+              onJump={onJump}
+              onAnalyse={onAnalyse}
+              onPreview={onPreview}
+            />
           </td>
         </tr>
       ) : null}
@@ -245,18 +272,25 @@ export function PageRow({
   )
 }
 
+/** The three axes, each with its own heading, its own findings, and its own honest actions. */
 function FindingsPanel({
   page,
   siteId,
   activeFinding,
+  analysisBusy,
   onJump,
+  onAnalyse,
+  onPreview,
 }: {
   page: ClassifiedPage
   siteId: string | null
   activeFinding: string | null
+  analysisBusy: boolean
   onJump: (pageId: string, key: string) => void
+  onAnalyse: (page: ClassifiedPage) => void
+  onPreview: (request: PreviewRequest) => void
 }) {
-  const { lang } = useI18n()
+  const { lang, t } = useI18n()
   const tt = useAuditT()
   const row = page.row
   const bad = page.findings.filter((finding) => finding.check.rating === 'bad')
@@ -270,279 +304,269 @@ function FindingsPanel({
 
   return (
     <div id={'audit-findings-' + row.id} className='grid gap-4 lg:grid-cols-2'>
-      <div className='grid gap-3'>
-        <div className='grid gap-1'>
-          <p className='flex flex-wrap items-center gap-2 text-xs font-medium'>
-            {tt('audit.findings.why')}
-            <ClassBadge cls={page.cls} />
-          </p>
-          <ul className='grid list-disc gap-1 ps-4 text-[11px] text-muted-foreground'>
-            {page.reasons.map((reason) =>
-              isRuleId(reason) ? (
-                <li key={reason}>{tt(('audit.reason.' + reason) as RuleId)}</li>
-              ) : (
-                <li key={reason}>
-                  <bdi dir='ltr' className='font-mono'>
-                    {reason}
-                  </bdi>
-                </li>
-              )
-            )}
-          </ul>
-        </div>
+      <div className='grid gap-4'>
+        {/* -------------------------------------------------- axis 1: content analysis */}
+        <section className='grid gap-2' data-testid='audit-axis-analysis'>
+          <AxisHeading
+            label={tt('audit.axis.analysis')}
+            note={tt('audit.analysis.note')}
+            testId='audit-axis-analysis-heading'
+          />
 
-        {page.technical.length > 0 ? (
+          {page.analysisState !== 'scored' ? (
+            <FindingItem
+              findingKey={page.analysisState === 'unanalysed' ? 'no_analysis' : 'no_score'}
+              what={
+                page.analysisState === 'unanalysed'
+                  ? tt('audit.finding.noAnalysis')
+                  : tt('audit.finding.noScore')
+              }
+              where={whereFor(page, 'analysis', page.analysisState === 'unanalysed' ? 'no_analysis' : 'no_score')}
+              tone='text-status-warning'
+              pageId={row.id}
+              active={activeFinding === (page.analysisState === 'unanalysed' ? 'no_analysis' : 'no_score')}
+              onJump={onJump}
+              onAnalyse={() => onAnalyse(page)}
+              analyseLabel={analysisBusy ? tt('audit.action.analysing') : tt('audit.action.analyse')}
+              analyseBusy={analysisBusy}
+              onPreview={siteId ? () => onPreview({ page, preview: previewAnalysis(siteId, page) }) : undefined}
+              siteId={siteId}
+            />
+          ) : null}
+
           <div className='grid gap-1'>
-            <p className='text-xs font-medium text-status-bad'>{tt('audit.findings.technical')}</p>
-            <ul className='grid gap-1'>
-              {page.technical.map((finding) => (
-                <TechnicalFindingRow
-                  key={finding.key}
-                  finding={finding}
-                  pageId={row.id}
-                  active={activeFinding === finding.key}
-                  onJump={onJump}
-                />
-              ))}
-            </ul>
+            <p className='text-[11px] font-medium'>{tt('audit.findings.problems', { n: formatNumber(bad.length, lang) })}</p>
+            {bad.length === 0 ? (
+              <p className='text-[11px] text-muted-foreground'>{tt('audit.findings.noneBad')}</p>
+            ) : (
+              <ul className='grid gap-1'>
+                {bad.map((finding) => (
+                  <FindingItem
+                    key={finding.key}
+                    as='li'
+                    findingKey={finding.key}
+                    what={assessmentWhat(finding, t('assessment.bad'))}
+                    where={whereFor(page, 'analysis', finding.key)}
+                    extra={finding.check.text || undefined}
+                    pageId={row.id}
+                    active={activeFinding === finding.key}
+                    onJump={onJump}
+                    onPreview={() => onPreview({ page, preview: previewAssessment(page, finding.key, 'bad') })}
+                    siteId={siteId}
+                  />
+                ))}
+              </ul>
+            )}
           </div>
-        ) : null}
 
-        <div className='grid gap-1'>
-          <p className='text-xs font-medium'>
-            {tt('audit.findings.problems', { n: formatNumber(bad.length, lang) })}
+          <p className='text-[11px] text-muted-foreground'>
+            {tt('audit.findings.good', { n: formatNumber(good, lang) })} ·{' '}
+            {tt('audit.findings.improve', { n: formatNumber(improve.length, lang) })} ·{' '}
+            {tt('audit.findings.notAssessed', { n: formatNumber(notAssessed.length, lang) })}
           </p>
-          {bad.length === 0 ? (
-            <p className='text-[11px] text-muted-foreground'>{tt('audit.findings.noneBad')}</p>
+          <p className='text-[11px] text-muted-foreground'>{tt('audit.findings.note')}</p>
+        </section>
+      </div>
+
+      <div className='grid gap-4'>
+        {/* -------------------------------------------------- axis 2: indexing directives */}
+        <section className='grid gap-2' data-testid='audit-axis-directives'>
+          <AxisHeading
+            label={tt('audit.axis.directives')}
+            note={tt('audit.directive.note')}
+            testId='audit-axis-directives-heading'
+          />
+          <div className='flex flex-wrap items-center gap-2'>
+            <IndexBadge value={page.indexability} />
+            <span className='text-[11px] text-muted-foreground'>
+              {row.robots.value ? <bdi dir='ltr'>{row.robots.value}</bdi> : tt('audit.directive.none')}
+            </span>
+          </div>
+          {page.directives.length === 0 ? (
+            <p className='text-[11px] text-muted-foreground' data-testid='audit-directive-clean'>
+              {tt('audit.directive.clean')}
+            </p>
           ) : (
             <ul className='grid gap-1'>
-              {bad.map((finding) => (
-                <AssessmentFindingRow
+              {page.directives.map((finding) => (
+                <FindingItem
                   key={finding.key}
-                  finding={finding}
+                  as='li'
+                  findingKey={finding.key}
+                  what={tt('audit.finding.noindex', { value: finding.value })}
+                  where={whereFor(page, 'directive', finding.key)}
+                  tone='text-status-bad'
                   pageId={row.id}
                   active={activeFinding === finding.key}
                   onJump={onJump}
+                  onPreview={siteId ? () => onPreview({ page, preview: previewDirective(siteId, page) }) : undefined}
+                  siteId={siteId}
                 />
               ))}
             </ul>
           )}
-        </div>
+        </section>
 
-        <p className='text-[11px] text-muted-foreground'>
-          {tt('audit.findings.good', { n: formatNumber(good, lang) })}
-        </p>
-      </div>
-
-      <div className='grid gap-3'>
-        <p className='text-[11px] text-muted-foreground'>{tt('audit.findings.note')}</p>
-
-        {improve.length > 0 ? (
-          <div className='grid gap-1'>
-            <p className='text-xs font-medium'>{tt('audit.findings.improve', { n: formatNumber(improve.length, lang) })}</p>
-            <ul className='grid gap-1'>
-              {improve.map((finding) => (
-                <AssessmentFindingRow
-                  key={finding.key}
-                  finding={finding}
-                  pageId={row.id}
-                  active={activeFinding === finding.key}
-                  onJump={onJump}
-                />
-              ))}
-            </ul>
-          </div>
-        ) : null}
-
-        {notAssessed.length > 0 ? (
-          <div className='grid gap-1'>
-            <p className='text-xs font-medium'>
-              {tt('audit.findings.notAssessed', { n: formatNumber(notAssessed.length, lang) })}
+        {/* -------------------------------------------------- axis 3: technical issues */}
+        <section className='grid gap-2' data-testid='audit-axis-technical'>
+          <AxisHeading
+            label={tt('audit.axis.technical')}
+            note={tt('audit.tech.note')}
+            testId='audit-axis-technical-heading'
+          />
+          {page.technical.length === 0 ? (
+            <p className='text-[11px] text-muted-foreground' data-testid='audit-technical-none'>
+              {tt('audit.tech.empty')}
             </p>
+          ) : (
             <ul className='grid gap-1'>
-              {notAssessed.map((finding) => (
-                <AssessmentFindingRow
+              {page.technical.map((finding) => (
+                <FindingItem
                   key={finding.key}
-                  finding={finding}
+                  as='li'
+                  findingKey={finding.key}
+                  what={finding.key + ' · ' + finding.state + ' — ' + finding.detail}
+                  where={whereFor(page, 'technical', finding.key)}
+                  tone='text-status-bad'
                   pageId={row.id}
                   active={activeFinding === finding.key}
                   onJump={onJump}
+                  onPreview={
+                    siteId ? () => onPreview({ page, preview: previewTechnical(page, finding.key) }) : undefined
+                  }
+                  siteId={siteId}
                 />
               ))}
             </ul>
-          </div>
-        ) : null}
+          )}
+        </section>
 
-        {bad.length === 0 && improve.length === 0 && notAssessed.length === 0 ? (
-          <p className='text-[11px] text-muted-foreground'>{tt('audit.findings.empty')}</p>
-        ) : null}
-
-        <div className='grid gap-2 border-t pt-3 text-[11px] text-muted-foreground'>
-          <div className='grid gap-0.5'>
-            <span>{tt('audit.findings.analysisMeta')}</span>
-            <span>
-              <bdi dir='ltr'>{row.analysis?.engine || '—'}</bdi> ·{' '}
-              <bdi dir='ltr'>{row.analysis?.language || '—'}</bdi> ·{' '}
-              {row.analyzedAt ? formatDateTime(row.analyzedAt, lang) : tt('audit.row.notAnalysed')}
-            </span>
-          </div>
-          {row.analysis?.scoring?.seo ? (
-            <div className='grid gap-0.5'>
-              <span>{tt('audit.findings.source')}: <bdi dir='ltr'>{row.analysis.scoring.source || '—'}</bdi></span>
-              <span>
-                counted: <bdi dir='ltr'>{(row.analysis.scoring.seo.counted || []).join(', ') || '—'}</bdi>
-              </span>
-              <span>
-                excluded: <bdi dir='ltr'>{(row.analysis.scoring.seo.excluded || []).join(', ') || '—'}</bdi>
-              </span>
-            </div>
-          ) : null}
-          <div className='flex flex-wrap items-center gap-2'>
-            <Button variant='outline' size='sm' asChild>
-              <a href={editorHref(siteId, row.id, lang)} target='_blank' rel='noreferrer'>
-                <PenLine className='size-3' />
-                {tt('audit.row.openEditor')}
-              </a>
-            </Button>
-            <span className='text-[10px]'>
-              <bdi dir='ltr'>{row.id}</bdi>
-            </span>
-          </div>
+        <div className='grid gap-0.5 border-t pt-3 text-[11px] text-muted-foreground'>
+          <span>{tt('audit.findings.analysisMeta')}</span>
+          <span>
+            <bdi dir='ltr'>{row.analysis?.engine || '—'}</bdi> · <bdi dir='ltr'>{row.analysis?.language || '—'}</bdi> ·{' '}
+            {row.analyzedAt ? formatDateTime(row.analyzedAt, lang) : tt('audit.row.notAnalysed')}
+          </span>
+          <span>
+            <bdi dir='ltr'>{row.id}</bdi>
+          </span>
         </div>
       </div>
     </div>
   )
 }
 
-function TechnicalFindingRow({
-  finding,
-  pageId,
-  active,
-  onJump,
-}: {
-  finding: TechnicalFinding
-  pageId: string
-  active: boolean
-  onJump: (pageId: string, key: string) => void
-}) {
-  const { lang } = useI18n()
-  const tt = useAuditT()
-  return (
-    <li
-      id={findingAnchor(pageId, finding.key)}
-      className={cn(
-        'flex flex-wrap items-center gap-2 rounded-md border px-2 py-1',
-        active ? 'border-primary/60 ring-primary/30 ring-2' : 'border-border/60'
-      )}
-      data-finding={finding.key}
-    >
-      <bdi dir='ltr' className='font-mono text-[11px]'>
-        {finding.key}
-      </bdi>
-      <Badge variant='outline' className='text-[10px] text-status-bad'>
-        {finding.state}
-      </Badge>
-      <span className='min-w-0 flex-1 text-muted-foreground'>{finding.detail}</span>
-      {typeof finding.count === 'number' ? (
-        <span className='tabular-nums text-muted-foreground'>{formatNumber(finding.count, lang)}</span>
-      ) : null}
-      <JumpButton pageId={pageId} findingKey={finding.key} onJump={onJump} label={tt('audit.findings.jump')} />
-    </li>
-  )
-}
-
-function AssessmentFindingRow({
-  finding,
-  pageId,
-  active,
-  onJump,
-}: {
-  finding: AssessmentFinding
-  pageId: string
-  active: boolean
-  onJump: (pageId: string, key: string) => void
-}) {
-  const { lang, t } = useI18n()
-  const tt = useAuditT()
-  const check = finding.check
-  return (
-    <li
-      id={findingAnchor(pageId, finding.key)}
-      className={cn(
-        'grid gap-1 rounded-md border px-2 py-1 text-[11px]',
-        active ? 'border-primary/60 ring-primary/30 ring-2' : 'border-border/60'
-      )}
-      data-finding={finding.key}
-    >
-      <div className='flex flex-wrap items-center gap-2'>
-        <Badge variant='outline' className='text-[10px] text-muted-foreground'>
-          {finding.kind === 'seo' ? 'seo' : 'readability'}
-        </Badge>
-        <bdi dir='ltr' className='font-mono'>
-          {check.id}
-        </bdi>
-        {check.rating ? (
-          <Badge
-            variant='outline'
-            className={cn(
-              'text-[10px]',
-              check.rating === 'bad'
-                ? 'text-status-bad'
-                : check.rating === 'good'
-                  ? 'text-status-good'
-                  : 'text-status-warning'
-            )}
-          >
-            {t(('assessment.' + check.rating) as MessageKey)}
-          </Badge>
-        ) : null}
-        <span className='tabular-nums text-muted-foreground'>
-          {check.score == null ? '—' : formatNumber(check.score, lang)}
-        </span>
-        {check.state ? <span className='text-muted-foreground'>({check.state})</span> : null}
-        <JumpButton pageId={pageId} findingKey={finding.key} onJump={onJump} label={tt('audit.findings.jump')} />
-      </div>
-      {check.text ? <p className='text-muted-foreground'>{check.text}</p> : null}
-      {check.source ? (
-        <p className='text-[10px] text-muted-foreground'>
-          {tt('audit.findings.source')}: <bdi dir='ltr'>{check.source}</bdi>
-        </p>
-      ) : null}
-    </li>
-  )
-}
-
-const RULE_IDS = ['no_analysis', 'no_score', 'bad_assessment', 'low_score', 'ok_score', 'good_score'] as const
-type RuleId = 'audit.reason.no_analysis' | 'audit.reason.no_score' | 'audit.reason.bad_assessment' | 'audit.reason.low_score' | 'audit.reason.ok_score' | 'audit.reason.good_score'
-
-/** A reason is either one of the six rules or the key of a technical finding (printed verbatim). */
-function isRuleId(reason: string): reason is (typeof RULE_IDS)[number] {
-  return (RULE_IDS as readonly string[]).includes(reason)
-}
-
-/** Rewrites the URL to this finding, so the address bar is the shareable link. */
-function JumpButton({
-  pageId,
+/** One finding: what was discovered, where, and the actions this build can really perform. */
+function FindingItem({
   findingKey,
+  what,
+  where,
+  extra,
+  tone,
+  pageId,
+  active,
+  as = 'div',
+  siteId,
   onJump,
-  label,
+  onAnalyse,
+  analyseLabel,
+  analyseBusy,
+  onPreview,
 }: {
-  pageId: string
   findingKey: string
+  what: string
+  where: string
+  extra?: string
+  tone?: string
+  pageId: string
+  active: boolean
+  as?: 'div' | 'li'
+  siteId: string | null
   onJump: (pageId: string, key: string) => void
-  label: string
+  onAnalyse?: () => void
+  analyseLabel?: string
+  analyseBusy?: boolean
+  onPreview?: () => void
 }) {
+  const tt = useAuditT()
+  const Wrapper = as === 'li' ? 'li' : 'div'
   return (
-    <Button
-      variant='ghost'
-      size='sm'
-      className='h-6 px-1 text-[10px] text-muted-foreground'
-      onClick={() => onJump(pageId, findingKey)}
-      aria-label={label}
-      title={label}
-      data-testid='audit-finding-link'
+    <Wrapper
+      id={findingAnchor(pageId, findingKey)}
+      className={cn(
+        'grid gap-1 rounded-md border px-2 py-1.5 text-[11px]',
+        active ? 'border-primary/60 ring-primary/30 ring-2' : 'border-border/60'
+      )}
+      data-finding={findingKey}
+      data-testid='audit-finding'
     >
-      <Link2 className='size-3' />
-    </Button>
+      <div className='grid gap-0.5'>
+        <span className='text-[10px] uppercase tracking-wide text-muted-foreground'>{tt('audit.finding.what')}</span>
+        <p className={cn('font-medium', tone)} data-testid='audit-finding-what'>
+          <bdi dir='ltr'>{what}</bdi>
+        </p>
+        {extra ? <p className='text-muted-foreground'>{extra}</p> : null}
+      </div>
+      <div className='grid gap-0.5'>
+        <span className='text-[10px] uppercase tracking-wide text-muted-foreground'>{tt('audit.finding.where')}</span>
+        <p className='break-words text-muted-foreground' data-testid='audit-finding-where'>
+          <bdi dir='ltr'>{where}</bdi>
+        </p>
+      </div>
+      <div className='flex flex-wrap items-center gap-1'>
+        <span className='text-[10px] uppercase tracking-wide text-muted-foreground'>{tt('audit.finding.actions')}</span>
+        {onAnalyse ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='h-6 px-1.5 text-[10px]'
+            onClick={onAnalyse}
+            disabled={analyseBusy}
+            data-testid='audit-finding-analyse'
+          >
+            <Play className='size-3' aria-hidden='true' />
+            {analyseLabel || tt('audit.action.analyse')}
+          </Button>
+        ) : null}
+        {siteId ? (
+          <Button size='sm' variant='outline' className='h-6 px-1.5 text-[10px]' asChild>
+            <Link to='/studio/$siteId/$pageId' params={{ siteId, pageId }} data-testid='audit-finding-open'>
+              <ExternalLink className='size-3' aria-hidden='true' />
+              {tt('audit.action.open')}
+            </Link>
+          </Button>
+        ) : null}
+        {onPreview ? (
+          <Button
+            size='sm'
+            variant='outline'
+            className='h-6 px-1.5 text-[10px]'
+            onClick={onPreview}
+            data-testid='audit-finding-preview'
+          >
+            <Wrench className='size-3' aria-hidden='true' />
+            {tt('audit.action.preview')}
+          </Button>
+        ) : null}
+        <Button
+          variant='ghost'
+          size='sm'
+          className='h-6 px-1 text-[10px] text-muted-foreground'
+          onClick={() => onJump(pageId, findingKey)}
+          aria-label={tt('audit.findings.jump')}
+          title={tt('audit.findings.jump')}
+          data-testid='audit-finding-link'
+        >
+          <Link2 className='size-3' />
+        </Button>
+      </div>
+    </Wrapper>
   )
+}
+
+/** `seo/links · rated bad · score 12` — the check id, its rating and its number, in one line. */
+function assessmentWhat(finding: AssessmentFinding, rating: string): string {
+  const check = finding.check
+  const score = check.score == null ? '—' : String(check.score)
+  return finding.key + ' · ' + rating + (check.state ? ' (' + check.state + ')' : '') + ' · ' + score
 }

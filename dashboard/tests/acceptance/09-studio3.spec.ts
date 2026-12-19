@@ -167,6 +167,13 @@ test.describe('image studio: library, filters, details, bulk', () => {
     const confirm = page.getByTestId('images-queue-retry-shared')
     await expect(confirm).toBeVisible()
     await confirm.click()
+    // the confirmation is a dialog that lists every affected page URL, not a silent retry
+    const sharedDialog = page.getByTestId('images-queue-shared-dialog')
+    await expect(sharedDialog).toBeVisible()
+    const listedUrls = await sharedDialog.getByTestId('images-queue-shared-pages').locator('li bdi').allInnerTexts()
+    expect(listedUrls.length).toBeGreaterThan(0)
+    for (const url of listedUrls) expect(url).toMatch(/^https?:\/\//)
+    await sharedDialog.getByTestId('images-queue-shared-confirm').click()
     await expect(item).not.toHaveAttribute('data-state', 'refused', { timeout: 60_000 })
     await expect(item).toHaveAttribute('data-state', /written|refused/, { timeout: 60_000 })
   })

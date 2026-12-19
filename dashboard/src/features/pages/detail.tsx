@@ -69,12 +69,6 @@ export function PageDetailFeature({ siteId, pageId }: { siteId: string | null; p
                 {t('nav.studio')}
               </Link>
             </Button>
-            <Button variant='outline' size='sm' asChild>
-              <Link to='/editor' search={{ site: siteId || undefined, page: pageId }}>
-                <PenLine className='size-4' />
-                {t('page.openEditor')}
-              </Link>
-            </Button>
           </>
         }
       />

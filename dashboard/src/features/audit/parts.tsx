@@ -1,9 +1,13 @@
 /**
- * Small presentation pieces shared by the audit table: the class chip, the indexability chip,
- * the summary card and a sortable column header.
+ * Small presentation pieces shared by the audit table: the analysis chip, the indexing chip, the
+ * technical counter, the summary card and a sortable column header.
  *
- * Colours follow the product's status tokens only (`--status-good|warning|bad`); a class chip is
- * never a decorative accent, so a reader can trust that green means "the product's own good band".
+ * Three axes, three chips. The content-analysis chip never encodes the indexing directive, and the
+ * indexing chip never encodes a defect — that separation is the point of the screen, so it is
+ * visible in the primitives too (`data-analysis`, `data-index`).
+ *
+ * Colours follow the product's status tokens only (`--status-good|warning|bad`); a chip is never a
+ * decorative accent, so a reader can trust that green means "the product's own good band".
  */
 import {
   ArrowDown,
@@ -12,43 +16,49 @@ import {
   CircleAlert,
   CircleDashed,
   CircleSlash,
-  ShieldAlert,
   Sparkles,
   TrendingUp,
+  Wrench,
   type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatNumber } from '@/lib/format'
 import { useI18n } from '@/i18n'
 import { Badge } from '@/components/ui/badge'
-import type { AuditClassId, Indexability } from './classify'
+import type { AnalysisState, Band, Indexability } from './classify'
 import { useAuditT } from './messages'
 
-const classIcon: Record<AuditClassId, LucideIcon> = {
-  critical: ShieldAlert,
-  seo: CircleAlert,
-  improve: TrendingUp,
-  optimized: Sparkles,
+/** What the analysis cell shows: the two absent states, or the band of a number that exists. */
+export type AnalysisChip = Exclude<AnalysisState, 'scored'> | Band
+
+const analysisIcon: Record<AnalysisChip, LucideIcon> = {
   unanalysed: CircleDashed,
-  unavailable: CircleSlash,
+  unscored: CircleSlash,
+  bad: CircleAlert,
+  ok: TrendingUp,
+  good: Sparkles,
 }
 
-const classTone: Record<AuditClassId, string> = {
-  critical: 'border-status-bad/50 text-status-bad',
-  seo: 'border-status-bad/35 text-status-bad',
-  improve: 'border-status-warning/50 text-status-warning',
-  optimized: 'border-status-good/50 text-status-good',
+const analysisTone: Record<AnalysisChip, string> = {
   unanalysed: 'border-border text-muted-foreground',
-  unavailable: 'border-border text-muted-foreground',
+  unscored: 'border-status-warning/50 text-status-warning',
+  bad: 'border-status-bad/50 text-status-bad',
+  ok: 'border-status-warning/50 text-status-warning',
+  good: 'border-status-good/50 text-status-good',
 }
 
-export function ClassBadge({ cls, className }: { cls: AuditClassId; className?: string }) {
+export function AnalysisBadge({ value, className }: { value: AnalysisChip; className?: string }) {
   const t = useAuditT()
-  const Icon = classIcon[cls]
+  const Icon = analysisIcon[value]
   return (
-    <Badge variant='outline' className={cn('gap-1 text-[11px]', classTone[cls], className)} data-class={cls}>
+    <Badge
+      variant='outline'
+      className={cn('gap-1 text-[11px]', analysisTone[value], className)}
+      data-analysis={value}
+      data-testid='audit-analysis-badge'
+    >
       <Icon className='size-3' aria-hidden='true' />
-      {t(('audit.class.' + cls) as 'audit.class.critical')}
+      {t(('audit.analysis.' + value) as 'audit.analysis.unanalysed')}
     </Badge>
   )
 }
@@ -62,13 +72,42 @@ const indexTone: Record<Indexability, string> = {
 export function IndexBadge({ value }: { value: Indexability }) {
   const t = useAuditT()
   return (
-    <Badge variant='outline' className={cn('text-[11px]', indexTone[value])} data-index={value}>
+    <Badge
+      variant='outline'
+      className={cn('text-[11px]', indexTone[value])}
+      data-index={value}
+      data-testid='audit-index-badge'
+    >
       <bdi dir='ltr'>{t(('audit.index.' + value) as 'audit.index.noindex')}</bdi>
     </Badge>
   )
 }
 
-/** A class count that filters the table when clicked. The active class is pressed, not coloured twice. */
+/** The structural-defect counter, with its own icon so it is never read as the indexing chip. */
+export function TechnicalChip({ count, className }: { count: number; className?: string }) {
+  const t = useAuditT()
+  const { lang } = useI18n()
+  if (count === 0) {
+    return (
+      <span className={cn('text-[11px] text-muted-foreground', className)} data-testid='audit-technical-clean'>
+        {t('audit.tech.none')}
+      </span>
+    )
+  }
+  return (
+    <Badge
+      variant='outline'
+      className={cn('gap-1 border-status-bad/50 text-[11px] text-status-bad', className)}
+      data-testid='audit-technical-count'
+      data-count={count}
+    >
+      <Wrench className='size-3' aria-hidden='true' />
+      {formatNumber(count, lang)} {t('audit.tech.count')}
+    </Badge>
+  )
+}
+
+/** A count that filters the table when clicked. The active card is pressed, not coloured twice. */
 export function SummaryCard({
   label,
   value,
@@ -154,3 +193,22 @@ export function SortableHeader({ label, column, sortKey, sort, dir, onSort, clas
   )
 }
 
+/** The axis heading the findings panel uses, so a reader always knows which axis a row belongs to. */
+export function AxisHeading({
+  label,
+  note,
+  tone,
+  testId,
+}: {
+  label: string
+  note?: string
+  tone?: string
+  testId?: string
+}) {
+  return (
+    <div className='grid gap-0.5' data-testid={testId}>
+      <p className={cn('text-xs font-semibold', tone)}>{label}</p>
+      {note ? <p className='text-[11px] text-muted-foreground'>{note}</p> : null}
+    </div>
+  )
+}

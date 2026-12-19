@@ -265,8 +265,17 @@ export function fetchBackups(siteId: string) {
   return get<{ websiteId: string; rows: BackupRow[] }>(site('/v1/images/backups', siteId))
 }
 
+/**
+ * `sha256` is the checksum the server verified the restored bytes against (`restoreBackup` refuses
+ * with `EVERIFY` when the bytes it wrote do not match the backup). The sheet hashes the bytes the
+ * server now serves and compares the two, so a restore is checked from both ends.
+ */
 export function restoreImage(siteId: string, backupId: string) {
-  return post<{ websiteId: string; state: 'ok'; restored: { id: string; src: string; bytes: number; restoredAt: string } }>(
+  return post<{
+    websiteId: string
+    state: 'ok'
+    restored: { id: string; src: string; bytes: number; sha256: string; restoredAt: string }
+  }>(
     site('/v1/images/restore', siteId),
     { backupId, confirm: true },
   )
@@ -322,7 +331,45 @@ export async function probeImageMetadata(siteId: string): Promise<MetadataProbe>
   }
 }
 
-/** Only meaningful when the probe said `present`; kept so a future server needs no UI change. */
-export function writeImageMetadata(siteId: string, body: { src: string; alt?: string; title?: string; caption?: string }) {
-  return put<{ src: string; written: boolean }>(site('/v1/images/metadata', siteId), { ...body, confirm: true })
+/**
+ * The write this screen sends when — and only when — the probe answered `present`.
+ *
+ * The shape is stated here in full because it is the contract a server has to implement, and the
+ * sheet shows the same JSON in its unavailability note, so the request is never a mystery:
+ *
+ *   PUT /api/v1/images/metadata?websiteId=<wid>
+ *   { "src": "/assets/gallery/plant-line.png",   // the file's path under the website root
+ *     "pageId": "<pid>",                        // the occurrence being edited (an image can be used
+ *                                               //   on several pages with different alt text)
+ *     "alt": "…", "title": "…", "caption": "…",
+ *     "confirm": true }                         // the product's own write confirmation
+ *
+ *   200 → { "src": "…", "pageId": "<pid>", "written": true,
+ *           "previous": { "alt": "…", "title": "…", "caption": "…" } }
+ *   4xx → { "error": { "code": "…", "message": "…", "requestId": "…" } }
+ *
+ * The write is against the page's stored `images` entry, so a later `POST /api/v1/images/scan`
+ * (which re-derives the list from the HTML) would overwrite it — which is why the note says alt
+ * also has to be in the markup for it to survive a rebuild. `pageId` may be null for an image the
+ * audit found in HTML that no page record declares; a server that cannot place it must refuse with
+ * 422 rather than guess.
+ */
+export type MetadataWrite = {
+  src: string
+  pageId: string | null
+  alt: string
+  title: string
+  caption: string
+}
+
+export function writeImageMetadata(siteId: string, body: MetadataWrite) {
+  return put<{ src: string; pageId: string | null; written: boolean; previous?: Record<string, string | null> }>(
+    site('/v1/images/metadata', siteId),
+    { ...body, confirm: true }
+  )
+}
+
+/** The body this screen would send, printed verbatim in the unavailability note. */
+export function metadataPayload(siteId: string, row: { src: string; pageId: string | null }, fields: { alt: string; title: string; caption: string }) {
+  return { websiteId: siteId, ...fields, src: row.src, pageId: row.pageId, confirm: true }
 }

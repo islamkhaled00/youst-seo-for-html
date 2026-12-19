@@ -39,6 +39,8 @@ export type RuntimeState = {
     home: { url: string; id: string }
     products: { url: string; id: string }
     foreign: { url: string; id: string }
+    /** never analysed and `noindex`: the audit must report both facts at once */
+    neverAnalysed: { url: string; id: string; title: string }
   }
   states: Record<'owner' | 'viewer' | 'outsider', string>
 }
