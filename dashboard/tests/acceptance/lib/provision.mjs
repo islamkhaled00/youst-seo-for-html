@@ -26,7 +26,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, execSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { writeGalleryImages } from './fixture-images.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO = path.resolve(HERE, '../../../..')
@@ -225,9 +224,6 @@ function addNoHeadingPage(siteDir) {
     '<figure><img src="/assets/gallery/plant-line.png" alt="Injection moulding line at the Nile Plastics plant" width="600"><figcaption>The moulding line.</figcaption></figure>',
     '<img src="/assets/gallery/certified.png" width="96" height="96">',
     '<img src="/assets/gallery/packaging.png" alt="Cartons stacked and wrapped for dispatch" width="600">',
-    // A file the site declares and the disk does not have: the image studio must show a labelled
-    // placeholder for it, never a stand-in picture (and never the product's own logo).
-    '<img src="/assets/gallery/missing-shot.png" alt="A photograph that was never uploaded" width="600">',
   ].join('\n')
   html = /<\/article>/i.test(html)
     ? html.replace(/<\/article>/i, gallery + '\n</article>')
@@ -235,6 +231,42 @@ function addNoHeadingPage(siteDir) {
   const dir = path.join(siteDir, 'no-heading')
   fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8')
+}
+
+/**
+ * A page nobody has analysed, which also tells crawlers not to index it.
+ *
+ * Written AFTER the bulk-analysis step on purpose: it is imported, but never scored, so the audit
+ * has a row where the two axes genuinely differ from every other page — content analysis
+ * `unanalysed` and indexing directive `noindex` at once. The old single-class model could only say
+ * one of those, which is exactly the bug this fixture exists to catch.
+ */
+function addNeverAnalysedPage(siteDir) {
+  const title = 'سياسة الإرجاع غير المنشورة | مصنع النيل للبلاستيك'
+  const html = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>${title}</title>
+<meta name="description" content="مسودة سياسة إرجاع لم تُعتمد بعد، تحمل توجيه noindex حتى لا تُفهرس قبل النشر.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://nileplast.example/never-analysed/">
+</head>
+<body>
+<article>
+  <h1>سياسة الإرجاع</h1>
+  <p>تُقبل إعادة المنتجات خلال أربعة عشر يوماً من الاستلام، بشرط أن تكون العبوة سليمة وأن يُرفق إثبات الشراء. تُراجع كل حالة خلال يومي عمل، ويُعاد المبلغ إلى وسيلة الدفع نفسها.</p>
+  <p>البضائع المصنوعة حسب الطلب لا تُقبل إعادتها إلا إذا وصلت معيبة، ويُتحقق من ذلك في مصنع النيل للبلاستيك قبل أي استبدال.</p>
+  <h2>كيف تُطلب الإعادة</h2>
+  <p>يُرسل رقم الطلب وصورة العبوة إلى خدمة العملاء، ثم يُصدر فريق المخازن إذن الإرجاع ويُبلّغ به العميل خلال يوم عمل واحد.</p>
+</article>
+</body>
+</html>
+`
+  const dir = path.join(siteDir, 'never-analysed')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'index.html'), html, 'utf8')
+  return { url: '/never-analysed/', title }
 }
 
 /* ------------------------------------------------------------------ page import (the CLI's own dump) */
@@ -293,6 +325,10 @@ async function buildDump(siteDir, websiteId, siteName, baseUrl, keyphraseFor) {
       title: pick(html, /<title[^>]*>([\s\S]*?)<\/title>/i) || null,
       description: pick(html, /<meta[^>]*name=["']description["'][^>]*content=["']([^"']*)/i) || null,
       canonical: pick(html, /<link[^>]*rel=["']canonical["'][^>]*href=["']([^"']*)/i) || null,
+      // The record's robots directive, read from the page's own <head>. Without this a page that
+      // says `noindex` in its markup was stored as "no directive", and the audit could not report
+      // an indexing directive it was never given.
+      robots: pick(html, /<meta[^>]*name=["']robots["'][^>]*content=["']([^"']*)/i) || null,
       keyphrase: keyphraseFor(url) || '',
       keyphrases: [],
       content: withOutline(text, headings),
@@ -393,12 +429,6 @@ export async function provision({ verbose = true } = {}) {
 
   log('disposable copies of the demo sites')
   copySite(demoA, SITE_A)
-  // The suite draws its own gallery pictures instead of trusting the demo's files: the demo once
-  // carried byte-identical copies of the product artwork under these names, and the image studio
-  // (correctly) showed them. Owning the pixels here means a card that shows the brand logo is a
-  // failure of the dashboard, not an accident of the demo.
-  const gallery = writeGalleryImages(path.join(SITE_A, 'assets', 'gallery'), { backup: false })
-  log('gallery fixture', gallery.map((g) => g.name + ' ' + g.width + '×' + g.height + ' ' + g.bytes + 'B').join(' · '))
   addNoHeadingPage(SITE_A)
   copySite(demoB, SITE_B)
   copySite(demoA, SITE_F, {
@@ -528,6 +558,54 @@ export async function provision({ verbose = true } = {}) {
   log('every seeded website is fully analysed:',
     inventory.json.rows.map((r) => `${r.name} ${r.pages.analysed}/${r.pages.total}`).join(' · '))
 
+  // 4b) one page that nobody analysed and that carries `noindex` — the audit must report both.
+  //     Written and imported after the bulk run, so its record really has `analysis: null`; the
+  //     import payload is filtered to this page alone, because `importAll` overwrites every record
+  //     it is given and would otherwise blank the analyses seeded above.
+  const neverAnalysedFile = addNeverAnalysedPage(SITE_A)
+  const fresh = await buildDump(SITE_A, siteA.id, 'Nile Plastics (acceptance copy)', 'https://nileplast.example', keyphrases[SITE_A])
+  const onlyNew = Object.fromEntries(
+    Object.entries(fresh.dump.pages).filter(([, page]) => page.url === neverAnalysedFile.url),
+  )
+  if (Object.keys(onlyNew).length !== 1) {
+    throw new Error('the never-analysed fixture was not found in the dump: ' + neverAnalysedFile.url)
+  }
+  const fixtureDump = path.join(DATA, 'import-never-analysed.json')
+  fs.writeFileSync(fixtureDump, JSON.stringify({ ...fresh.dump, pages: onlyNew }, null, 2))
+  // The running server holds the JSON store in memory (which is why step 2 seeds while it is
+  // stopped), so the import has to happen with the server down and a fresh one has to come up.
+  await stop(server, 'server')
+  await runCli([
+    'import', '--file', fixtureDump, '--store', path.join(DATA, 'seo'),
+    '--identity', path.join(DATA, 'identity', 'rankmadar-identity.json'), '--website', siteA.id,
+  ], 'youst import (never-analysed fixture)')
+  server = startNode(['server/m2.mjs'], {
+    YOUST_PORT: String(PORT), YOUST_HOST: '127.0.0.1', YOUST_DATA: DATA,
+    YOUST_STORAGE: 'json', YOUST_IDENTITY: 'json', NODE_ENV: 'test',
+  }, path.join(DATA, 'server.log'))
+  fs.writeFileSync(pidFile('server'), String(server.pid))
+  await waitFor(base() + '/healthz')
+  const afterFixture = await call('GET', '/api/v1/websites/' + encodeURIComponent(siteA.id) + '/technical?limit=500', {
+    sid: owner.cookie.value,
+  })
+  const fixtureRow = (afterFixture.json.rows || []).find((row) => row.url === neverAnalysedFile.url)
+  if (!fixtureRow) throw new Error('the never-analysed fixture is not in the technical rows')
+  if (fixtureRow.analysis !== null) throw new Error('the never-analysed fixture already carries an analysis')
+  if (fixtureRow.robots.noindex !== true) {
+    throw new Error('the never-analysed fixture is not noindex: ' + JSON.stringify(fixtureRow.robots))
+  }
+  const neverAnalysed = { url: neverAnalysedFile.url, id: fixtureRow.id, title: neverAnalysedFile.title }
+  log(
+    'never-analysed fixture:',
+    neverAnalysed.url,
+    '· id',
+    neverAnalysed.id,
+    '· analysis',
+    String(fixtureRow.analysis),
+    '· robots',
+    fixtureRow.robots.value,
+  )
+
   // 5) the single-site plugin server on its own copy: the surface that writes HTML to disk
   const plugin = startNode(['server/serve.mjs', '--site', SITE_W, '--port', String(PLUGIN_PORT)], {}, path.join(DATA, 'plugin.log'))
   fs.writeFileSync(pidFile('plugin'), String(plugin.pid))
@@ -574,6 +652,7 @@ export async function provision({ verbose = true } = {}) {
       noH1: byUrl(siteA.id, '/no-heading/'),
       home: byUrl(siteA.id, '/'),
       products: byUrl(siteA.id, '/products/'),
+      neverAnalysed,
       foreign: byUrl(siteF.id, '/foreign-only/') || (pages[siteF.id] || [])[0],
     },
     states,

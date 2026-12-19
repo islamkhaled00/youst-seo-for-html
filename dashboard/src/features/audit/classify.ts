@@ -1,38 +1,42 @@
 /**
- * The classification, filter and sort rules of the Website SEO Audit.
+ * The classification rules of the Website SEO Audit — three independent axes, never one label.
  *
- * Every class is computed from fields `GET /api/v1/websites/:id/technical` already returns. No
- * score is recomputed here, no threshold is invented: the 41/71 bands are the product's own
- * (`scoreRating` in `server/api-v1.mjs`, mirrored by `scoreTone` in the Technical SEO screen).
+ * The previous model forced every page into a single class, so a page that had never been
+ * analysed *and* carried `noindex` could only be described as one of the two. Those are different
+ * facts about different things, and reporting one of them is reporting the wrong answer:
  *
- * One page gets exactly one class. Precedence, highest first — the reason each page carries is
- * shown in the UI so a reader can see *why* it landed where it did:
+ *   1. CONTENT ANALYSIS — did the engine look at this page's content, and what did it say?
+ *        unanalysed  the record carries no stored analysis at all
+ *        unscored    an analysis is stored but carries no numeric SEO score (its own `scoring`
+ *                    block says why — `needs_site`, an excluded check, an unavailable engine)
+ *        scored      a number is stored; `bandOf()` puts it in the product's own band
+ *                    (≥ 71 good · 41–70 ok · ≤ 40 bad — `scoreRating` in server/api-v1.mjs,
+ *                    mirrored by `scoreTone`). Bad *assessments* are counted separately and are
+ *                    never erased by a high average: a 85 with one bad note shows both.
+ *   2. INDEXING DIRECTIVES — what the record tells crawlers: `noindex`, `indexable`, or no
+ *        directive stored at all (`unstated`; the server emits nothing and crawlers index by
+ *        default, so the screen states nothing). Read from the record's robots field — the same
+ *        field `/sitemap.xml` excludes on. A directive is a decision, not a defect.
+ *   3. TECHNICAL ISSUES — structural defects the engine's validators put on the record: a stored
+ *        JSON-LD block `validateLd()` rejects, or a structural hreflang finding.
  *
- *   1. unanalysed   analysis === null — the record has no stored analysis at all.
- *   2. unavailable  analysis exists but `scores.seo` is not a number — the assessment ran and
- *                   produced no SEO score (the record's own `scoring` block says why).
- *   3. critical     a technical defect that makes the page unindexable or invalid:
- *                     · `robots.noindex` true
- *                     · a stored JSON-LD block the engine validator rejects (`jsonLd.valid` false)
- *                     · an hreflang structural finding (`hreflang.ok` false; states other than
- *                       ok/good/not_applicable, e.g. a duplicate pair or a missing self-reference)
- *   4. seo          at least one stored assessment rated `bad`, or an SEO score in the bad band
- *                   (≤ 40). A bad finding is a real problem whatever the average says.
- *   5. improve      no bad assessment and the SEO score is in the ok band (41–70).
- *   6. optimized    no bad assessment and the SEO score is in the good band (≥ 71).
- *
- * Indexability is read off `robots`: `noindex` when the record's own `isNoindex()` verdict is
- * true, `indexable` when a directive is stored and it is not noindex, and `unstated` when no
- * robots directive exists at all (the server emits nothing, which lets crawlers index by
- * default — the record states nothing, so the screen says nothing).
+ * Every input is a field `GET /api/v1/websites/:wid/technical` already returns. No score is
+ * recomputed here and no threshold is invented.
  */
 import type { AuditCheck, AuditRow, JsonLdIssue } from './api'
 
-export const CLASS_IDS = ['critical', 'seo', 'improve', 'optimized', 'unanalysed', 'unavailable'] as const
-export type AuditClassId = (typeof CLASS_IDS)[number]
+export const ANALYSIS_IDS = ['unanalysed', 'unscored', 'bad', 'ok', 'good'] as const
+/** what the analysis filter accepts: a state, or one of the three score bands */
+export type AnalysisFilter = (typeof ANALYSIS_IDS)[number]
+
+export type AnalysisState = 'unanalysed' | 'unscored' | 'scored'
+export type Band = 'bad' | 'ok' | 'good'
 
 export const INDEXABILITY_IDS = ['noindex', 'unstated', 'indexable'] as const
 export type Indexability = (typeof INDEXABILITY_IDS)[number]
+
+export const TECHNICAL_FILTER_IDS = ['issues', 'clean'] as const
+export type TechnicalFilter = (typeof TECHNICAL_FILTER_IDS)[number]
 
 export const SORT_IDS = ['score', 'readability', 'problems', 'analysed', 'indexability', 'page'] as const
 export type SortId = (typeof SORT_IDS)[number]
@@ -40,10 +44,28 @@ export type SortId = (typeof SORT_IDS)[number]
 /** States the engine uses for "nothing to report here" — never a defect. */
 const nonDefectStates = new Set(['ok', 'good', 'not_applicable'])
 
+/**
+ * The product's own score bands. 40 is bad, 41 is ok, 70 is ok, 71 is good — the same three-way
+ * cut the server makes (`scoreRating`), so the audit and the API cannot disagree about a boundary.
+ */
+export function bandOf(score: number | null | undefined): Band | null {
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null
+  if (score >= 71) return 'good'
+  if (score >= 41) return 'ok'
+  return 'bad'
+}
+
+export type DirectiveFinding = {
+  key: 'robots'
+  /** the directive stored on the record, verbatim */
+  value: string
+  state: 'noindex'
+}
+
 export type TechnicalFinding = {
-  /** stable within a page: `robots`, `jsonLd/<type>`, `hreflang/<id>` */
+  /** stable within a page: `jsonLd/<type>`, `hreflang/<id>` */
   key: string
-  kind: 'robots' | 'jsonLd' | 'hreflang'
+  kind: 'jsonLd' | 'hreflang'
   state: string
   detail: string
   count?: number
@@ -57,68 +79,69 @@ export type AssessmentFinding = {
 
 export type ClassifiedPage = {
   row: AuditRow
-  cls: AuditClassId
-  /** the rules that fired, in precedence order — the UI prints them verbatim */
-  reasons: string[]
+  analysisState: AnalysisState
+  /** only when `analysisState === 'scored'` */
+  band: Band | null
   indexability: Indexability
+  /** indexing directives that are not the default: currently `noindex` */
+  directives: DirectiveFinding[]
+  /** stored JSON-LD / hreflang defects — never the indexing directive */
+  technical: TechnicalFinding[]
   /** stored assessments rated `bad` (seo + readability) */
   bad: number
   /** assessments rated `ok` that actually carry a score */
   ok: number
   /** assessments the engine could not judge (`needs_site`, `not_applicable`, no score) */
   notAssessed: number
-  technical: TechnicalFinding[]
   /** every non-good assessment, in the order the API returned them */
   findings: AssessmentFinding[]
-  /** bad assessments + technical defects — the number the "problems" column and sort use */
+  /** bad assessments + directives + technical defects — the number the "findings" column uses */
   problems: number
+  /** the rule ids that explain the three axes, printed verbatim by the findings panel */
+  reasons: string[]
 }
 
 export function classifyRow(row: AuditRow): ClassifiedPage {
   const technical = technicalFindings(row)
+  const directives = directiveFindings(row)
   const checks = assessments(row)
   const bad = checks.filter((c) => c.check.rating === 'bad').length
   const notAssessed = checks.filter((c) => !isScored(c.check)).length
   const ok = checks.filter((c) => c.check.rating === 'ok' && isScored(c.check)).length
   const seo = row.analysis?.scores.seo ?? null
+  const band = bandOf(seo)
+
+  const analysisState: AnalysisState = !row.analysis
+    ? 'unanalysed'
+    : typeof seo === 'number'
+      ? 'scored'
+      : 'unscored'
 
   const reasons: string[] = []
-  let cls: AuditClassId
-
-  if (!row.analysis) {
-    cls = 'unanalysed'
-    reasons.push('no_analysis')
-  } else if (typeof seo !== 'number') {
-    cls = 'unavailable'
-    reasons.push('no_score')
-  } else if (technical.length > 0) {
-    cls = 'critical'
-    for (const finding of technical) reasons.push(finding.key)
-  } else if (bad > 0) {
-    cls = 'seo'
-    reasons.push('bad_assessment')
-  } else if (seo <= 40) {
-    cls = 'seo'
-    reasons.push('low_score')
-  } else if (seo <= 70) {
-    cls = 'improve'
-    reasons.push('ok_score')
-  } else {
-    cls = 'optimized'
-    reasons.push('good_score')
+  if (analysisState === 'unanalysed') reasons.push('no_analysis')
+  else if (analysisState === 'unscored') reasons.push('no_score')
+  else {
+    // A high score never cancels a bad note, and a bad note never hides a good score: both rule
+    // ids are emitted, and the panel prints both.
+    if (bad > 0) reasons.push('bad_assessment')
+    reasons.push(band === 'bad' ? 'low_score' : band === 'ok' ? 'ok_score' : 'good_score')
   }
+  for (const directive of directives) reasons.push(directive.key)
+  for (const finding of technical) reasons.push(finding.key)
 
   return {
     row,
-    cls,
-    reasons,
+    analysisState,
+    band,
     indexability: indexabilityOf(row),
+    directives,
+    technical,
     bad,
     ok,
     notAssessed,
-    technical,
     findings: checks.filter((c) => c.check.rating !== 'good'),
-    problems: bad + technical.length,
+    problems: bad + directives.length + technical.length,
+    reasons,
   }
 }
 
@@ -129,21 +152,23 @@ export function indexabilityOf(row: AuditRow): Indexability {
 }
 
 /**
+ * Indexing directives are their own axis. `noindex` is a *directive*, not a technical defect: it is
+ * a decision somebody took, and it is reported next to — never instead of — the analysis state.
+ * A record with no robots value emits nothing here; the badge says `unstated`.
+ */
+export function directiveFindings(row: AuditRow): DirectiveFinding[] {
+  if (!row.robots.noindex) return []
+  return [{ key: 'robots', value: row.robots.value || 'noindex', state: 'noindex' }]
+}
+
+/**
  * Structural defects the endpoint reports. `hreflang.findings` always carries at least one entry
  * (`hreflang/inventory` with state `not_applicable` on a single-language page), so the state — not
  * the presence of the array — decides whether there is a defect.
  */
 export function technicalFindings(row: AuditRow): TechnicalFinding[] {
   const out: TechnicalFinding[] = []
-
-  if (row.robots.noindex) {
-    out.push({
-      key: 'robots',
-      kind: 'robots',
-      state: 'noindex',
-      detail: row.robots.value || 'noindex',
-    })
-  }
+  const hreflangStart = out.length
 
   if (row.jsonLd.stored && !row.jsonLd.valid) {
     if (row.jsonLd.issues.length === 0) {
@@ -172,7 +197,7 @@ export function technicalFindings(row: AuditRow): TechnicalFinding[] {
     }
     // The validator can refuse a list without emitting a finding row; the count is then the
     // only honest statement, so the problem string the endpoint sent is printed as-is.
-    if (!out.some((f) => f.kind === 'hreflang') && row.hreflang.problems.length > 0) {
+    if (out.length === hreflangStart && row.hreflang.problems.length > 0) {
       for (const problem of row.hreflang.problems) {
         out.push({ key: 'hreflang/' + problem, kind: 'hreflang', state: 'invalid', detail: problem })
       }
@@ -208,37 +233,64 @@ export function assessments(row: AuditRow): AssessmentFinding[] {
 }
 
 export function summaryOf(pages: ClassifiedPage[]) {
-  const counts: Record<AuditClassId, number> = {
-    critical: 0,
-    seo: 0,
-    improve: 0,
-    optimized: 0,
-    unanalysed: 0,
-    unavailable: 0,
-  }
+  const bands: Record<Band, number> = { bad: 0, ok: 0, good: 0 }
   const indexability: Record<Indexability, number> = { indexable: 0, noindex: 0, unstated: 0 }
-  let bad = 0
+  let unanalysed = 0
+  let unscored = 0
+  let scored = 0
+  let badAssessments = 0
+  let technicalPages = 0
+  let directivePages = 0
   for (const page of pages) {
-    counts[page.cls] += 1
+    if (page.analysisState === 'unanalysed') unanalysed += 1
+    else if (page.analysisState === 'unscored') unscored += 1
+    else {
+      scored += 1
+      if (page.band) bands[page.band] += 1
+    }
     indexability[page.indexability] += 1
-    bad += page.bad
+    badAssessments += page.bad
+    if (page.technical.length > 0) technicalPages += 1
+    if (page.directives.length > 0) directivePages += 1
   }
-  return { counts, total: pages.length, indexability, noindex: indexability.noindex, bad }
+  return {
+    total: pages.length,
+    unanalysed,
+    unscored,
+    scored,
+    bands,
+    indexability,
+    noindex: indexability.noindex,
+    badAssessments,
+    technicalPages,
+    directivePages,
+  }
 }
 
 export type FilterState = {
-  cls: AuditClassId | 'all'
+  analysis: AnalysisFilter | 'all'
   indexability: Indexability | 'all'
+  technical: TechnicalFilter | 'all'
   text: string
   sort: SortId
   dir: 'asc' | 'desc'
 }
 
+/** Does one page pass one analysis-filter value? The bands apply to scored pages only. */
+export function matchesAnalysis(page: ClassifiedPage, filter: AnalysisFilter | 'all'): boolean {
+  if (filter === 'all') return true
+  if (filter === 'unanalysed') return page.analysisState === 'unanalysed'
+  if (filter === 'unscored') return page.analysisState === 'unscored'
+  return page.analysisState === 'scored' && page.band === filter
+}
+
 export function filterPages(pages: ClassifiedPage[], filter: FilterState): ClassifiedPage[] {
   const needle = filter.text.trim().toLowerCase()
   return pages.filter((page) => {
-    if (filter.cls !== 'all' && page.cls !== filter.cls) return false
+    if (!matchesAnalysis(page, filter.analysis)) return false
     if (filter.indexability !== 'all' && page.indexability !== filter.indexability) return false
+    if (filter.technical === 'issues' && page.technical.length === 0) return false
+    if (filter.technical === 'clean' && page.technical.length > 0) return false
     if (!needle) return true
     const haystack = [page.row.title.value || '', page.row.url || '', page.row.id, page.row.locale || '']
     return haystack.join(' ').toLowerCase().includes(needle)
@@ -274,7 +326,7 @@ export function sortPages(pages: ClassifiedPage[], sort: SortId, dir: 'asc' | 'd
     }
   }
 
-  // A column sorts by that column and nothing else: grouping by class first would put a 63 above a
+  // A column sorts by that column and nothing else: grouping by state first would put a 63 above a
   // 71 under "sort by SEO score", which is exactly the kind of quiet lie this screen avoids. A page
   // without a score sorts last in both directions because "no number" is not "a low number".
   return [...pages].sort((a, b) => {

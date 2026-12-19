@@ -19,6 +19,14 @@ import { toApiFailure } from '@/lib/api'
 import { pathOf } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import {
@@ -31,6 +39,7 @@ import {
   type SharpCapability,
 } from './api'
 import { formatBytes, percentText } from './format'
+import { absolutePageUrl } from './urls'
 import { useImageT, type ImageKey } from './messages'
 
 type ItemState = 'queued' | 'measuring' | 'measured' | 'writing' | 'written' | 'refused' | 'failed'
@@ -81,6 +90,7 @@ export function queueItems(rows: ImageRow[]): Item[] {
 export function BulkQueue({
   open,
   siteId,
+  baseUrl,
   rows,
   capability,
   onClose,
@@ -88,6 +98,8 @@ export function BulkQueue({
 }: {
   open: boolean
   siteId: string
+  /** the website's base URL: a shared-file list prints absolute page URLs, not bare paths */
+  baseUrl: string | null | undefined
   rows: ImageRow[]
   capability: SharpCapability | undefined
   onClose: () => void
@@ -101,6 +113,8 @@ export function BulkQueue({
   const [items, setItems] = useState<Item[]>(() => queueItems(rows))
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
+  /** the file whose shared-write confirmation is open — one file at a time, on purpose */
+  const [sharedFor, setSharedFor] = useState<Item | null>(null)
   const stop = useRef(false)
 
   // Opening for a new selection rebuilds the queue from that selection, not from the last run.
@@ -323,10 +337,12 @@ export function BulkQueue({
                         <p className='text-muted-foreground'>{item.refusal.message}</p>
                         {sharedRefusal && otherPages ? (
                           <ul className='text-muted-foreground'>
-                            {(item.plan?.references.otherPages || []).slice(0, 6).map((page, index) => (
-                              <li key={index} className='flex items-center gap-1'>
-                                <Share2 className='size-2.5' aria-hidden='true' />
-                                <bdi dir='ltr'>{pathOf(page.pageUrl) || page.pageUrl}</bdi>
+                            {(item.plan?.references.otherPages || []).map((page, index) => (
+                              <li key={index} className='flex items-start gap-1'>
+                                <Share2 className='mt-0.5 size-2.5 shrink-0' aria-hidden='true' />
+                                <bdi dir='ltr' className='break-all font-mono text-[10px]'>
+                                  {absolutePageUrl(page.pageUrl, baseUrl)}
+                                </bdi>
                               </li>
                             ))}
                           </ul>
@@ -334,7 +350,7 @@ export function BulkQueue({
                         {sharedRefusal ? (
                           <>
                             <p className='text-muted-foreground'>{tt('imgx.queue.sharedOffer', { n: otherPages })}</p>
-                            <Button size='sm' variant='outline' className='w-fit' onClick={() => retryShared(item)} disabled={running} data-testid='images-queue-retry-shared'>
+                            <Button size='sm' variant='outline' className='w-fit' onClick={() => setSharedFor(item)} disabled={running} data-testid='images-queue-retry-shared'>
                               {tt('imgx.queue.retryShared')}
                             </Button>
                           </>
@@ -356,6 +372,52 @@ export function BulkQueue({
               {tt('imgx.queue.close')}
             </Button>
           </div>
+
+          {sharedFor ? (
+            <Dialog open onOpenChange={(open) => { if (!open) setSharedFor(null) }}>
+              <DialogContent className='sm:max-w-lg' data-testid='images-queue-shared-dialog'>
+                <DialogHeader>
+                  <DialogTitle className='flex items-center gap-2'>
+                    <Share2 className='size-4' aria-hidden='true' />
+                    {tt('imgx.shared.title')}
+                  </DialogTitle>
+                  <DialogDescription>
+                    {tt('imgx.shared.body', { n: (sharedFor.plan?.references.otherPages || []).length })}
+                  </DialogDescription>
+                </DialogHeader>
+                <bdi dir='ltr' className='block break-all font-mono text-[11px]'>
+                  {sharedFor.src}
+                </bdi>
+                <ul className='grid gap-1 text-[11px]' data-testid='images-queue-shared-pages'>
+                  {(sharedFor.plan?.references.otherPages || []).map((page) => (
+                    <li key={page.pageUrl} className='min-w-0 rounded border bg-muted/30 px-2 py-1'>
+                      <bdi dir='ltr' className='block break-all font-mono text-[10px]'>
+                        {absolutePageUrl(page.pageUrl, baseUrl)}
+                      </bdi>
+                      <span className='text-[10px] text-muted-foreground'>{pathOf(page.pageUrl)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <DialogFooter className='flex-wrap gap-2'>
+                  <Button size='sm' variant='ghost' onClick={() => setSharedFor(null)} disabled={running} data-testid='images-queue-shared-cancel'>
+                    {tt('imgx.shared.cancel')}
+                  </Button>
+                  <Button
+                    size='sm'
+                    onClick={() => {
+                      const item = sharedFor
+                      setSharedFor(null)
+                      retryShared(item)
+                    }}
+                    disabled={running}
+                    data-testid='images-queue-shared-confirm'
+                  >
+                    {tt('imgx.shared.confirm')}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          ) : null}
         </div>
       </SheetContent>
     </Sheet>

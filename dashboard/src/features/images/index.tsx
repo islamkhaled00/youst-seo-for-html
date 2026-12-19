@@ -433,6 +433,7 @@ export function ImagesFeature() {
       <DetailsSheet
         row={openRow}
         siteId={siteId as string}
+        baseUrl={query.data?.baseUrl ?? null}
         capability={capability}
         onClose={() => setOpenKey(null)}
         onChanged={() => void query.refetch()}
@@ -442,6 +443,7 @@ export function ImagesFeature() {
         <BulkQueue
           open={queueOpen}
           siteId={siteId}
+          baseUrl={query.data?.baseUrl ?? null}
           rows={selectedRows}
           capability={capability}
           onClose={() => setQueueOpen(false)}

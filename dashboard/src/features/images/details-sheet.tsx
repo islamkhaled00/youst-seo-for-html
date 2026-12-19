@@ -2,33 +2,50 @@
  * The Image Studio details sheet — everything about one image, next to the picture.
  *
  * Five blocks, in the order an editor asks for them:
- *   1. the real bytes (preview, file, format, intrinsic size, weight, path);
+ *   1. the real bytes (preview, file, format, intrinsic size, weight, path) and their SHA-256;
  *   2. metadata — `alt`, `title`, `caption`, with the server's own answer about writing them;
  *   3. findings — every deterministic check, expandable to its evidence;
- *   4. compression and resize — measure first, then write behind a backup, with real before/after;
- *   5. the backups this file already has, and how to put the original back.
+ *   4. compression and resize — measure first, then write behind a backup, with real before/after
+ *      byte counts, the server's own hashes, and a compare block that hashes the *served* bytes in
+ *      the browser so the numbers are checkable instead of credible;
+ *   5. the backups this file already has, and putting the original back — verified by comparing the
+ *      hash the server restored with the hash of the bytes it now serves.
  *
- * It refuses to pretend in two places, on purpose:
- *   • metadata writes: this build has no image-metadata endpoint, so the sheet asks the server and
- *     reports its answer verbatim instead of showing a Save button that cannot work;
- *   • shared files: the server refuses an apply that would change a file other pages reference,
- *     and the sheet shows the refusal and the page list rather than quietly confirming for you.
+ * It refuses to pretend in three places, on purpose:
+ *   • metadata writes: this build has no image-metadata endpoint. The sheet asks the server, shows
+ *     «الحفظ غير متاح في هذه النسخة» with the route, the status and the server's own code, prints
+ *     the exact JSON body it would send, and disables the Save button. No fake success, and no
+ *     "saved" state that only lives in React;
+ *   • shared files: a file more than one page references is listed with every page's URL and is
+ *     written only after an explicit confirmation for that file — the server refuses without it
+ *     (`ESHARED`), and the refusal is shown instead of being swallowed;
+ *   • restores: the bytes are hashed again after the restore and compared with the server's own
+ *     checksum; a mismatch is printed as a mismatch.
  */
-import { useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Lock, RotateCcw, Save, ScanSearch, Wand2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Hash, Lock, RotateCcw, Save, ScanSearch, Share2, ShieldCheck, Wand2 } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { toApiFailure } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
 import { pathOf } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import {
   applyOptimisation,
   fetchBackups,
   imageUrl,
+  metadataPayload,
   previewOptimisation,
   probeImageMetadata,
   restoreImage,
@@ -42,7 +59,9 @@ import {
   type Refusal,
   type SharpCapability,
 } from './api'
+import { readServedBytes, type ServedBytes } from './bytes'
 import { BADGE_VARIANT, checkLabel, formatBytes, percentText } from './format'
+import { absolutePageUrl } from './urls'
 import { useImageT } from './messages'
 
 const FORMAT_ORDER = ['webp', 'avif', 'jpeg', 'png']
@@ -57,12 +76,15 @@ function refusalOf(error: unknown): Refusal {
 export function DetailsSheet({
   row,
   siteId,
+  baseUrl,
   capability,
   onClose,
   onChanged,
 }: {
   row: ImageRow | null
   siteId: string
+  /** the website's own base URL, so a shared-file list prints absolute URLs, not bare paths */
+  baseUrl: string | null | undefined
   capability: SharpCapability | undefined
   onClose: () => void
   onChanged: () => void
@@ -80,7 +102,7 @@ export function DetailsSheet({
             <FileBlock row={row} siteId={siteId} lang={lang} />
             <MetadataBlock row={row} siteId={siteId} onChanged={onChanged} />
             <FindingsBlock row={row} />
-            <OptimiseBlock row={row} siteId={siteId} capability={capability} onChanged={onChanged} />
+            <OptimiseBlock row={row} siteId={siteId} baseUrl={baseUrl} capability={capability} onChanged={onChanged} />
             <BackupsBlock row={row} siteId={siteId} onChanged={onChanged} />
           </div>
         ) : null}
@@ -89,10 +111,51 @@ export function DetailsSheet({
   )
 }
 
+/* ------------------------------------------------------------- served bytes ---- */
+
+/**
+ * The bytes the server actually serves for this file, hashed in the browser.
+ *
+ * Not a substitute for the server's numbers — a second reading of them. `read()` is called again
+ * after a write or a restore, which is what turns "restore returns the original" from a claim into
+ * two hashes a reader can compare.
+ */
+function useServedBytes(siteId: string, row: ImageRow) {
+  const [data, setData] = useState<ServedBytes | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const hasFile = Boolean(row.file)
+
+  const read = useCallback(async () => {
+    if (!hasFile) return null
+    setBusy(true)
+    setError(null)
+    try {
+      const next = await readServedBytes(siteId, row.src)
+      setData(next)
+      return next
+    } catch (failure) {
+      const normal = toApiFailure(failure)
+      setError(normal.code + ' · ' + normal.message)
+      setData(null)
+      return null
+    } finally {
+      setBusy(false)
+    }
+  }, [hasFile, siteId, row.src])
+
+  useEffect(() => {
+    void read()
+  }, [read])
+
+  return { data, error, busy, read }
+}
+
 /* ------------------------------------------------------------------- file ---- */
 
 function FileBlock({ row, siteId, lang }: { row: ImageRow; siteId: string; lang: 'ar' | 'en' }) {
   const tt = useImageT()
+  const served = useServedBytes(siteId, row)
   return (
     <section className='grid gap-2' data-testid='images-sheet-file'>
       <div className='grid h-48 w-full place-items-center overflow-hidden rounded-lg border bg-muted/40'>
@@ -113,6 +176,28 @@ function FileBlock({ row, siteId, lang }: { row: ImageRow; siteId: string; lang:
         <Fact label='declared' value={(row.widthAttr || '—') + '×' + (row.heightAttr || '—')} />
         <Fact label={tt('img.kind.decorative')} value={tt(('img.kind.' + row.kind) as 'img.kind.decorative')} />
       </dl>
+
+      {/* the second reading: bytes and hash of what /api/v1/images/file serves right now */}
+      <div className='grid gap-1 rounded-md border border-dashed p-2 text-[11px]' data-testid='images-served-bytes'>
+        <p className='flex items-center gap-1 font-medium text-muted-foreground'>
+          <Hash className='size-3' aria-hidden='true' />
+          {tt('imgx.bytes.served')}
+        </p>
+        {served.busy && !served.data ? (
+          <p className='text-muted-foreground'>{tt('imgx.served.reading')}</p>
+        ) : served.error ? (
+          <p className='text-status-warning' data-testid='images-served-error'>
+            {served.error}
+          </p>
+        ) : served.data ? (
+          <p className='tabular-nums text-muted-foreground' data-testid='images-served-hash' data-sha256={served.data.sha256}>
+            {formatBytes(served.data.bytes, lang)} · <bdi dir='ltr'>sha256:{served.data.sha256}</bdi>
+          </p>
+        ) : (
+          <p className='text-muted-foreground'>{tt('imgx.served.none')}</p>
+        )}
+      </div>
+
       <p className='text-[11px] text-muted-foreground' data-testid='images-sheet-references'>
         {tt('imgx.sheet.references')}:{' '}
         {row.references.length ? row.references.map((one) => pathOf(one.url) || one.url).join(' · ') : tt('img.refs.none')}
@@ -140,11 +225,11 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
   const [title, setTitle] = useState(row.title ?? '')
   const [caption, setCaption] = useState('')
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
   const [scanning, setScanning] = useState(false)
   const [scanNote, setScanNote] = useState<string | null>(null)
 
-  // The probe runs once per image: it is a question about *this server*, not about the image.
+  // The probe runs once per server: it is a question about *this build*, not about the image.
   const probe = useQuery<MetadataProbe>({
     queryKey: ['images-metadata-probe', siteId],
     queryFn: () => probeImageMetadata(siteId),
@@ -153,29 +238,31 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
     retry: false,
   })
 
-  // Keyed on the file, not on the row object: a refetch must not wipe what is being typed.
+  // Keyed on the occurrence, not on the row object: a refetch must not wipe what is being typed.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     setAlt(row.alt ?? '')
     setTitle(row.title ?? '')
     setCaption('')
-    setSaved(null)
+    setNote(null)
   }, [row.key])
 
   const verdict = probe.data?.verdict
   const writable = verdict === 'present'
   const dirty = alt !== (row.alt ?? '') || title !== (row.title ?? '') || caption !== ''
+  const payload = metadataPayload(siteId, { src: row.src, pageId: row.pageId }, { alt, title, caption })
 
   const save = async () => {
     setSaving(true)
-    setSaved(null)
+    setNote(null)
     try {
-      await writeImageMetadata(siteId, { src: row.src, alt, title, caption })
-      setSaved(tt('imgx.meta.saved', { src: row.src }))
+      const result = await writeImageMetadata(siteId, payload)
+      setNote(tt('imgx.meta.saved', { src: result.src }))
+      // The refetch is the proof: the values below come back from the server, not from this state.
       onChanged()
     } catch (error) {
       const failure = toApiFailure(error)
-      setSaved(failure.code + ' · ' + failure.message)
+      setNote(failure.code + ' · ' + failure.message)
     } finally {
       setSaving(false)
     }
@@ -213,14 +300,14 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
       </label>
       <label className='grid gap-1 text-[11px] font-medium'>
         {tt('imgx.field.caption')}
-        <Input value={caption} onChange={(event) => setCaption(event.target.value)} disabled data-testid='images-metadata-caption' />
+        <Input value={caption} onChange={(event) => setCaption(event.target.value)} disabled={!writable} data-testid='images-metadata-caption' />
       </label>
       <p className='text-[11px] text-muted-foreground'>{tt('imgx.field.captionMissing')}</p>
 
-      {/* The server's answer about the write path, verbatim. */}
+      {/* The server's answer about the write path, verbatim — and what would be sent. */}
       <div
         className={
-          'grid gap-1 rounded-md border p-2 text-[11px] ' +
+          'grid gap-1.5 rounded-md border p-2 text-[11px] ' +
           (verdict === 'present' ? 'border-status-good/50' : 'border-dashed')
         }
         data-testid='images-metadata-capability'
@@ -231,22 +318,35 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
         ) : verdict === 'present' ? (
           <p className='text-status-good'>{tt('imgx.meta.present')}</p>
         ) : verdict === 'blocked' ? (
-          <p className='text-status-bad'>
-            {tt('imgx.meta.blocked', { status: probe.data?.status ?? 0, code: probe.data?.code || '—' })}
-          </p>
+          <>
+            <p className='flex items-center gap-1 font-medium text-status-bad'>
+              <Lock className='size-3' aria-hidden='true' />
+              {tt('imgx.meta.blocked', { status: probe.data?.status ?? 0, code: probe.data?.code || '—' })}
+            </p>
+            <p className='text-muted-foreground'>{probe.data?.message}</p>
+          </>
         ) : (
           <>
-            <p className='flex items-center gap-1 font-medium text-status-warning'>
+            <p className='flex items-center gap-1 font-medium text-status-warning' data-testid='images-metadata-unavailable'>
               <Lock className='size-3' aria-hidden='true' />
-              {tt('imgx.meta.absent')}
+              {tt('imgx.meta.unavailable')}
             </p>
-            <p className='text-muted-foreground'>
-              {tt('imgx.meta.absentBody', {
+            <p className='text-muted-foreground' data-testid='images-metadata-reason'>
+              {tt('imgx.meta.unavailableBody', {
                 route: probe.data?.route || 'PUT /api/v1/images/metadata',
                 status: probe.data?.status ?? 0,
                 code: probe.data?.code || '—',
+                message: probe.data?.message || '—',
               })}
             </p>
+            <p className='text-[10px] font-medium text-muted-foreground'>{tt('imgx.meta.payload')}</p>
+            <pre
+              dir='ltr'
+              className='overflow-x-auto rounded bg-muted/50 p-1.5 text-[10px]'
+              data-testid='images-metadata-payload'
+            >
+              {JSON.stringify(payload, null, 1)}
+            </pre>
           </>
         )}
       </div>
@@ -260,7 +360,11 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
           <ScanSearch className='size-3' aria-hidden='true' />
           {scanning ? tt('img.scan.running') : tt('imgx.meta.rescan')}
         </Button>
-        {saved ? <span className='text-[11px] text-muted-foreground'>{saved}</span> : null}
+        {note ? (
+          <span className='text-[11px] text-muted-foreground' data-testid='images-metadata-save-note'>
+            {note}
+          </span>
+        ) : null}
         {scanNote ? <span className='text-[11px] text-muted-foreground'>{scanNote}</span> : null}
       </div>
     </section>
@@ -321,14 +425,74 @@ function FindingsBlock({ row }: { row: ImageRow }) {
 
 /* --------------------------------------------------------------- optimise ---- */
 
+/**
+ * The confirmation a shared file needs before it is written.
+ *
+ * It lives in its own dialog because the write is not a checkbox in a form: every page that
+ * references the file is listed by absolute URL, and the only way to continue is a button that says
+ * what it does. The server refuses the same write without `confirmShared: true` (409 `ESHARED`), so
+ * a client that skipped this dialog would get a refusal — not a silent write.
+ */
+function SharedFileDialog({
+  pages,
+  baseUrl,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  pages: { pageUrl: string }[]
+  baseUrl: string | null | undefined
+  busy: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const tt = useImageT()
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onCancel() }}>
+      <DialogContent className='sm:max-w-lg' data-testid='images-shared-dialog'>
+        <DialogHeader>
+          <DialogTitle className='flex items-center gap-2'>
+            <Share2 className='size-4' aria-hidden='true' />
+            {tt('imgx.shared.title')}
+          </DialogTitle>
+          <DialogDescription>{tt('imgx.shared.body', { n: pages.length })}</DialogDescription>
+        </DialogHeader>
+        <div className='grid gap-1 text-[11px]'>
+          <p className='font-medium'>{tt('imgx.shared.pages')}</p>
+          <ul className='grid gap-1' data-testid='images-shared-pages'>
+            {pages.map((page) => (
+              <li key={page.pageUrl} className='min-w-0 rounded border bg-muted/30 px-2 py-1'>
+                <bdi dir='ltr' className='block break-all font-mono text-[10px]'>
+                  {absolutePageUrl(page.pageUrl, baseUrl)}
+                </bdi>
+                <span className='text-[10px] text-muted-foreground'>{pathOf(page.pageUrl)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <DialogFooter className='flex-wrap gap-2'>
+          <Button size='sm' variant='ghost' onClick={onCancel} disabled={busy} data-testid='images-shared-cancel'>
+            {tt('imgx.shared.cancel')}
+          </Button>
+          <Button size='sm' onClick={onConfirm} disabled={busy} data-testid='images-shared-confirm'>
+            {busy ? tt('imgx.meta.saving') : tt('imgx.shared.confirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 function OptimiseBlock({
   row,
   siteId,
+  baseUrl,
   capability,
   onChanged,
 }: {
   row: ImageRow
   siteId: string
+  baseUrl: string | null | undefined
   capability: SharpCapability | undefined
   onChanged: () => void
 }) {
@@ -340,20 +504,22 @@ function OptimiseBlock({
     return ordered.length ? ordered : FORMAT_ORDER
   }, [capability])
 
+  const queryClient = useQueryClient()
   const [format, setFormat] = useState('webp')
   const [quality, setQuality] = useState('80')
   const [maxWidth, setMaxWidth] = useState('')
   const [plan, setPlan] = useState<OptimisePlan | null>(null)
   const [refusal, setRefusal] = useState<Refusal | null>(null)
   const [applied, setApplied] = useState<ApplyResponse['applied'] | null>(null)
-  const [confirmShared, setConfirmShared] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState<'measure' | 'apply' | null>(null)
+  const served = useServedBytes(siteId, row)
 
   useEffect(() => {
     setPlan(null)
     setRefusal(null)
     setApplied(null)
-    setConfirmShared(false)
+    setConfirming(false)
   }, [row.key])
 
   const canOptimise = capability?.canOptimise !== false
@@ -363,6 +529,7 @@ function OptimiseBlock({
     quality: Number(quality) || undefined,
     maxWidth: maxWidth ? Number(maxWidth) : undefined,
   }
+  const sharedPages = plan?.references.otherPages ?? []
 
   const measure = async () => {
     setBusy('measure')
@@ -379,7 +546,7 @@ function OptimiseBlock({
     }
   }
 
-  const apply = async () => {
+  const write = async (confirmShared: boolean) => {
     setBusy('apply')
     setRefusal(null)
     try {
@@ -389,12 +556,27 @@ function OptimiseBlock({
         confirmShared: confirmShared || undefined,
       })
       setApplied(result.applied)
+      setConfirming(false)
       onChanged()
+      // the backups block is already mounted with the pre-write list: it has to read the server
+      // again or the write it just made would not be restorable from this sheet
+      void queryClient.invalidateQueries({ queryKey: ['images-backups', siteId] })
+      // hash the bytes the server now serves: the write's own numbers, checked from outside
+      void served.read()
     } catch (error) {
       setRefusal(refusalOf(error))
     } finally {
       setBusy(null)
     }
+  }
+
+  const requestWrite = () => {
+    // A file two pages share is never written on one click: the dialog lists them by URL first.
+    if (sharedPages.length > 0) {
+      setConfirming(true)
+      return
+    }
+    void write(false)
   }
 
   if (!row.file) {
@@ -405,6 +587,24 @@ function OptimiseBlock({
       </section>
     )
   }
+
+  const servedMatchesBefore = Boolean(plan && served.data && served.data.sha256 === plan.sha256.before)
+  const servedMatchesAfter = Boolean(plan && served.data && served.data.sha256 === plan.sha256.after)
+  /**
+   * Which state the compare block is reporting:
+   *   before  nothing has been written and the file served is the measured input
+   *   after   the write overwrote this file (same path) and the served bytes are the plan's output
+   *   kept    the write produced a NEW file; the original bytes are untouched — which is the
+   *           honest reading for a conversion, not "nothing happened"
+   *   none    the served bytes match neither measurement
+   */
+  const compareState = servedMatchesBefore
+    ? applied
+      ? 'kept'
+      : 'before'
+    : servedMatchesAfter
+      ? 'after'
+      : 'none'
 
   return (
     <section className='grid gap-2 rounded-xl border bg-card p-3' data-testid='images-sheet-optimise'>
@@ -463,20 +663,63 @@ function OptimiseBlock({
       <p className='text-[10px] text-muted-foreground'>{tt('imgx.opt.formats', { list: formats.join(', ') })}</p>
 
       {plan ? (
-        <dl className='grid grid-cols-2 gap-1 text-[11px] sm:grid-cols-3' data-testid='images-optimise-plan'>
-          <Fact label={tt('img.opt.before')} value={formatBytes(plan.beforeBytes, lang)} />
-          <Fact label={tt('img.opt.after')} value={formatBytes(plan.afterBytes, lang)} />
-          <Fact label={tt('img.opt.saved')} value={percentText(plan.savedPercent, lang)} />
-          <Fact
-            label='dimensions'
-            value={tt('imgx.opt.dimensions', {
-              from: plan.width.from ? plan.width.from + '×' + (plan.height.from ?? '?') : tt('imgx.opt.keep'),
-              to: plan.width.to ? plan.width.to + '×' + (plan.height.to ?? '?') : tt('imgx.opt.keep'),
-            })}
-          />
-          <Fact label={tt('img.opt.target')} value={plan.target} />
-          <Fact label='path' value={plan.samePath ? tt('imgx.opt.samePath') : tt('imgx.opt.newPath')} />
-        </dl>
+        <>
+          <dl className='grid grid-cols-2 gap-1 text-[11px] sm:grid-cols-3' data-testid='images-optimise-plan'>
+            <Fact label={tt('img.opt.before')} value={formatBytes(plan.beforeBytes, lang)} />
+            <Fact label={tt('img.opt.after')} value={formatBytes(plan.afterBytes, lang)} />
+            <Fact label={tt('img.opt.saved')} value={percentText(plan.savedPercent, lang)} />
+            <Fact
+              label='dimensions'
+              value={tt('imgx.opt.dimensions', {
+                from: plan.width.from ? plan.width.from + '×' + (plan.height.from ?? '?') : tt('imgx.opt.keep'),
+                to: plan.width.to ? plan.width.to + '×' + (plan.height.to ?? '?') : tt('imgx.opt.keep'),
+              })}
+            />
+            <Fact label={tt('img.opt.target')} value={plan.target} />
+            <Fact label='path' value={plan.samePath ? tt('imgx.opt.samePath') : tt('imgx.opt.newPath')} />
+          </dl>
+
+          {/* compare: the server's measurement next to the bytes it serves, hashed here */}
+          <div className='grid gap-1 rounded-md border p-2 text-[11px]' data-testid='images-compare'>
+            <p className='font-medium text-muted-foreground'>{tt('imgx.compare.title')}</p>
+            <div className='grid gap-0.5 tabular-nums'>
+              <p data-testid='images-compare-served' data-sha256={served.data?.sha256 || ''}>
+                <span className='text-muted-foreground'>{tt('imgx.compare.now')}: </span>
+                {served.data ? formatBytes(served.data.bytes, lang) : '—'} ·{' '}
+                <bdi dir='ltr' className='font-mono text-[10px]'>
+                  sha256:{served.data?.sha256 || '—'}
+                </bdi>
+              </p>
+              <p data-testid='images-compare-before'>
+                <span className='text-muted-foreground'>{tt('imgx.compare.planBefore')}: </span>
+                {formatBytes(plan.beforeBytes, lang)} ·{' '}
+                <bdi dir='ltr' className='font-mono text-[10px]'>
+                  sha256:{plan.sha256.before}
+                </bdi>
+              </p>
+              <p data-testid='images-compare-after'>
+                <span className='text-muted-foreground'>{tt('imgx.compare.planAfter')}: </span>
+                {formatBytes(plan.afterBytes, lang)} ·{' '}
+                <bdi dir='ltr' className='font-mono text-[10px]'>
+                  sha256:{plan.sha256.after}
+                </bdi>
+              </p>
+            </div>
+            <p
+              className={compareState === 'none' ? 'text-muted-foreground' : 'text-status-good'}
+              data-testid='images-compare-verdict'
+              data-match={compareState}
+            >
+              {compareState === 'before'
+                ? tt('imgx.compare.matchBefore')
+                : compareState === 'after'
+                  ? tt('imgx.compare.matchAfter')
+                  : compareState === 'kept'
+                    ? tt('imgx.compare.matchKept', { target: applied?.target || plan?.target || '' })
+                    : tt('imgx.compare.unreadable')}
+            </p>
+          </div>
+        </>
       ) : null}
 
       {plan && !plan.gain ? (
@@ -486,34 +729,33 @@ function OptimiseBlock({
         <p className='rounded border border-dashed p-2 text-[11px] text-muted-foreground'>{tt('img.opt.convertNote')}</p>
       ) : null}
 
-      {plan && plan.references.otherPages.length ? (
+      {plan && sharedPages.length ? (
         <div className='grid gap-1 rounded-md border border-status-warning/60 p-2 text-[11px]' data-testid='images-optimise-shared'>
-          <p className='text-status-warning'>{tt('img.opt.shared', { n: plan.references.otherPages.length })}</p>
+          <p className='text-status-warning'>{tt('img.opt.shared', { n: sharedPages.length })}</p>
           <ul className='grid gap-0.5 text-muted-foreground'>
-            {plan.references.otherPages.slice(0, 8).map((page, index) => (
+            {sharedPages.map((page, index) => (
               <li key={page.pageUrl + index}>
-                <bdi dir='ltr'>{pathOf(page.pageUrl) || page.pageUrl}</bdi>
+                <bdi dir='ltr' className='break-all font-mono text-[10px]'>
+                  {absolutePageUrl(page.pageUrl, baseUrl)}
+                </bdi>
               </li>
             ))}
           </ul>
-          <label className='flex items-center gap-2'>
-            <input type='checkbox' checked={confirmShared} onChange={(event) => setConfirmShared(event.target.checked)} />
-            {tt('img.opt.sharedConfirm')}
-          </label>
+          <p className='text-muted-foreground'>{tt('img.opt.sharedHint')}</p>
         </div>
       ) : null}
 
       {refusal ? (
         <div className='grid gap-0.5 rounded-md border border-status-bad/50 p-2 text-[11px]' data-testid='images-optimise-refusal'>
-          <p className='font-medium text-status-bad'>
-            {tt('img.opt.refused', { code: refusal.code })}
-          </p>
+          <p className='font-medium text-status-bad'>{tt('img.opt.refused', { code: refusal.code })}</p>
           <p className='text-muted-foreground'>{refusal.message}</p>
           {refusal.detail && typeof refusal.detail === 'object' && 'otherPages' in (refusal.detail as object) ? (
             <ul className='text-muted-foreground'>
               {((refusal.detail as { otherPages: { pageUrl: string }[] }).otherPages || []).map((page, index) => (
                 <li key={index}>
-                  <bdi dir='ltr'>{page.pageUrl}</bdi>
+                  <bdi dir='ltr' className='break-all'>
+                    {absolutePageUrl(page.pageUrl, baseUrl)}
+                  </bdi>
                 </li>
               ))}
             </ul>
@@ -522,7 +764,14 @@ function OptimiseBlock({
       ) : null}
 
       {applied ? (
-        <div className='grid gap-0.5 rounded-md border border-status-good/50 p-2 text-[11px]' data-testid='images-optimise-applied'>
+        <div
+          className='grid gap-1 rounded-md border border-status-good/50 p-2 text-[11px]'
+          data-testid='images-optimise-applied'
+          data-backup={applied.backupId}
+          data-before={applied.beforeBytes}
+          data-after={applied.afterBytes}
+          data-target={applied.target}
+        >
           <p className='text-status-good'>
             {tt('img.opt.done', {
               before: formatBytes(applied.beforeBytes, lang),
@@ -531,22 +780,44 @@ function OptimiseBlock({
               backup: applied.backupId,
             })}
           </p>
+          <p className='tabular-nums text-muted-foreground' data-testid='images-optimise-applied-bytes'>
+            {formatBytes(applied.beforeBytes, lang)} → {formatBytes(applied.afterBytes, lang)} ·{' '}
+            {tt('imgx.opt.backup', { id: applied.backupId })}
+          </p>
+          {served.data ? (
+            <p className='tabular-nums text-muted-foreground' data-testid='images-optimise-applied-served'>
+              {tt('imgx.compare.now')}: {formatBytes(served.data.bytes, lang)} ·{' '}
+              <bdi dir='ltr' className='font-mono text-[10px]'>
+                sha256:{served.data.sha256}
+              </bdi>
+            </p>
+          ) : null}
         </div>
       ) : null}
 
       <div className='flex flex-wrap items-center gap-2'>
         <Button
           size='sm'
-          onClick={() => void apply()}
+          onClick={requestWrite}
           // The server refuses a shared file before it looks at the target path, so the button
-          // does too: writing a *new* file from a shared source still needs the same explicit yes.
-          disabled={Boolean(busy) || !canOptimise || !plan || !plan.gain || (plan.references.otherPages.length > 0 && !confirmShared)}
+          // does too: a measured plan and an explicit yes (in the dialog) are both required.
+          disabled={Boolean(busy) || !canOptimise || !plan || !plan.gain}
           data-testid='images-optimise-apply'
         >
-          {tt('img.opt.confirm')}
+          {busy === 'apply' ? tt('imgx.meta.saving') : tt('img.opt.confirm')}
         </Button>
         <span className='text-[10px] text-muted-foreground'>{tt('imgx.opt.nothingMeasured')}</span>
       </div>
+
+      {confirming ? (
+        <SharedFileDialog
+          pages={sharedPages}
+          baseUrl={baseUrl}
+          busy={busy === 'apply'}
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => void write(true)}
+        />
+      ) : null}
     </section>
   )
 }
@@ -558,24 +829,48 @@ function BackupsBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: strin
   const { lang } = useI18n()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [verified, setVerified] = useState<{ ok: boolean; text: string; sha256: string } | null>(null)
+  const served = useServedBytes(siteId, row)
   const backups = useQuery({
     queryKey: ['images-backups', siteId],
     queryFn: () => fetchBackups(siteId),
     staleTime: 10_000,
     refetchOnWindowFocus: false,
   })
-  const mine: BackupRow[] = (backups.data?.rows || []).filter((one) => one.src === row.src || one.target === row.src)
+  /**
+   * The server writes `src`/`target` as paths relative to the website root (`assets/x.png`) while
+   * the audit lists the same file with a leading slash (`/assets/x.png`). Comparing the raw strings
+   * hid every backup of every file that is not stored at the root; the comparison strips slashes.
+   */
+  const norm = (value: string | null | undefined) => String(value || '').replace(/^\/+/, '')
+  const mine: BackupRow[] = (backups.data?.rows || []).filter(
+    (one) => norm(one.src) === norm(row.src) || norm(one.target) === norm(row.src) || norm(one.target) === norm(row.absoluteUrl)
+  )
 
   const restore = async (backup: BackupRow) => {
     setBusy(true)
     setNote(null)
+    setVerified(null)
     try {
       const result = await restoreImage(siteId, backup.id)
       setNote(tt('imgx.opt.restored', { src: result.restored.src, id: backup.id }))
       onChanged()
       void backups.refetch()
+      // Re-hash the bytes the server now serves and compare with the checksum it reported.
+      const now = await served.read()
+      if (now) {
+        const ok = now.sha256 === result.restored.sha256
+        setVerified({
+          ok,
+          sha256: now.sha256,
+          text: ok
+            ? tt('imgx.restore.verified', { bytes: formatBytes(now.bytes, lang) })
+            : tt('imgx.restore.mismatch', { served: now.sha256, backup: result.restored.sha256 }),
+        })
+      }
     } catch (error) {
-      setNote(toApiFailure(error).code + ' · ' + toApiFailure(error).message)
+      const failure = toApiFailure(error)
+      setNote(failure.code + ' · ' + failure.message)
     } finally {
       setBusy(false)
     }
@@ -611,7 +906,18 @@ function BackupsBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: strin
           ))}
         </ul>
       )}
-      {note ? <p className='text-[11px] text-muted-foreground'>{note}</p> : null}
+      {note ? <p className='text-[11px] text-muted-foreground' data-testid='images-restore-note'>{note}</p> : null}
+      {verified ? (
+        <p
+          className={'flex items-center gap-1 text-[11px] ' + (verified.ok ? 'text-status-good' : 'text-status-bad')}
+          data-testid='images-restore-verified'
+          data-ok={verified.ok ? '1' : '0'}
+          data-sha256={verified.sha256}
+        >
+          <ShieldCheck className='size-3' aria-hidden='true' />
+          {verified.text}
+        </p>
+      ) : null}
     </section>
   )
 }

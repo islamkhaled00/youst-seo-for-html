@@ -1,11 +1,22 @@
 /**
- * Website SEO Audit — every stored page of the selected website, classified from the record and
- * the analysis it already carries.
+ * Website SEO Audit — every stored page of the selected website, reported on three independent
+ * axes instead of one label.
+ *
+ *   content analysis    was the page analysed, and what did the stored analysis say? (state, score
+ *                       band, and the assessments it rated — a high score never hides a bad note)
+ *   indexing directives what the record tells crawlers (`noindex` / `indexable` / none stored)
+ *   technical issues    the engine validators' structural findings (JSON-LD, hreflang)
  *
  * One data source: `GET /api/v1/websites/:id/technical?limit=500`. The screen adds no request of
  * its own and computes no score: `classify.ts` reads the endpoint's fields, everything else is
- * presentation. Filters, the sort and the "jump to a finding" target live in the URL, so a
- * filtered audit and a single finding are both links.
+ * presentation. Filters, the sort and the "jump to a finding" target live in the URL, so a filtered
+ * audit and a single finding are both links.
+ *
+ * Two actions are real and both go through routes this build serves:
+ *   «تحليل الآن»        POST /api/admin/sites/:id/bulk-analysis — the only route that persists an
+ *                      analysis; the screen reports the page ids the server said it analysed.
+ *   «معاينة الإصلاح»     a preview of one change; the only write it can perform is `robots` on the
+ *                      page record (PUT /v1/websites/:id/pages/:pid), behind an explicit confirm.
  *
  * Empty, loading and failed are three separate states. A failed read prints the server's status,
  * code and request id; a zero-row answer says which endpoint answered zero rows and why that can
@@ -31,9 +42,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { runSiteAnalysis } from './actions'
 import { fetchAudit } from './api'
 import {
-  CLASS_IDS,
+  ANALYSIS_IDS,
+  INDEXABILITY_IDS,
   classifyRow,
   findingAnchor,
   findingParam,
@@ -41,10 +54,13 @@ import {
   parseFindingParam,
   sortPages,
   summaryOf,
-  type AuditClassId,
+  type AnalysisFilter,
+  type ClassifiedPage,
   type Indexability,
   type SortId,
 } from './classify'
+import type { FixPreview } from './fixes'
+import { FixDialog } from './fix-dialog'
 import { resolveSearch, toSearch, type ResolvedSearch } from './search'
 import { useAuditT } from './messages'
 import { PageRow } from './page-row'
@@ -54,6 +70,11 @@ import { SummaryCard, SortableHeader } from './parts'
 function defaultDirFor(sort: SortId): 'asc' | 'desc' {
   return sort === 'analysed' || sort === 'problems' ? 'desc' : 'asc'
 }
+
+type RunState =
+  | { state: 'running'; pageId: string }
+  | { state: 'done'; text: string; tone: string }
+  | null
 
 export function AuditFeature() {
   const { lang, t } = useI18n()
@@ -79,14 +100,17 @@ export function AuditFeature() {
 
   /* the input's own value: filtered immediately, written to the URL after a pause */
   const [text, setText] = useState(current.text)
+  const [run, setRun] = useState<RunState>(null)
+  const [fix, setFix] = useState<{ preview: FixPreview; pageId: string; version: number | null } | null>(null)
   const pages = useMemo(() => (query.data?.rows ?? []).map(classifyRow), [query.data])
   const summary = useMemo(() => summaryOf(pages), [pages])
   const filtered = useMemo(
     () =>
       sortPages(
         filterPages(pages, {
-          cls: current.cls,
+          analysis: current.analysis,
           indexability: current.indexability,
+          technical: current.technical,
           text,
           sort: current.sort,
           dir: current.dir,
@@ -94,7 +118,7 @@ export function AuditFeature() {
         current.sort,
         current.dir
       ),
-    [pages, current.cls, current.indexability, text, current.sort, current.dir]
+    [pages, current.analysis, current.indexability, current.technical, text, current.sort, current.dir]
   )
 
   const apply = useCallback(
@@ -147,7 +171,9 @@ export function AuditFeature() {
   const activePage = active?.pageId ?? null
   const activeKey = active?.key ?? null
   const linkedPage = activePage ? pages.find((page) => page.row.id === activePage) : null
-  const linkedHidden = !!activePage && !filtered.some((page) => page.row.id === activePage)
+  const linkedHidden =
+    !!activePage &&
+    !filtered.some((page) => page.row.id === activePage)
   const activeVisible = !!activePage && !!activeKey && !linkedHidden
 
   useEffect(() => {
@@ -158,12 +184,55 @@ export function AuditFeature() {
     target.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [activePage, activeKey, activeVisible, openKey, filtered.length])
 
-  const hasFilters = current.cls !== 'all' || current.indexability !== 'all' || text.trim() !== ''
+  /* ---- «تحليل الآن»: run the persisted analysis and report what the server said it did ---- */
+  const analyse = useCallback(
+    async (page: ClassifiedPage) => {
+      if (!siteId) return
+      setRun({ state: 'running', pageId: page.row.id })
+      try {
+        const out = await runSiteAnalysis(siteId, {
+          maxPages: 25,
+          includeAnalysed: page.analysisState === 'scored',
+        })
+        const analysedHere = out.analysed.some((one) => one.id === page.row.id)
+        const extra = out.totals.skipped || out.totals.errors
+          ? ' · ' + tt('audit.action.analysePartial', { skipped: out.totals.skipped, errors: out.totals.errors })
+          : ''
+        setRun({
+          state: 'done',
+          tone: analysedHere ? 'text-status-good' : 'text-status-warning',
+          text: analysedHere
+            ? tt('audit.action.analyseDone', {
+                n: out.totals.analysedNow,
+                limit: out.limits.pageLimit,
+              }) + extra
+            : tt('audit.action.analyseNotThis', {
+                n: out.totals.analysedNow,
+                limit: out.limits.pageLimit,
+              }) + extra,
+        })
+        await query.refetch()
+      } catch (error) {
+        const failure = toApiFailure(error)
+        setRun({
+          state: 'done',
+          tone: 'text-status-bad',
+          text: tt('audit.action.analyseFailed', { code: failure.code, message: failure.message }),
+        })
+      }
+    },
+    [siteId, query, tt]
+  )
+
+  const hasFilters =
+    current.analysis !== 'all' || current.indexability !== 'all' || current.technical !== 'all' || text.trim() !== ''
   const clearFilters = () => {
     setText('')
     setOpen([])
-    apply({ cls: 'all', indexability: 'all', text: '', row: null, finding: null })
+    apply({ analysis: 'all', indexability: 'all', technical: 'all', text: '', row: null, finding: null })
   }
+
+  const noMatchIsAxis = current.analysis !== 'all' || current.indexability !== 'all' || current.technical !== 'all'
 
   return (
     <div className='grid gap-5'>
@@ -200,8 +269,6 @@ export function AuditFeature() {
       ) : query.error ? (
         <ErrorPanel
           // normalised here: the shared panel would otherwise print axios's own code
-          // (ERR_BAD_REQUEST) instead of the server's (EFORBIDDEN), and the server's code is the
-          // one a reader can act on.
           error={toApiFailure(query.error)}
           title={tt('audit.errorTitle')}
           onRetry={() => void query.refetch()}
@@ -212,34 +279,85 @@ export function AuditFeature() {
         <EmptyPanel title={tt('audit.empty')} body={tt('audit.emptyBody')} />
       ) : (
         <>
-          <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7'>
+          {/* ---- counters: one per axis, never one combined verdict ---- */}
+          <div className='grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8' data-testid='audit-summary'>
             <SummaryCard
               label={tt('audit.summary.total')}
               value={summary.total}
               hint={tt('audit.summary.totalHint', {
                 indexable: formatNumber(summary.indexability.indexable, lang),
-                noindex: formatNumber(summary.indexability.noindex, lang),
+                noindex: formatNumber(summary.noindex, lang),
                 unstated: formatNumber(summary.indexability.unstated, lang),
               })}
-              active={current.cls === 'all'}
-              onClick={() => apply({ cls: 'all' })}
+              active={!hasFilters}
+              onClick={() =>
+                apply({ analysis: 'all', indexability: 'all', technical: 'all', text: '', row: null, finding: null })
+              }
               testId='audit-summary-total'
             />
-            {CLASS_IDS.map((cls) => {
-              const count = summary.counts[cls]
-              const pct = summary.total ? Math.round((count / summary.total) * 100) : 0
-              return (
-                <SummaryCard
-                  key={cls}
-                  label={tt(('audit.class.' + cls) as 'audit.class.critical')}
-                  value={count}
-                  hint={tt('audit.summary.classHint', { pct: formatNumber(pct, lang) })}
-                  active={current.cls === cls}
-                  onClick={() => apply({ cls: current.cls === cls ? 'all' : cls })}
-                  testId={'audit-summary-' + cls}
-                />
-              )
-            })}
+            <SummaryCard
+              label={tt('audit.summary.analysed')}
+              value={summary.scored}
+              hint={tt('audit.summary.analysedHint', {
+                bad: formatNumber(summary.bands.bad, lang),
+                ok: formatNumber(summary.bands.ok, lang),
+                good: formatNumber(summary.bands.good, lang),
+              })}
+              active={false}
+              testId='audit-summary-analysed'
+            />
+            <SummaryCard
+              label={tt('audit.summary.unanalysed')}
+              value={summary.unanalysed}
+              hint={tt('audit.summary.unanalysedHint', { unscored: formatNumber(summary.unscored, lang) })}
+              active={current.analysis === 'unanalysed'}
+              onClick={() => apply({ analysis: current.analysis === 'unanalysed' ? 'all' : 'unanalysed' })}
+              testId='audit-summary-unanalysed'
+            />
+            <SummaryCard
+              label={tt('audit.summary.bandBad')}
+              value={summary.bands.bad}
+              hint={tt('audit.summary.bandBadHint')}
+              tone={summary.bands.bad ? 'text-status-bad' : undefined}
+              active={current.analysis === 'bad'}
+              onClick={() => apply({ analysis: current.analysis === 'bad' ? 'all' : 'bad' })}
+              testId='audit-summary-band-bad'
+            />
+            <SummaryCard
+              label={tt('audit.summary.bandOk')}
+              value={summary.bands.ok}
+              hint={tt('audit.summary.bandOkHint')}
+              tone={summary.bands.ok ? 'text-status-warning' : undefined}
+              active={current.analysis === 'ok'}
+              onClick={() => apply({ analysis: current.analysis === 'ok' ? 'all' : 'ok' })}
+              testId='audit-summary-band-ok'
+            />
+            <SummaryCard
+              label={tt('audit.summary.bandGood')}
+              value={summary.bands.good}
+              hint={tt('audit.summary.bandGoodHint')}
+              tone={summary.bands.good ? 'text-status-good' : undefined}
+              active={current.analysis === 'good'}
+              onClick={() => apply({ analysis: current.analysis === 'good' ? 'all' : 'good' })}
+              testId='audit-summary-band-good'
+            />
+            <SummaryCard
+              label={tt('audit.summary.noindex')}
+              value={summary.noindex}
+              hint={tt('audit.summary.noindexHint', { bad: formatNumber(summary.badAssessments, lang) })}
+              tone={summary.noindex ? 'text-status-bad' : undefined}
+              active={current.indexability === 'noindex'}
+              onClick={() => apply({ indexability: current.indexability === 'noindex' ? 'all' : 'noindex' })}
+              testId='audit-summary-noindex'
+            />
+            <SummaryCard
+              label={tt('audit.summary.technical')}
+              value={summary.technicalPages}
+              hint={tt('audit.summary.technicalHint')}
+              active={current.technical === 'issues'}
+              onClick={() => apply({ technical: current.technical === 'issues' ? 'all' : 'issues' })}
+              testId='audit-summary-technical'
+            />
           </div>
 
           <section className='min-w-0 overflow-hidden rounded-xl border bg-card'>
@@ -259,17 +377,17 @@ export function AuditFeature() {
                 />
               </div>
               <Select
-                value={current.cls}
-                onValueChange={(value) => apply({ cls: value as AuditClassId | 'all' })}
+                value={current.analysis}
+                onValueChange={(value) => apply({ analysis: value as AnalysisFilter | 'all' })}
               >
-                <SelectTrigger size='sm' aria-label={tt('audit.filter.class')} data-testid='audit-filter-class'>
+                <SelectTrigger size='sm' aria-label={tt('audit.filter.analysis')} data-testid='audit-filter-analysis'>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value='all'>{tt('audit.filter.allClasses')}</SelectItem>
-                  {CLASS_IDS.map((cls) => (
-                    <SelectItem key={cls} value={cls}>
-                      {tt(('audit.class.' + cls) as 'audit.class.critical')}
+                  <SelectItem value='all'>{tt('audit.filter.allAnalysis')}</SelectItem>
+                  {ANALYSIS_IDS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {tt(('audit.analysis.' + value) as 'audit.analysis.unanalysed')}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -283,9 +401,24 @@ export function AuditFeature() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value='all'>{tt('audit.filter.allIndex')}</SelectItem>
-                  <SelectItem value='noindex'>{tt('audit.index.noindex')}</SelectItem>
-                  <SelectItem value='unstated'>{tt('audit.index.unstated')}</SelectItem>
-                  <SelectItem value='indexable'>{tt('audit.index.indexable')}</SelectItem>
+                  {INDEXABILITY_IDS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {tt(('audit.index.' + value) as 'audit.index.noindex')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                value={current.technical}
+                onValueChange={(value) => apply({ technical: value as 'issues' | 'clean' | 'all' })}
+              >
+                <SelectTrigger size='sm' aria-label={tt('audit.filter.technical')} data-testid='audit-filter-technical'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>{tt('audit.filter.allTechnical')}</SelectItem>
+                  <SelectItem value='issues'>{tt('audit.filter.techIssues')}</SelectItem>
+                  <SelectItem value='clean'>{tt('audit.filter.techClean')}</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={current.sort} onValueChange={(value) => apply({ sort: value as SortId, dir: defaultDirFor(value as SortId) })}>
@@ -315,6 +448,18 @@ export function AuditFeature() {
               ) : null}
             </div>
 
+            {run ? (
+              <p
+                className={
+                  'border-b px-3 py-2 text-[11px] ' + (run.state === 'running' ? 'text-muted-foreground' : run.tone)
+                }
+                data-testid='audit-analysis-run'
+                data-state={run.state}
+              >
+                {run.state === 'running' ? tt('audit.action.analysing') : run.text}
+              </p>
+            ) : null}
+
             {linkedHidden && linkedPage ? (
               <div className='flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-xs text-muted-foreground'>
                 <Link2 className='size-3' aria-hidden='true' />
@@ -327,15 +472,10 @@ export function AuditFeature() {
 
             {filtered.length === 0 ? (
               <div className='p-3'>
-                {current.cls !== 'all' && !text.trim() && current.indexability === 'all' ? (
+                {noMatchIsAxis ? (
                   <EmptyPanel
-                    title={tt('audit.noMatchClass', {
-                      cls: tt(('audit.class.' + current.cls) as 'audit.class.critical'),
-                    })}
-                    body={tt('audit.noMatchClassBody', {
-                      total: formatNumber(pages.length, lang),
-                      cls: tt(('audit.class.' + current.cls) as 'audit.class.critical'),
-                    })}
+                    title={tt('audit.noMatchAxis')}
+                    body={tt('audit.noMatchAxisBody', { total: formatNumber(pages.length, lang) })}
                   />
                 ) : (
                   <EmptyPanel title={tt('audit.noMatch')} body={tt('audit.noMatchBody')} />
@@ -352,7 +492,7 @@ export function AuditFeature() {
                  would escape this scroll container and give the whole page a horizontal scroll
                  bar at 390 px. */
               <div className='relative min-w-0 overflow-x-auto'>
-                <table className='w-full min-w-[860px] text-sm' data-testid='audit-table'>
+                <table className='w-full min-w-[960px] text-sm' data-testid='audit-table'>
                   <thead className='bg-muted/40'>
                     <tr>
                       <SortableHeader
@@ -364,16 +504,8 @@ export function AuditFeature() {
                         onSort={onSort}
                       />
                       <th scope='col' className='px-3 py-2 text-start text-xs font-medium text-muted-foreground'>
-                        {tt('audit.col.class')}
+                        {tt('audit.col.analysis')}
                       </th>
-                      <SortableHeader
-                        label={tt('audit.col.score')}
-                        column={tt('audit.col.score')}
-                        sortKey='score'
-                        sort={current.sort}
-                        dir={current.dir}
-                        onSort={onSort}
-                      />
                       <SortableHeader
                         label={tt('audit.col.readability')}
                         column={tt('audit.col.readability')}
@@ -398,6 +530,9 @@ export function AuditFeature() {
                         dir={current.dir}
                         onSort={onSort}
                       />
+                      <th scope='col' className='px-3 py-2 text-start text-xs font-medium text-muted-foreground'>
+                        {tt('audit.col.technical')}
+                      </th>
                       <SortableHeader
                         label={tt('audit.col.analysed')}
                         column={tt('audit.col.analysed')}
@@ -419,8 +554,13 @@ export function AuditFeature() {
                         siteId={siteId}
                         expanded={open.includes(page.row.id)}
                         activeFinding={activeVisible ? activeKey : null}
+                        analysisBusy={run?.state === 'running' && run.pageId === page.row.id}
                         onToggle={() => toggle(page.row.id)}
                         onJump={jump}
+                        onAnalyse={(target) => void analyse(target)}
+                        onPreview={(request) =>
+                          setFix({ preview: request.preview, pageId: request.page.row.id, version: request.page.row.version })
+                        }
                       />
                     ))}
                   </tbody>
@@ -436,9 +576,7 @@ export function AuditFeature() {
                 <span>·</span>
                 <span>{tt('audit.period')}</span>
               </p>
-              <p>
-                {tt('audit.index.note')} {tt('audit.openEditorNote')}
-              </p>
+              <p>{tt('audit.index.note')} {tt('audit.studioNote')}</p>
               {query.data?.hasMore ? (
                 <p className='text-status-warning'>
                   {tt('audit.truncated', {
@@ -455,24 +593,16 @@ export function AuditFeature() {
                   <p>{tt('audit.rules.intro')}</p>
                   <ol className='grid list-decimal gap-1 ps-4'>
                     <li>
-                      <b>{tt('audit.class.unanalysed')}</b> — {tt('audit.rules.unanalysed')}
+                      <b>{tt('audit.axis.analysis')}</b> — {tt('audit.rules.analysis')}
                     </li>
                     <li>
-                      <b>{tt('audit.class.unavailable')}</b> — {tt('audit.rules.unavailable')}
+                      <b>{tt('audit.axis.directives')}</b> — {tt('audit.rules.directives')}
                     </li>
                     <li>
-                      <b>{tt('audit.class.critical')}</b> — {tt('audit.rules.critical')}
-                    </li>
-                    <li>
-                      <b>{tt('audit.class.seo')}</b> — {tt('audit.rules.seo')}
-                    </li>
-                    <li>
-                      <b>{tt('audit.class.improve')}</b> — {tt('audit.rules.improve')}
-                    </li>
-                    <li>
-                      <b>{tt('audit.class.optimized')}</b> — {tt('audit.rules.optimized')}
+                      <b>{tt('audit.axis.technical')}</b> — {tt('audit.rules.technical')}
                     </li>
                   </ol>
+                  <p>{tt('audit.rules.bands')}</p>
                   <p>{tt('audit.rules.precedence')}</p>
                 </div>
               </details>
@@ -496,6 +626,15 @@ export function AuditFeature() {
           </section>
         </>
       )}
+
+      <FixDialog
+        preview={fix?.preview ?? null}
+        siteId={siteId}
+        pageId={fix?.pageId ?? ''}
+        version={fix?.version ?? null}
+        onClose={() => setFix(null)}
+        onApplied={() => void query.refetch()}
+      />
     </div>
   )
 }
