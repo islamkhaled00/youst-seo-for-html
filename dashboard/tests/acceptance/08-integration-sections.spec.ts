@@ -4,8 +4,8 @@
  *
  * None of them has credentials or an App installation here, so the acceptance question is not
  * "does it show numbers" but "does it say exactly what is missing and refuse to invent a number".
- * The redirects screen has a 501 stub behind it and must say so instead of rendering an empty table
- * that looks like "no rules".
+ * The redirects screen now shows the per-website `_redirects` manager (STUDIO-7); the other
+ * sections state the exact missing credential or installation instead of rendering a number.
  *
  * Note for the owner: `lib/nav.ts` still marks `redirects` and `reports` as `available: false`, and
  * `google` / `indexnow` / `github` are not in the registry at all — the routes exist and render, but
@@ -51,17 +51,17 @@ test.describe('integration sections show what is missing, never a number', () =>
     await shot(page, '41-reports-needs-credentials', testInfo)
   })
 
-  test('redirects: the 501 stub is shown as an unimplemented API, not as "no rules"', async ({ page }, testInfo) => {
-    // the 501 on /api/v1/redirects is the product's declared answer, not a crash: allow it here
-    const errors = await open(page, '/redirects', { allow: ['/api/v1/redirects'] })
+  test('redirects: per-website rules are managed here, not a 501 stub', async ({ page }, testInfo) => {
+    // STUDIO-7 replaced the 501 stub with GET/POST/DELETE /websites/:wid/redirects, so the screen
+    // now offers the manager; the Studio-7 spec covers create → resolve → delete end to end.
+    const errors = await open(page, '/redirects')
     const main = page.locator('main')
-    await expect(main).toContainText(/501/)
-    await expect(main).toContainText(/NOT_IMPLEMENTED/)
-    await expect(main).toContainText(/Not implemented in this API/i)
-    // and the part that IS implemented (links + pages) is still shown from real data
-    await expect(main).toContainText(/What the product does implement/i)
+    await expect(main).toContainText(/Redirects/i)
+    await expect(main).toContainText(/301/)
+    await expect(main).not.toContainText(/NOT_IMPLEMENTED/)
+    await expect(main).not.toContainText(/\b501\b/)
     await expectNoServerError(page, errors)
-    await shot(page, '42-redirects-501-stub', testInfo)
+    await shot(page, '42-redirects-manager', testInfo)
   })
 
   test('google search console: names the missing service account, no metric', async ({ page }, testInfo) => {

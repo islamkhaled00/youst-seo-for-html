@@ -155,7 +155,9 @@ test.describe('shared files and the optimiser, with real bytes on both sides', (
 
     // (b) the UI: measure, then the confirmation dialog lists the URLs before anything is written
     await openImageSheet(page, shared!.key)
-    await page.getByTestId('images-optimise-format').selectOption('webp')
+    // avif, not webp: the bulk spec earlier in this suite already converted this shared file to
+    // webp, and a conversion never overwrites an existing target without overwrite: true
+    await page.getByTestId('images-optimise-format').selectOption('avif')
     await page.getByTestId('images-optimise-measure').click()
     await expect(page.getByTestId('images-optimise-plan')).toBeVisible()
     await expect(page.getByTestId('images-optimise-shared')).toBeVisible()

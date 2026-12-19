@@ -54,7 +54,9 @@ test.describe('external integrations without credentials', () => {
 
     // the two integrations that need no third-party credential are actually working
     expect(body.sitemap.state).toBe('ok')
-    expect(body.sitemap.count).toBe(A.pages.length)
+    // the never-analysed fixture carries `noindex`, so the sitemap lists the indexable pages
+    // (one fewer than the stored pages) — STUDIO-7's exclusion rules, not a lost page
+    expect(body.sitemap.count).toBe(A.pages.length - 1)
     expect(body.robots.state).toBe('ok')
   })
 
@@ -81,8 +83,9 @@ test.describe('external integrations without credentials', () => {
     const sitemap = await page.context().request.get(`/sitemap.xml?site=${A.id}`)
     expect(sitemap.status()).toBe(200)
     const xml = await sitemap.text()
-    // one <loc> per stored page, all on the website's own base URL
-    expect(xml.match(/<loc>/g)?.length).toBe(A.pages.length)
+    // one <loc> per indexable stored page, all on the website's own base URL; the noindex
+    // never-analysed fixture is excluded (and the exclusion is reported by /integrations/status)
+    expect(xml.match(/<loc>/g)?.length).toBe(A.pages.length - 1)
     expect(xml).toContain('https://nileplast.example/about/')
 
     const robots = await page.context().request.get(`/robots.txt?site=${A.id}`)

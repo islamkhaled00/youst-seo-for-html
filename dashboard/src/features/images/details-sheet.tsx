@@ -566,6 +566,8 @@ function OptimiseBlock({
       void served.read()
     } catch (error) {
       setRefusal(refusalOf(error))
+      // a refused confirmation must not leave the dialog covering the reason it was refused
+      setConfirming(false)
     } finally {
       setBusy(null)
     }

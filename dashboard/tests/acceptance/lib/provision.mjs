@@ -26,6 +26,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, execSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { writeGalleryImages } from './fixture-images.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const REPO = path.resolve(HERE, '../../../..')
@@ -224,6 +225,9 @@ function addNoHeadingPage(siteDir) {
     '<figure><img src="/assets/gallery/plant-line.png" alt="Injection moulding line at the Nile Plastics plant" width="600"><figcaption>The moulding line.</figcaption></figure>',
     '<img src="/assets/gallery/certified.png" width="96" height="96">',
     '<img src="/assets/gallery/packaging.png" alt="Cartons stacked and wrapped for dispatch" width="600">',
+    // A file the site declares and the disk does not have: the image studio must show a labelled
+    // placeholder for it, never a stand-in picture (and never the product's own logo).
+    '<img src="/assets/gallery/missing-shot.png" alt="A photograph that was never uploaded" width="600">',
   ].join('\n')
   html = /<\/article>/i.test(html)
     ? html.replace(/<\/article>/i, gallery + '\n</article>')
@@ -429,6 +433,12 @@ export async function provision({ verbose = true } = {}) {
 
   log('disposable copies of the demo sites')
   copySite(demoA, SITE_A)
+  // The suite draws its own gallery pictures instead of trusting the demo's files: the demo once
+  // carried byte-identical copies of the product artwork under these names, and the image studio
+  // (correctly) showed them. Owning the pixels here means a card that shows the brand logo is a
+  // failure of the dashboard, not an accident of the demo.
+  const gallery = writeGalleryImages(path.join(SITE_A, 'assets', 'gallery'), { backup: false })
+  log('gallery fixture', gallery.map((g) => g.name + ' ' + g.width + '×' + g.height + ' ' + g.bytes + 'B').join(' · '))
   addNoHeadingPage(SITE_A)
   copySite(demoB, SITE_B)
   copySite(demoA, SITE_F, {
@@ -628,6 +638,11 @@ export async function provision({ verbose = true } = {}) {
   }
 
   const pageA = pages[siteA.id]
+  // pages[] was summarised before the never-analysed fixture was written; the state list must
+  // match what the server now serves, or specs that compare a.pages.length fail by one.
+  if (pageA && !pageA.some((p) => p.url === neverAnalysed.url)) {
+    pageA.push({ url: neverAnalysed.url, id: neverAnalysed.id, locale: 'ar', headings: 2 })
+  }
   const byUrl = (wid, url) => (pages[wid] || []).find((p) => p.url === url)
   const state = {
     createdAt: new Date().toISOString(),
