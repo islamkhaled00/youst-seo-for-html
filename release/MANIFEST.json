@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "commitRoles": {
-    "sourceSha": "51b02bdaebfdf2ff4a7c898c6dd10cff2fa2a9e3",
+    "sourceSha": "0f383b67b9ba494d6434a02d24e44e3dfb8e86ad",
     "sourceShaNote": "the commit whose tracked tree was packed into these artifacts; it carries the F8 packing fix and its regression gate",
     "deliveryNote": "release/ is excluded from the source bundle, so the metadata commit that stores these numbers does not change any artifact digest — a file cannot contain the hash of the commit that contains it",
     "artifactDigests": "see artifacts[].sha256 and CHECKSUMS.txt; verify with `cd release && sha256sum -c CHECKSUMS.txt`"
@@ -10,19 +10,19 @@
   "version": "0.1.0",
   "licence": "GPL-3.0",
   "build": {
-    "at": "2026-12-19T16:22:18.585Z",
+    "at": "2026-12-19T16:57:43.213Z",
     "node": "v24.14.0",
     "npm": "11.9.0",
     "platform": "win32-x64",
     "git": {
       "branch": "hermes/studio-recovery",
-      "sha": "51b02bdaebfdf2ff4a7c898c6dd10cff2fa2a9e3",
-      "short": "51b02bd",
+      "sha": "0f383b67b9ba494d6434a02d24e44e3dfb8e86ad",
+      "short": "0f383b6",
       "dirty": true
     },
     "rootBundle": {
-      "source": "git archive 51b02bdaebfdf2ff4a7c898c6dd10cff2fa2a9e3 (tracked files only, materialised outside the working tree)",
-      "commit": "51b02bdaebfdf2ff4a7c898c6dd10cff2fa2a9e3",
+      "source": "git archive 0f383b67b9ba494d6434a02d24e44e3dfb8e86ad (tracked files only, materialised outside the working tree)",
+      "commit": "0f383b67b9ba494d6434a02d24e44e3dfb8e86ad",
       "files": 1189,
       "excluded": [
         "release/CHECKSUMS.txt",
@@ -399,7 +399,7 @@
       "scope": "root",
       "file": "rankmadar-0.1.0.tgz",
       "path": "dist/rankmadar-0.1.0.tgz",
-      "source": "git archive 51b02bdaebfdf2ff4a7c898c6dd10cff2fa2a9e3 (tracked files only, materialised outside the working tree)",
+      "source": "git archive 0f383b67b9ba494d6434a02d24e44e3dfb8e86ad (tracked files only, materialised outside the working tree)",
       "bytes": 49241718,
       "sha256": "844eb132c0e2abd0ad4bd87e69d0a3641a06c26d909667475bffe59c634774ba",
       "npmIntegrity": "sha512-BTKS0SQTYCS0Ati0i/NAN479bdfqLATVSNfV9diS/gqoFxTT9gbNQFCkSn8H0QZkcHtGFOOLeTuAWXAK+yu5wA==",
