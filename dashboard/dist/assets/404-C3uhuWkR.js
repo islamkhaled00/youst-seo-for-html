@@ -1,0 +1,1 @@
+import{I as e}from"./index-CKJV-yuR.js";var t=e;export{t as component};

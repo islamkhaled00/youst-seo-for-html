@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { RedirectsFeature } from '@/features/redirects'
+import { RedirectManager } from '@/features/redirects/manager'
 import { useSiteContext } from '@/context/site-provider'
 import { siteSearchSchema, useSyncSiteFromSearch } from '@/hooks/use-sync-site'
 
@@ -12,5 +12,5 @@ function RouteComponent() {
   const { site } = Route.useSearch()
   useSyncSiteFromSearch(site)
   const { siteId } = useSiteContext()
-  return <RedirectsFeature siteId={site || siteId} />
+  return <RedirectManager siteId={site || siteId} />
 }

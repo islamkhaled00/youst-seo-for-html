@@ -69,6 +69,9 @@ export function GithubFeature() {
   /** The claim endpoint answers `{ installation }` on success and an error body on refusal. */
   const claimBody = dataOf(claim.data)
   const rows = data?.rows || []
+  const repositories = useInstallationRepositories(installationId || null)
+  const granted = dataOf(repositories.data)?.rows || []
+  const repoGranted = granted.some((entry) => entry.fullName === repo)
   const orgIds = useMemo(() => [...new Set(websites.map((w) => w.orgId).filter(Boolean))], [websites])
   const canManage = permissions.includes('website.manage')
   const canApply = permissions.includes('apply.run')
@@ -104,6 +107,7 @@ export function GithubFeature() {
   return (
     <div className='grid gap-5'>
       {header}
+      <ol data-testid='github-steps' className='flex flex-wrap gap-2 text-xs text-muted-foreground'><li>1. {lang === 'ar' ? 'تطبيق GitHub' : 'GitHub App'}</li><li>→ 2. {lang === 'ar' ? 'التثبيت والمستودع' : 'Installation and repository'}</li><li>→ 3. {lang === 'ar' ? 'طلب سحب SEO' : 'SEO pull request'}</li></ol>
 
       <Card>
         <CardHeader>
@@ -142,6 +146,7 @@ export function GithubFeature() {
             <p className='text-[11px] leading-relaxed text-muted-foreground'>{c('gh.tokenNote')}</p>
           </div>
           {!configured ? <p className='text-xs leading-relaxed text-muted-foreground'>{c('gh.notConfiguredBody')}</p> : null}
+          {data?.installUrl ? <a href={data.installUrl} target='_blank' rel='noreferrer' className='text-xs underline'>{lang === 'ar' ? 'تثبيت تطبيق GitHub' : 'Install GitHub App'}</a> : null}
         </CardContent>
       </Card>
 
@@ -327,7 +332,7 @@ export function GithubFeature() {
             </CardTitle>
           </CardHeader>
           <CardContent className='grid gap-2'>
-            <p className='text-xs leading-relaxed text-muted-foreground'>{c('gh.prBody')}</p>
+            {!configured || rows.length === 0 ? <p data-testid='github-pr-blocked' className='text-xs text-muted-foreground'>{c('gh.prBlocked')}</p> : <>
             <div className='grid gap-1.5'>
               <Label className='text-xs'>{c('gh.claimId')}</Label>
               {rows.length > 0 ? (
@@ -353,14 +358,11 @@ export function GithubFeature() {
               <Label htmlFor='pr-repo' className='text-xs'>
                 {c('gh.repo')}
               </Label>
-              <Input
-                id='pr-repo'
-                dir='ltr'
-                value={repo}
-                onChange={(event) => setRepo(event.target.value)}
-                className='font-mono text-xs'
-                placeholder='owner/name'
-              />
+              <Select value={repo || undefined} onValueChange={setRepo} disabled={!installationId || !granted.length}>
+                <SelectTrigger id='pr-repo'><SelectValue placeholder={c('gh.repo')} /></SelectTrigger>
+                <SelectContent>{granted.filter((r) => r.fullName).map((r) => <SelectItem key={r.fullName} value={r.fullName as string}>{r.fullName}</SelectItem>)}</SelectContent>
+              </Select>
+              {repositories.data && !repositories.data.ok ? <ErrorPanel error={repositories.data.failure} /> : null}
             </div>
             <div className='grid gap-1.5'>
               <Label htmlFor='pr-keyphrase' className='text-xs'>
@@ -371,7 +373,7 @@ export function GithubFeature() {
             <Button
               size='sm'
               className='w-fit'
-              disabled={!canApply || seoPr.isPending || !installationId.trim() || !/^[^/\s]+\/[^/\s]+$/.test(repo)}
+              disabled={!canApply || seoPr.isPending || !installationId.trim() || !repoGranted}
               title={!canApply ? c('gh.needsPermission') : undefined}
               onClick={() => seoPr.mutate({ installationId: installationId.trim(), repo: repo.trim(), keyphrase: keyphrase.trim() })}
             >
@@ -381,6 +383,7 @@ export function GithubFeature() {
             {!canApply ? <p className='text-[11px] text-muted-foreground'>{c('gh.needsPermission')}</p> : null}
             <SeoPrResultPanel outcome={seoPr.data} />
             <EndpointTag>POST /api/v1/github/repositories/:owner/:repo/seo-pr</EndpointTag>
+            </>}
           </CardContent>
         </Card>
       </div>

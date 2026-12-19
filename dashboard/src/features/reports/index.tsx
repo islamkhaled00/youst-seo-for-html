@@ -57,7 +57,7 @@ const decimal = (value: number | null) =>
 export function ReportsFeature() {
   const { c, lang } = useCopy()
   const { siteId, isLoading: sitesLoading, failure: sitesFailure } = useSiteContext()
-  const [dimension, setDimension] = useState<'query' | 'page'>('query')
+  const [dimension, setDimension] = useState<'query' | 'page' | 'querypage'>('query')
   const [filter, setFilter] = useState<string>('all')
 
   const report = useOpportunities(siteId, dimension)
@@ -107,6 +107,7 @@ export function ReportsFeature() {
           options={[
             { value: 'query', label: c('rep.dimensionQuery') },
             { value: 'page', label: c('rep.dimensionPage') },
+            { value: 'querypage', label: lang === 'ar' ? 'الاستعلامات × الصفحات' : 'Queries × pages' },
           ]}
         />
       </div>

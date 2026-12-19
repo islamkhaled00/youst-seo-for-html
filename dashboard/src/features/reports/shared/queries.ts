@@ -165,6 +165,7 @@ export type GitHubInstallation = {
 
 export type GitHubInstallations = {
   configured: boolean
+  installUrl?: string | null
   storage: { kind: string; from: string }
   permissions: Record<string, string>
   rows: GitHubInstallation[]
@@ -213,7 +214,7 @@ export function useIntegrationStatus(siteId: string | null) {
   return useOutcome<IntegrationStatus>(keys.status(siteId || ''), siteId ? withSite('status', siteId) : null)
 }
 
-export function useOpportunities(siteId: string | null, dimension: 'query' | 'page') {
+export function useOpportunities(siteId: string | null, dimension: 'query' | 'page' | 'querypage') {
   return useOutcome<OpportunitiesReport>(
     keys.opportunities(siteId || '', dimension),
     siteId ? withSite('opportunities?dimension=' + dimension, siteId) : null
@@ -222,7 +223,7 @@ export function useOpportunities(siteId: string | null, dimension: 'query' | 'pa
 
 /* ------------------------------------------------------------------- google ---- */
 
-export function useGscReport(siteId: string | null, dimension: 'query' | 'page') {
+export function useGscReport(siteId: string | null, dimension: 'query' | 'page' | 'querypage') {
   return useOutcome<GscReport>(
     keys.gscReport(siteId || '', dimension),
     siteId ? withSite('search-console/report?dimension=' + dimension + '&rowLimit=100', siteId) : null

@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { envGet } from '@rankmadar/brand';
+import { parseRedirectsText, validateRedirectRules, matchRedirect, REDIRECT_STATUSES } from '../packages/rankmadar-integrations/src/redirects.mjs';
 
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -380,35 +381,9 @@ function bulk(data, apply) {
 function redirectsFile() { return path.join(SITE, '_redirects'); }
 function readRedirects() {
   const f = redirectsFile();
-  if (!fs.existsSync(f)) return { file: '_redirects', rules: [] };
-  const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
-  const rules = [];
-  lines.forEach((line, i) => {
-    const t = line.trim();
-    if (!t || t.startsWith('#')) return;
-    const p = t.split(/\s+/);
-    if (p.length < 2) return;
-    rules.push({ line: i + 1, from: p[0], to: p[1], status: Number(p[2]) || 301 });
-  });
-  return { file: '_redirects', rules };
+  return { file: '_redirects', rules: fs.existsSync(f) ? parseRedirectsText(fs.readFileSync(f, 'utf8')).rules : [] };
 }
-function redirectProblems(rules) {
-  const byFrom = new Map(rules.map((r) => [r.from, r]));
-  const out = [];
-  for (const r of rules) {
-    if (!/^\//.test(r.from)) out.push({ from: r.from, problem: 'المصدر يجب أن يبدأ بـ /' });
-    if (!/^(\/|https?:\/\/)/.test(r.to)) out.push({ from: r.from, problem: 'الهدف يجب أن يكون مساراً أو رابطاً كاملاً' });
-    if (r.from === r.to) out.push({ from: r.from, problem: 'يحوّل إلى نفسه' });
-    const seen = new Set([r.from]);
-    let cur = r.to, hops = 0;
-    while (byFrom.has(cur) && hops < 10) {
-      if (seen.has(cur)) { out.push({ from: r.from, problem: 'حلقة تحويلات' }); break; }
-      seen.add(cur); cur = byFrom.get(cur).to; hops++;
-      if (hops >= 3) { out.push({ from: r.from, problem: 'سلسلة أطول من 3 تحويلات' }); break; }
-    }
-  }
-  return out;
-}
+const redirectProblems = validateRedirectRules;
 
 /* ---- internal-link suggestions from the page index ---- */
 function linkSuggest(targetPath, limit = 8) {
@@ -680,7 +655,7 @@ async function api(req, res, url) {
     if (route === 'api/redirects') {
       const from = String(data.from || '').trim();
       const to = String(data.to || '').trim();
-      const status = [301, 302, 410].includes(Number(data.status)) ? Number(data.status) : 301;
+      const status = REDIRECT_STATUSES.includes(Number(data.status)) ? Number(data.status) : 301;
       if (!/^\//.test(from)) return json(res, 422, { error: 'المصدر يجب أن يبدأ بـ /' });
       if (status !== 410 && !/^(\/|https?:\/\/)/.test(to)) return json(res, 422, { error: 'الهدف غير صالح' });
       const current = readRedirects();
@@ -814,6 +789,17 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://127.0.0.1');
     if (apiPrefixOf(url.pathname)) return await api(req, res, url);
+    // Resolve before static files so a live redirect wins over an old page on disk.
+    // The management endpoint and this public path consume the exact same parsed rules.
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const hit = matchRedirect(readRedirects().rules, url.pathname);
+      if (hit) {
+        const headers = { 'Cache-Control': 'no-store' };
+        if (hit.location) headers.Location = hit.location;
+        res.writeHead(hit.status, headers);
+        return res.end();
+      }
+    }
 
     let file = pageFileFor(url.pathname);
     let isPage = !!file;

@@ -9,6 +9,8 @@
  *   • errors never contain stack traces or internal paths
  */
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { sendMail, link, smtpConfigured } from '../packages/rankmadar-auth/src/mailer.mjs';
 import { resolveMetadata, hashContent } from '@rankmadar/store';
 // STUDIO-2: the only module that writes a page's body (region resolution, allowlist sanitiser,
@@ -25,6 +27,14 @@ import { RateLimiter } from '../packages/rankmadar-auth/src/rate-limit.mjs';
 import { isSafeUrl } from '../packages/rankmadar-auth/src/sanitize.mjs';
 // M8: the public projection of an installation record (no token, no key, no internals).
 import { describeInstallation as describeGithubInstallation } from '../packages/rankmadar-github/src/installations.mjs';
+// One parser/validator/matcher for `_redirects`, shared with server/serve.mjs. The manager below
+// never re-implements the format: it reads, validates and writes through this module.
+import {
+  parseRedirectsText as parseRedirectsFile,
+  serialiseRedirects,
+  validateRedirectRules,
+  REDIRECT_STATUSES,
+} from '../packages/rankmadar-integrations/src/redirects.mjs';
 
 const SESSION_COOKIE = 'rm_sid';
 const SESSION_COOKIE_LEGACY = 'yse_sid';
@@ -1183,11 +1193,12 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
         : await store.selectPages(p.wid, { limit }))
       : legacyListPages(p.wid, { limit });
     const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
-    // Same precedence as the document builders (`integrations.mjs → baseUrlFor`): the website
-    // record's own baseUrl, then the settings, so this row and /sitemap.xml agree on the origin.
+    // Same precedence as the document builders (`integrations.mjs → baseUrlInfoFor`): the saved
+    // website settings first, then the identity record, so this row, robots.txt and sitemap.xml
+    // cannot disagree about the origin.
     const resolveSite = Object.assign({}, settings, {
       name: settings.name || siteRec.name || '',
-      baseUrl: siteRec.baseUrl || settings.baseUrl || '',
+      baseUrl: settings.baseUrl || siteRec.baseUrl || '',
     });
     const rows = out.rows.map((rec) => technicalRow(rec, resolveSite));
     // Counted from the rows that were returned, so a truncated window cannot inflate a total.
@@ -1553,6 +1564,153 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
     };
   });
 
+  /* ---- redirects (per website, `_redirects` file in the site root) ---- */
+
+  /**
+   * The website's filesystem root, or a typed refusal. The file lives under the site the caller
+   * selected: two websites with different roots cannot see each other's rules, and there is no
+   * global rule store that could leak one tenant's paths into another's.
+   */
+  function redirectsRootOf(site) {
+    const root = String((site && site.root) || '').trim();
+    if (!root) return { error: { status: 422, code: 'ENoSiteRoot', message: 'this website has no filesystem root registered, so it cannot hold a _redirects file' } };
+    const abs = path.resolve(root);
+    try {
+      if (!fs.statSync(abs).isDirectory()) return { error: { status: 422, code: 'EBadSiteRoot', message: 'the website root is not a directory' } };
+    } catch {
+      return { error: { status: 422, code: 'ENoSiteRoot', message: 'the website root does not exist on this server' } };
+    }
+    return { root: abs, file: path.join(abs, '_redirects') };
+  }
+
+  function readWebsiteRedirects(file) {
+    if (!fs.existsSync(file)) return { rules: [], text: '' };
+    const text = fs.readFileSync(file, 'utf8');
+    return { rules: parseRedirectsFile(text).rules, text };
+  }
+
+  /** Backup then write. The same `_redirects.bak` convention the single-site server uses. */
+  function writeWebsiteRedirects(file, rules) {
+    if (fs.existsSync(file)) fs.copyFileSync(file, file + '.bak');
+    const text = serialiseRedirects(rules) + (rules.length ? '\n' : '');
+    const tmp = file + '.tmp-' + process.pid;
+    fs.writeFileSync(tmp, text);
+    fs.renameSync(tmp, file);
+    return text;
+  }
+
+  function redirectSummary(rules, problems) {
+    return {
+      file: '_redirects',
+      rules,
+      problems,
+      counts: {
+        total: rules.length,
+        moved301: rules.filter((r) => r.status === 301).length,
+        temporary302: rules.filter((r) => r.status === 302).length,
+        gone410: rules.filter((r) => r.status === 410).length,
+      },
+    };
+  }
+
+  add('GET', 'websites/:wid/redirects', 'redirect.read', async (ctx, p) => {
+    const site = await api.websiteScope(ctx, p.wid, 'redirect.read');
+    const where = redirectsRootOf(site);
+    if (where.error) return { status: where.error.status, body: { error: Object.assign({ requestId: ctx.requestId }, where.error) } };
+    const { rules } = readWebsiteRedirects(where.file);
+    return Object.assign({ websiteId: p.wid }, redirectSummary(rules, validateRedirectRules(rules)));
+  });
+
+  add('POST', 'websites/:wid/redirects', 'redirect.manage', async (ctx, p) => {
+    const site = await api.websiteScope(ctx, p.wid, 'redirect.manage');
+    const where = redirectsRootOf(site);
+    if (where.error) return { status: where.error.status, body: { error: Object.assign({ requestId: ctx.requestId }, where.error) } };
+    const b = await body(ctx.req);
+    const from = String((b && b.from) || '').trim();
+    const to = String((b && b.to) || '').trim();
+    const status = b && b.status != null ? Number(b.status) : 301;
+    if (!from) return { status: 400, body: { error: { code: 'EVALID', message: 'from is required', requestId: ctx.requestId } } };
+    if (!REDIRECT_STATUSES.includes(status)) return { status: 400, body: { error: { code: 'EBADSTATUS', message: 'status must be one of ' + REDIRECT_STATUSES.join(', '), requestId: ctx.requestId } } };
+    const current = readWebsiteRedirects(where.file).rules;
+    if (current.some((r) => r.from === from)) return { status: 409, body: { error: { code: 'EDUPLICATE', message: 'a rule for this source already exists', requestId: ctx.requestId } } };
+    const next = current.concat([{ from, to: status === 410 ? '' : to, status }]);
+    const problems = validateRedirectRules(next);
+    const mine = problems.filter((x) => x.from === from);
+    if (mine.length) return { status: 422, body: { error: { code: 'EVALID', message: mine.map((x) => x.problem).join(' · '), problems: mine, requestId: ctx.requestId } } };
+    writeWebsiteRedirects(where.file, next);
+    const rules = readWebsiteRedirects(where.file).rules;
+    ctx.res.setHeader('x-request-id', ctx.requestId);
+    return { status: 201, body: Object.assign({ ok: true, websiteId: p.wid }, redirectSummary(rules, validateRedirectRules(rules))) };
+  });
+
+  add('DELETE', 'websites/:wid/redirects/:line', 'redirect.manage', async (ctx, p) => {
+    const site = await api.websiteScope(ctx, p.wid, 'redirect.manage');
+    const where = redirectsRootOf(site);
+    if (where.error) return { status: where.error.status, body: { error: Object.assign({ requestId: ctx.requestId }, where.error) } };
+    const line = Number(p.line);
+    const current = readWebsiteRedirects(where.file).rules;
+    const next = current.filter((r) => r.line !== line);
+    if (next.length === current.length) return { status: 404, body: { error: { code: 'ENOTFOUND', message: 'no rule on that line', requestId: ctx.requestId } } };
+    writeWebsiteRedirects(where.file, next);
+    const rules = readWebsiteRedirects(where.file).rules;
+    return Object.assign({ ok: true, websiteId: p.wid }, redirectSummary(rules, validateRedirectRules(rules)));
+  });
+
+  /* ---- schema preview (generated, never saved) ---- */
+
+  /**
+   * Build the JSON-LD the stored record WOULD produce, with the existing `buildSchema` generator.
+   * This route is a preview: it does not write the record, the file or the revision history, and it
+   * says so in the body (`wrote: false`). The saved block, when one exists, is returned unchanged
+   * next to it so a reader can compare the two without mistaking one for the other.
+   */
+  add('POST', 'websites/:wid/pages/:pid/schema/preview', 'schema.read', async (ctx, p) => {
+    const siteRec = await api.websiteScope(ctx, p.wid, 'schema.read');
+    const rec = tenantCapable()
+      ? (await store.getTenant(orgIdsOf(ctx), p.pid)) || (await store.byUrlTenant(orgIdsOf(ctx), p.pid))
+      : (store.get(p.pid) || store.byUrl(p.pid));
+    if (!rec || (rec.websiteId || 'site') !== p.wid) throw Object.assign(new Error('not found'), { code: 'ENOTFOUND' });
+    const settings = (await store.settingsFor(p.wid, orgIdsOf(ctx))) || {};
+    const baseUrl = String(settings.baseUrl || siteRec.baseUrl || '').replace(/\/+$/, '');
+    if (!baseUrl) return { status: 422, body: { error: { code: 'ENoBaseUrl', message: 'this website has no base URL, so the generator has no origin to build from', requestId: ctx.requestId } } };
+    const b = await body(ctx.req);
+    const mod = await import('../packages/rankmadar-core/src/engine/schema.js');
+    const buildSchema = (mod.default && mod.default.buildSchema) || mod.buildSchema;
+    const rel = String(rec.url || '/');
+    const input = {
+      site: { url: baseUrl, name: settings.name || siteRec.name || '', orgType: 'Organization' },
+      urlPath: rel,
+      title: b && b.title != null ? String(b.title) : (rec.title || ''),
+      description: b && b.description != null ? String(b.description) : (rec.description || ''),
+      canonical: b && b.canonical != null ? String(b.canonical) : (rec.canonical || ''),
+      ogImage: (rec.og && rec.og.image) || '',
+      lang: rec.locale || '',
+      h1: (Array.isArray(rec.headings) && rec.headings[0] && rec.headings[0].text) || '',
+      pageType: 'WebPage',
+      articleType: null,
+      breadcrumbTitle: rec.title || '',
+      authors: [],
+    };
+    let preview;
+    try {
+      preview = buildSchema(input);
+    } catch (e) {
+      return { status: 422, body: { error: { code: 'ESCHEMA', message: e.message, requestId: ctx.requestId } } };
+    }
+    return {
+      wrote: false,
+      websiteId: p.wid,
+      pageId: rec.id,
+      source: {
+        generator: 'packages/rankmadar-core/src/engine/schema.js → buildSchema()',
+        origin: baseUrl,
+        recordRevision: rec.version,
+      },
+      saved: rec.schema && typeof rec.schema === 'object' ? rec.schema : null,
+      preview,
+    };
+  });
+
   /* ---- users / memberships (admin) ---- */
   add('GET', 'users', 'user.read', async (ctx) => {
     const orgIds = [...new Set(ctx.memberships.map((m) => m.orgId))];
@@ -1650,10 +1808,18 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   add('GET', 'github/installations', 'website.read', async (ctx) => {
     const rows = await gh.repository.listForOrgs(orgIdsOf(ctx));
     const pending = (await gh.repository.listPending()).length;
+    const orgId = orgIdsOf(ctx)[0] || '';
+    // The URL a tenant opens to install the App. Only present when the App is configured AND a slug
+    // exists; null is honest ("the server cannot build one"), never a guessed github.com path.
+    let installUrl = null;
+    if (gh.configured && typeof gh.installUrl === 'function') {
+      try { installUrl = gh.installUrl(orgId); } catch { installUrl = null; }
+    }
     return {
       configured: gh.configured,
       storage: gh.storage,
       permissions: gh.permissions,
+      installUrl,
       rows: rows.map((r) => describeGithubInstallation(r)),
       total: rows.length,
       // Unclaimed installations (a webhook arrived, nobody has bound it to an organization yet).
@@ -1729,7 +1895,7 @@ export async function createApi({ identity, store, config = {}, limiter = null, 
   /* ---- explicitly unsupported in M2 ---- */
   // Unimplemented: 501 with no data, no writes, and no tenant scope to authorize against
   // (these routes take no website id). Classified explicitly in tests/m6-row18.test.mjs.
-  for (const [method, p] of [['GET', 'redirects'], ['POST', 'redirects'], ['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
+  for (const [method, p] of [['GET', 'sitemaps'], ['POST', 'reports'], ['GET', 'jobs'], ['POST', 'jobs']]) {
     add(method, p, null, () => ({ status: 501, body: { error: { code: 'NOT_IMPLEMENTED', message: 'not available in M2 — tracked for M3+' } } }));
   }
 

@@ -416,7 +416,7 @@ const ar: Record<CopyKey, string> = {
   'gh.repo': 'المستودع (owner/name)',
   'gh.keyphrase': 'العبارة المفتاحية',
   'gh.prAction': 'افتح طلب السحب',
-  'gh.prBlocked': 'اختر تثبيتًا أولًا — سير العمل يحتاج معرّف التثبيت.',
+  'gh.prBlocked': 'اختر مستودعاً أولًا — سير العمل يحتاج مستودعاً يمنحه التثبيت.',
   'gh.prResultOpened': 'تم فتح طلب السحب',
   'gh.prResultUnchanged': 'لا شيء يحتاج تغييرًا — لا فرع ولا التزام',
   'gh.prResultRefused': 'رُفض قبل أي كتابة',

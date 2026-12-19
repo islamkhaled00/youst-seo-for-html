@@ -57,7 +57,7 @@ export function GoogleFeature() {
   const permissions = useAuthStore((s) => s.session?.permissions || [])
   const canManage = permissions.includes('website.manage')
 
-  const [dimension, setDimension] = useState<'query' | 'page'>('query')
+  const [dimension, setDimension] = useState<'query' | 'page' | 'querypage'>('query')
   const [strategy, setStrategy] = useState<'mobile' | 'desktop'>('mobile')
   const [scope, setScope] = useState<'page' | 'origin'>('page')
   const [ran, setRan] = useState(false)
@@ -144,6 +144,7 @@ export function GoogleFeature() {
               </div>
             )}
           </ProviderSection>
+          {gsc?.state === 'needs_credentials' ? <a href='#google-setup' className='text-xs text-primary underline'>{lang === 'ar' ? 'إعداد Search Console' : 'Set up Search Console'}</a> : null}
 
           <div className='grid gap-2'>
             <div className='flex flex-wrap items-center gap-2'>
@@ -193,6 +194,7 @@ export function GoogleFeature() {
               options={[
                 { value: 'query', label: c('rep.dimensionQuery') },
                 { value: 'page', label: c('rep.dimensionPage') },
+                { value: 'querypage', label: lang === 'ar' ? 'الاستعلامات × الصفحات' : 'Queries × pages' },
               ]}
             />
             <EndpointTag>
@@ -328,8 +330,7 @@ export function GoogleFeature() {
         </CardContent>
       </Card>
 
-      {/* ---------------------------------------------------------------- config ---- */}
-      <Card>
+      <Card id='google-setup'>
         <CardHeader>
           <CardTitle className='flex items-center gap-2 text-sm'>
             <KeyRound className='size-4' aria-hidden='true' />

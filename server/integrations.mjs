@@ -98,14 +98,29 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
     return all.filter((r) => !r.websiteId || r.websiteId === websiteId);
   };
 
-  async function baseUrlFor(websiteId, siteRecord = null) {
-    if (siteRecord && siteRecord.baseUrl) return String(siteRecord.baseUrl).replace(/\/+$/, '');
+  async function baseUrlInfoFor(websiteId, siteRecord = null) {
     try {
       const settings = await store.settingsFor(websiteId);
-      if (settings && settings.baseUrl) return String(settings.baseUrl).replace(/\/+$/, '');
+      if (settings && settings.baseUrl) return { value: String(settings.baseUrl).replace(/\/+$/, ''), source: 'site_settings' };
     } catch { /* fall through */ }
-    if (config.publicUrl) return String(config.publicUrl).replace(/\/+$/, '');
-    return '';
+    if (siteRecord && siteRecord.baseUrl) return { value: String(siteRecord.baseUrl).replace(/\/+$/, ''), source: 'website_record' };
+    if (config.publicUrl) return { value: String(config.publicUrl).replace(/\/+$/, ''), source: 'server_config' };
+    return { value: '', source: null };
+  }
+  async function baseUrlFor(websiteId, siteRecord = null) {
+    return (await baseUrlInfoFor(websiteId, siteRecord)).value;
+  }
+
+  // Setup may have persisted the generated robots default before an admin saved a canonical base.
+  // Rebase only that default sitemap entry; keep every custom robots directive and sitemap intact.
+  function robotsForBase(saved, baseUrl, site) {
+    if (!saved) return defaultRobotsSettings({ baseUrl });
+    const previous = String((site && site.baseUrl) || '').replace(/\/+$/, '');
+    if (previous && previous !== baseUrl && Array.isArray(saved.sitemaps) &&
+        saved.sitemaps.length === 1 && saved.sitemaps[0] === previous + '/sitemap.xml') {
+      return { ...saved, sitemaps: [baseUrl + '/sitemap.xml'] };
+    }
+    return saved;
   }
 
   async function getSetting(websiteId, tenantId, name) {
@@ -227,8 +242,7 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
     const base = await baseUrlFor(websiteId, site);
     const tenantId = tenantOf(site);
     const saved = await getSetting(websiteId, tenantId, 'robots');
-    let settings = saved;
-    if (!settings) settings = defaultRobotsSettings({ baseUrl: base });
+    const settings = robotsForBase(saved, base, site);
     const check = validateRobotsSettings(settings);
     if (!check.valid) {
       // Never emit a file from settings that failed validation: that is how a site is de-indexed.
@@ -313,7 +327,7 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
         const { gsc } = await gscClientFor({ websiteId, site, baseUrl });
         const clients = clientsFor({ websiteId, site, baseUrl });
         const sitemap = buildSitemaps(Object.assign({ records: recordsFor(websiteId), baseUrl: baseUrl || 'https://example.invalid' }, await sitemapSettings(websiteId, tenantId)));
-        const robotsSettings = (await getSetting(websiteId, tenantId, 'robots')) || defaultRobotsSettings({ baseUrl });
+        const robotsSettings = robotsForBase(await getSetting(websiteId, tenantId, 'robots'), baseUrl, site);
         const robotsCheck = validateRobotsSettings(robotsSettings);
         return sendJson(res, 200, {
           websiteId,
@@ -373,14 +387,15 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
       case 'integrations/opportunities': {
         const { gsc } = await gscClientFor({ websiteId, site, baseUrl });
         const dimension = (url.searchParams.get('dimension') || 'query').toLowerCase();
-        const dimensions = dimension === 'page' ? ['page'] : ['query'];
+        const dimensions = dimensionOf(dimension);
+        const engineDimension = dimensions.length === 2 ? 'queryPage' : dimension === 'page' ? 'page' : 'query';
         const range = rangeFrom(url);
         const report = await (range
           ? gsc.query({ startDate: range.startDate, endDate: range.endDate, dimensions, rowLimit: Number(url.searchParams.get('rowLimit') || 500) })
           : gsc.query(Object.assign({ dimensions, rowLimit: Number(url.searchParams.get('rowLimit') || 500) }, defaultDates(clock()))));
-        const built = buildOpportunities({ searchAnalytics: report, dimension: dimension === 'page' ? 'page' : 'query', pages: recordsFor(websiteId) });
+        const built = buildOpportunities({ searchAnalytics: report, dimension: engineDimension, baseUrl, pages: recordsFor(websiteId) });
         return sendJson(res, report.state === 'ok' ? 200 : (report.state === 'needs_credentials' ? 409 : 503),
-          Object.assign({ websiteId }, built, { summary: summariseOpportunities(built) }));
+          Object.assign({ websiteId, dimension: engineDimension }, built, { summary: summariseOpportunities(built) }));
       }
 
       case 'integrations/indexnow/verify': {
@@ -402,11 +417,11 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
       case 'integrations/robots': {
         if (method === 'GET') {
           const saved = await getSetting(websiteId, tenantId, 'robots');
-          const settings = saved || defaultRobotsSettings({ baseUrl });
+          const settings = robotsForBase(saved, baseUrl, site);
           const check = validateRobotsSettings(settings);
           let text = null;
           if (check.valid) text = buildRobotsTxt({ settings, baseUrl });
-          return sendJson(res, 200, { websiteId, settings, valid: check.valid, errors: check.errors, warnings: check.warnings, text });
+          return sendJson(res, 200, { websiteId, baseUrl, baseUrlSource: (await baseUrlInfoFor(websiteId, site)).source, settings, valid: check.valid, errors: check.errors, warnings: check.warnings, text });
         }
         const body = await readBody(req);
         const check = validateRobotsSettings(body);
@@ -418,7 +433,7 @@ export function createIntegrations({ store, identity = null, config = {}, env = 
       case 'integrations/sitemap': {
         const built = buildSitemaps(Object.assign({ records: recordsFor(websiteId), baseUrl: baseUrl || 'https://example.invalid' }, await sitemapSettings(websiteId, tenantId)));
         return sendJson(res, 200, {
-          websiteId, baseUrl: baseUrl || null, kind: built.kind, count: built.count,
+          websiteId, baseUrl: baseUrl || null, baseUrlSource: (await baseUrlInfoFor(websiteId, site)).source, kind: built.kind, count: built.count,
           excluded: built.excluded, parts: built.parts.map((p) => ({ filename: p.filename, loc: p.loc, count: p.count, lastmod: p.lastmod })),
         });
       }
