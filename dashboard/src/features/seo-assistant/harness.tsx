@@ -10,7 +10,7 @@
  * It is a harness in the honest sense: no fixture, no mocked analysis, no invented score. Every
  * number and every finding below came from `POST /api/v1/websites/:wid/pages/:pid/analysis`.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { useSearch } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Play, PenLine } from 'lucide-react'
@@ -62,7 +62,15 @@ export function SeoAssistantHarness() {
     refetchOnWindowFocus: false,
   })
 
-  const [draft, setDraft] = useState<Draft>({ title: '', description: '', slug: '', content: '', keyphrase: '' })
+  const stored = record.data?.record
+  const [syncedSource, setSyncedSource] = useState(stored)
+  const [draft, setDraft] = useState<Draft>(() => ({
+    title: String(stored?.title ?? ''),
+    description: String(stored?.description ?? ''),
+    slug: String(stored?.slug ?? ''),
+    content: String(stored?.content ?? ''),
+    keyphrase: String(stored?.keyphrase ?? ''),
+  }))
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null)
   const [status, setStatus] = useState<AssistantStatus>('idle')
   const [failure, setFailure] = useState<{ status?: number; code?: string; message?: string } | null>(null)
@@ -72,20 +80,21 @@ export function SeoAssistantHarness() {
   const inputs = useRef<Record<string, HTMLElement | null>>({})
 
   // The draft starts from what the store holds; a re-analysis is always the author's explicit act.
-  useEffect(() => {
-    const stored = record.data?.record
-    if (!stored) return
+  // A new server record (different object identity) re-seeds the form in the same render, so no
+  // effect writes state and no stale draft survives a page switch.
+  if (stored !== syncedSource) {
+    setSyncedSource(stored)
     setDraft({
-      title: String(stored.title ?? ''),
-      description: String(stored.description ?? ''),
-      slug: String(stored.slug ?? ''),
-      content: String(stored.content ?? ''),
-      keyphrase: String(stored.keyphrase ?? ''),
+      title: String(stored?.title ?? ''),
+      description: String(stored?.description ?? ''),
+      slug: String(stored?.slug ?? ''),
+      content: String(stored?.content ?? ''),
+      keyphrase: String(stored?.keyphrase ?? ''),
     })
     setAnalysis(null)
     setStatus('idle')
     setApplied([])
-  }, [record.data])
+  }
 
   const analyse = useCallback(
     async (next?: Draft) => {

@@ -37,3 +37,7 @@ pnpm-lock.yaml
 rust/**/target/
 packages/rankmadar-core/*.tgz
 artifacts/
+
+# Python bytecode
+__pycache__/
+*.pyc

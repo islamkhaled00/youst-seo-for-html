@@ -12,7 +12,7 @@
  * re-runs it with `confirmShared: true`. There is no global "ignore" switch, because a global
  * switch is how a bulk action quietly changes pages nobody looked at.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Loader2, Share2 } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { toApiFailure } from '@/lib/api'
@@ -107,9 +107,11 @@ export function BulkQueue({
 }) {
   const tt = useImageT()
   const { lang } = useI18n()
+  const selectionKey = rows.map((row) => row.key).join(',')
   const [format, setFormat] = useState('webp')
   const [quality, setQuality] = useState('80')
   const [maxWidth, setMaxWidth] = useState('')
+  const [seenSelection, setSeenSelection] = useState(selectionKey)
   const [items, setItems] = useState<Item[]>(() => queueItems(rows))
   const [running, setRunning] = useState(false)
   const [finished, setFinished] = useState(false)
@@ -119,15 +121,12 @@ export function BulkQueue({
 
   // Opening for a new selection rebuilds the queue from that selection, not from the last run.
   // Keyed on the selection's own keys: a refetch after an apply must not wipe the results the
-  // operator is reading.
-  const selectionKey = rows.map((row) => row.key).join(',')
-  useEffect(() => {
-    if (!open) return
+  // operator is reading. Render-phase sync, so no effect writes state.
+  if (selectionKey !== seenSelection) {
+    setSeenSelection(selectionKey)
     setItems(queueItems(rows))
     setFinished(false)
-    stop.current = false
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `rows` is captured for the new selection only
-  }, [open, selectionKey])
+  }
 
   const formats = FORMAT_ORDER.filter((one) => (capability?.formats || []).includes(one))
   const orderedFormats = formats.length ? formats : FORMAT_ORDER

@@ -11,7 +11,7 @@
  * the server's own answer decides, and the session is read back from the browser's cookie jar.
  */
 import { expect, test, type Page } from '@playwright/test'
-import { app, loginViaApi, setCookie, shot, state } from './lib/env'
+import { app, setCookie, shot, state } from './lib/env'
 
 const MIN_GAP = 8
 

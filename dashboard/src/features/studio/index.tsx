@@ -12,15 +12,13 @@
  *     verbatim, and reported as unavailable when this build does not serve it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useBlocker } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { useBlocker } from '@tanstack/react-router'
 import type { JSONContent } from '@tiptap/core'
 import type { Editor } from '@tiptap/react'
 import { ArrowLeft, Eye, EyeOff, Maximize2, Minimize2, Monitor, Save } from 'lucide-react'
 import { useI18n } from '@/i18n'
-import { usePage } from '@/hooks/use-api'
-import { qk } from '@/hooks/use-api'
+import { qk, usePage } from '@/hooks/use-api'
 import { useSiteContext } from '@/context/site-provider'
 import { useSetBreadcrumbTail } from '@/context/breadcrumb-store'
 import { toApiFailure } from '@/lib/api'
@@ -164,9 +162,13 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
   const rowRef = useRef<HTMLDivElement | null>(null)
   const metaRef = useRef(meta)
-  metaRef.current = meta
   const versionRef = useRef(version)
-  versionRef.current = version
+  useEffect(() => {
+    metaRef.current = meta
+  }, [meta])
+  useEffect(() => {
+    versionRef.current = version
+  }, [version])
 
   const editor = useStudioEditor({
     content: storedHtml,
@@ -185,19 +187,17 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
     hydrated.current = true
     editor.commands.setContent(fileHtml !== null ? fileHtml : toEditorContent(record.content), { emitUpdate: false })
     const json = editor.getJSON()
+    // One-time hydration from the settled content read: the draft must adopt the file's region
+    // exactly once, after the GET settled, and the baseline is taken from that same document.
     setDraft({ json, html: editor.getHTML() })
     setBaseline(JSON.stringify(json))
   }, [editor, contentSettled, fileHtml, record.content])
 
   // The shell hides the navigation while focus mode is on; leaving the screen must restore it.
   useEffect(() => () => useStudioFocus.getState().disable(), [])
-  useEffect(() => {
-    if (!focus.active) return
-    setInspectorOpen(false)
-    return () => setInspectorOpen(true)
-  }, [focus.active])
 
   // Workspace width drives the 45% ceiling; a window resize can never leave the panel past it.
+  // ResizeObserver reports the initial size when observe() is called, so no synchronous read.
   useEffect(() => {
     const element = rowRef.current
     if (!element || typeof ResizeObserver === 'undefined') return
@@ -206,13 +206,11 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
       if (entry) setWorkspace(entry.contentRect.width)
     })
     observer.observe(element)
-    setWorkspace(element.getBoundingClientRect().width)
     return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    setWidth((current) => clampInspector(current, workspace))
-  }, [workspace])
+  // The stored width is a preference; the rendered width is always the clamped one.
+  const panelWidth = clampInspector(width, workspace)
 
   useEffect(() => {
     if (typeof window !== 'undefined') window.localStorage.setItem(WIDTH_KEY, String(width))
@@ -234,7 +232,9 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
   const dirty = draftDirty || metaDirty
 
   const dirtyRef = useRef(dirty)
-  dirtyRef.current = dirty
+  useEffect(() => {
+    dirtyRef.current = dirty
+  }, [dirty])
   const blocker = useBlocker({
     shouldBlockFn: () => dirtyRef.current,
     withResolver: true,
@@ -508,7 +508,14 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
             size='sm'
             variant={focus.active ? 'secondary' : 'ghost'}
             className='h-8 gap-1 px-1.5'
-            onClick={() => (focus.active ? focus.disable() : focus.enable())}
+            onClick={() => {
+              if (focus.active) {
+                focus.disable()
+              } else {
+                focus.enable()
+              }
+              setInspectorOpen(focus.active)
+            }}
             aria-pressed={focus.active}
             title={tt('st.focus.hint')}
             data-testid='studio-toggle-focus'
@@ -547,10 +554,10 @@ function StudioScreen({ siteId, pageId, record }: { siteId: string; pageId: stri
 
         {!focus.active && inspectorOpen ? (
           <>
-            <ResizeHandle width={width} workspace={workspace} dir={dir} onChange={setWidth} />
+            <ResizeHandle width={panelWidth} workspace={workspace} dir={dir} onChange={setWidth} />
             <aside
               className='flex min-h-0 shrink-0 flex-col border-s bg-card/40'
-              style={{ width }}
+              style={{ width: panelWidth }}
               data-testid='studio-inspector'
               aria-label={tt('st.inspector.title')}
             >

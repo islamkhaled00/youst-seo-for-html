@@ -5,7 +5,7 @@
  * The toolbar is the only place that drives the editor; the JSON is owned by the screen, which
  * passes `onUpdate` the JSON and the HTML. Saving is not this component's job.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react'
 import type { JSONContent } from '@tiptap/core'
 import {
@@ -237,22 +237,18 @@ export function StudioToolbar({ editor }: { editor: Editor }) {
         </span>
       </div>
 
-      <LinkDialog editor={editor} open={linkOpen} onOpenChange={setLinkOpen} />
-      <ImageDialog editor={editor} open={imageOpen} onOpenChange={setImageOpen} />
+      {linkOpen ? <LinkDialog editor={editor} onOpenChange={setLinkOpen} /> : null}
+      {imageOpen ? <ImageDialog editor={editor} onOpenChange={setImageOpen} /> : null}
     </div>
   )
 }
 
-function LinkDialog({ editor, open, onOpenChange }: { editor: Editor; open: boolean; onOpenChange: (v: boolean) => void }) {
+// Mounted only while open (see the caller), so the field starts from the selection's link
+// attributes through a lazy initialiser instead of an effect that writes state on every open.
+function LinkDialog({ editor, onOpenChange }: { editor: Editor; onOpenChange: (v: boolean) => void }) {
   const tt = useStudioT()
-  const [href, setHref] = useState('')
+  const [href, setHref] = useState(() => String(editor.getAttributes('link').href || ''))
   const [invalid, setInvalid] = useState(false)
-
-  useEffect(() => {
-    if (!open) return
-    setHref(String(editor.getAttributes('link').href || ''))
-    setInvalid(false)
-  }, [open, editor])
 
   const apply = () => {
     const value = href.trim()
@@ -265,7 +261,7 @@ function LinkDialog({ editor, open, onOpenChange }: { editor: Editor; open: bool
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{tt('st.toolbar.link')}</DialogTitle>
@@ -314,24 +310,14 @@ function LinkDialog({ editor, open, onOpenChange }: { editor: Editor; open: bool
   )
 }
 
-function ImageDialog({ editor, open, onOpenChange }: { editor: Editor; open: boolean; onOpenChange: (v: boolean) => void }) {
+function ImageDialog({ editor, onOpenChange }: { editor: Editor; onOpenChange: (v: boolean) => void }) {
   const tt = useStudioT()
-  const [src, setSrc] = useState('')
-  const [alt, setAlt] = useState('')
+  const [src, setSrc] = useState(() => String(editor.getAttributes('image').src || ''))
+  const [alt, setAlt] = useState(() => String(editor.getAttributes('image').alt || ''))
   const [caption, setCaption] = useState('')
   const [align, setAlign] = useState<FigureAlign>('center')
   const [invalid, setInvalid] = useState(false)
   const { dir } = useI18n()
-
-  useEffect(() => {
-    if (!open) return
-    const attrs = editor.getAttributes('image')
-    setSrc(String(attrs.src || ''))
-    setAlt(String(attrs.alt || ''))
-    setCaption('')
-    setAlign('center')
-    setInvalid(false)
-  }, [open, editor])
 
   const insert = () => {
     const value = src.trim()
@@ -346,7 +332,7 @@ function ImageDialog({ editor, open, onOpenChange }: { editor: Editor; open: boo
   const optimizeSearch = src.trim()
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className='sm:max-w-lg' data-testid='studio-image-dialog'>
         <DialogHeader>
           <DialogTitle>{tt('st.image.title')}</DialogTitle>

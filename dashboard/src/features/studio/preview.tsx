@@ -258,13 +258,13 @@ export function usePagePreview(build: () => Promise<string>) {
   const [documentHtml, setDocumentHtml] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const buildRef = useRef(build)
-  buildRef.current = build
+  useEffect(() => {
+    buildRef.current = build
+  }, [build])
 
   useEffect(() => {
     if (!open) return
     let live = true
-    setBusy(true)
-    setError(null)
     buildRef
       .current()
       .then((html) => {
@@ -283,9 +283,11 @@ export function usePagePreview(build: () => Promise<string>) {
     }
   }, [open])
 
+  // Busy/error are set by the action that opens the preview, not by the effect above.
   const show = useCallback(() => {
-    setDocumentHtml(null)
+    setBusy(true)
     setError(null)
+    setDocumentHtml(null)
     setOpen(true)
   }, [])
   const hide = useCallback(() => setOpen(false), [])

@@ -100,9 +100,9 @@ export function DetailsSheet({
         {row ? (
           <div className='grid min-w-0 gap-4 pb-6'>
             <FileBlock row={row} siteId={siteId} lang={lang} />
-            <MetadataBlock row={row} siteId={siteId} onChanged={onChanged} />
+            <MetadataBlock key={row.key} row={row} siteId={siteId} onChanged={onChanged} />
             <FindingsBlock row={row} />
-            <OptimiseBlock row={row} siteId={siteId} baseUrl={baseUrl} capability={capability} onChanged={onChanged} />
+            <OptimiseBlock key={row.key} row={row} siteId={siteId} baseUrl={baseUrl} capability={capability} onChanged={onChanged} />
             <BackupsBlock row={row} siteId={siteId} onChanged={onChanged} />
           </div>
         ) : null}
@@ -145,8 +145,22 @@ function useServedBytes(siteId: string, row: ImageRow) {
   }, [hasFile, siteId, row.src])
 
   useEffect(() => {
-    void read()
-  }, [read])
+    if (!hasFile) return
+    let live = true
+    void readServedBytes(siteId, row.src)
+      .then((next) => {
+        if (live) setData(next)
+      })
+      .catch((failure) => {
+        if (!live) return
+        const normal = toApiFailure(failure)
+        setError(normal.code + ' · ' + normal.message)
+        setData(null)
+      })
+    return () => {
+      live = false
+    }
+  }, [hasFile, siteId, row.src])
 
   return { data, error, busy, read }
 }
@@ -238,15 +252,8 @@ function MetadataBlock({ row, siteId, onChanged }: { row: ImageRow; siteId: stri
     retry: false,
   })
 
-  // Keyed on the occurrence, not on the row object: a refetch must not wipe what is being typed.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    setAlt(row.alt ?? '')
-    setTitle(row.title ?? '')
-    setCaption('')
-    setNote(null)
-  }, [row.key])
-
+  // Keyed on the occurrence (`key={row.key}` at the call site): a refetch of the same occurrence
+  // keeps what is being typed, and switching occurrence remounts with fresh starting values.
   const verdict = probe.data?.verdict
   const writable = verdict === 'present'
   const dirty = alt !== (row.alt ?? '') || title !== (row.title ?? '') || caption !== ''
@@ -515,13 +522,7 @@ function OptimiseBlock({
   const [busy, setBusy] = useState<'measure' | 'apply' | null>(null)
   const served = useServedBytes(siteId, row)
 
-  useEffect(() => {
-    setPlan(null)
-    setRefusal(null)
-    setApplied(null)
-    setConfirming(false)
-  }, [row.key])
-
+  // Remounted per occurrence (`key={row.key}`), so plan/refusal/applied start clean.
   const canOptimise = capability?.canOptimise !== false
   const body = {
     src: row.src,

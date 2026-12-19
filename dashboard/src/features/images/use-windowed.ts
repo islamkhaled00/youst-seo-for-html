@@ -9,23 +9,23 @@
  * It is a *rendering* optimisation only: the rows are whatever the server returned, and the count
  * reported on screen is the server's row count, never the mounted-node count.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 
-/** The scroll container's own geometry, measured (never guessed from a media query). */
+/** The scroll container's own geometry, measured (never guessed from a media query).
+ *  Values only: the caller owns the ref, so nothing here is a ref-like object read during render. */
 export type ScrollMeasure = {
-  setNode: (node: HTMLDivElement | null) => void
   width: number
   height: number
   scrollTop: number
 }
 
-export function useScrollMeasure(): ScrollMeasure {
-  const [node, setNode] = useState<HTMLDivElement | null>(null)
+export function useScrollMeasure(ref: RefObject<HTMLDivElement | null>): ScrollMeasure {
   const [width, setWidth] = useState(0)
   const [height, setHeight] = useState(0)
   const [scrollTop, setScrollTop] = useState(0)
 
   useEffect(() => {
+    const node = ref.current
     if (!node) return
     const onScroll = () => setScrollTop(node.scrollTop)
     const measure = () => {
@@ -40,9 +40,9 @@ export function useScrollMeasure(): ScrollMeasure {
       node.removeEventListener('scroll', onScroll)
       observer?.disconnect()
     }
-  }, [node])
+  }, [ref])
 
-  return { setNode, width, height, scrollTop }
+  return { width, height, scrollTop }
 }
 
 export type Range = { start: number; end: number; offsetY: number; totalHeight: number }

@@ -194,11 +194,6 @@ test.describe('image studio: library, filters, details, bulk', () => {
 
 /* ------------------------------------------------------------------ assistant ---- */
 
-type AnalysisBody = {
-  checks: { seo: { id: string }[]; readability: { id: string }[] }
-  scores: { seo: { score: number | null }; readability: { score: number | null } }
-}
-
 /** The whole editable draft, as the harness holds it. */
 async function snapshot(page: Page) {
   return page.evaluate(() => {
@@ -244,7 +239,7 @@ async function runAssistant(page: Page, pageUrl = '/no-heading/') {
 
 test.describe('SEO assistant: appearance, scopes, groups', () => {
   test('renders SEO and readability separately, and problems → improvements → good with real counts', async ({ page }, testInfo) => {
-    const assistant = await runAssistant(page)
+    await runAssistant(page)
 
     // search appearance
     await expect(page.getByTestId('assistant-appearance')).toBeVisible()
@@ -303,7 +298,7 @@ test.describe('SEO assistant: appearance, scopes, groups', () => {
   })
 
   test('applying a suggestion changes the draft, not the store, and asks for a re-analysis', async ({ page }, testInfo) => {
-    const assistant = await runAssistant(page)
+    await runAssistant(page)
 
     // take the first fix that carries a value, from problems first and then from improvements
     let applied = false

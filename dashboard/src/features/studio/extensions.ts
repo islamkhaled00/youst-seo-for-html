@@ -9,8 +9,7 @@
  * docs/STUDIO-CONTRACTS.md §1 names `figure`/`figcaption` and the stock image node cannot carry a
  * caption. Alignment lives in `data-align` on the figure, matching what the allowlist permits.
  */
-import { mergeAttributes, Node } from '@tiptap/core'
-import type { JSONContent } from '@tiptap/core'
+import { mergeAttributes, Node, type JSONContent } from '@tiptap/core'
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
 import Image from '@tiptap/extension-image'

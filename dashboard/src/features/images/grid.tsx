@@ -8,7 +8,7 @@
  * Nothing here decides anything about an image: the state badge, the shared-file count and the alt
  * verdict all come from the audit row the server produced.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Lang } from '@/i18n/messages'
 import { Badge } from '@/components/ui/badge'
 import { ImageOff, Images, Share2 } from 'lucide-react'
@@ -118,7 +118,8 @@ function WindowedGrid({
   onOpen: (key: string) => void
 }) {
   const tt = useImageT()
-  const measure = useScrollMeasure()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const measure = useScrollMeasure(scrollRef)
   const perRow = columnsFor(measure.width)
   const rowCount = Math.ceil(rows.length / perRow)
   const range = windowRange({
@@ -131,7 +132,7 @@ function WindowedGrid({
 
   return (
     <div
-      ref={measure.setNode}
+      ref={scrollRef}
       className='max-h-[min(72vh,880px)] min-h-40 overflow-y-auto overflow-x-hidden overscroll-contain'
       data-testid='images-grid-scroll'
       data-rows={rows.length}
@@ -295,7 +296,8 @@ function WindowedList({
   onOpen: (key: string) => void
 }) {
   const tt = useImageT()
-  const measure = useScrollMeasure()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const measure = useScrollMeasure(scrollRef)
   const range = windowRange({
     rowCount: rows.length,
     rowHeight: LIST_HEIGHT,
@@ -306,7 +308,7 @@ function WindowedList({
 
   return (
     <div
-      ref={measure.setNode}
+      ref={scrollRef}
       className='max-h-[min(72vh,880px)] min-h-40 overflow-y-auto overflow-x-hidden overscroll-contain'
       data-testid='images-list-scroll'
       data-rows={rows.length}
