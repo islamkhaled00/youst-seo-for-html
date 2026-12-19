@@ -1,9 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, FileCode2 } from 'lucide-react'
+import { ChevronDown, FileCode2, RotateCcw } from 'lucide-react'
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useI18n } from '@/i18n'
 import { useSiteContext } from '@/context/site-provider'
 import { usePageRevisions, useSiteDetail } from '@/hooks/use-api'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { post, toApiFailure } from '@/lib/api'
 import { PageHeader } from '@/components/page-header'
 import { EmptyPanel, ErrorPanel, LoadingPanel } from '@/components/states'
 
@@ -27,6 +30,33 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
   const detail = useSiteDetail(siteId)
   const pageRevisions = usePageRevisions(siteId, pageId)
   const rows = pageRevisions.data?.rows || []
+  const queryClient = useQueryClient()
+  const [restoring, setRestoring] = useState<string | null>(null)
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // A file publication records the bytes it replaced (`publish.backup`) and the file it wrote
+  // (`publish.file`). Restoring is a separate server call from a record rollback: rollback moves
+  // the stored record, `content/restore` puts those bytes back on disk — the revision screen must
+  // offer the file restore, or the operator is left with a record that disagrees with the file.
+  async function restoreFile(row: (typeof rows)[number]) {
+    const file = String(row.publish?.file || '')
+    const id = String(row.id || '')
+    if (!file || !id || !pageId) return
+    setRestoring(id)
+    setOutcome(null)
+    try {
+      await post('/v1/pages/' + encodeURIComponent(pageId) + '/content/restore', {
+        revision: id,
+        target: { file },
+      })
+      setOutcome({ ok: true, text: t('rev.restored') })
+      await queryClient.invalidateQueries()
+    } catch (error) {
+      setOutcome({ ok: false, text: t('rev.restoreFailed') + ' ' + toApiFailure(error).message })
+    } finally {
+      setRestoring(null)
+    }
+  }
 
   return (
     <div className='grid gap-5'>
@@ -122,6 +152,7 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
                     <th className='px-4 py-2 text-start font-medium'>{t('rev.at')}</th>
                     <th className='px-4 py-2 text-start font-medium'>{t('rev.version')}</th>
                     <th className='px-4 py-2 text-start font-medium'>{t('rev.actor')}</th>
+                    <th className='px-4 py-2 text-start font-medium'>{t('rev.action')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,10 +170,39 @@ export function RevisionsFeature({ siteId, pageId }: { siteId: string | null; pa
                       <td className='max-w-40 truncate px-4 py-2 text-xs'>
                         <bdi dir='ltr'>{String(row.actor || '—')}</bdi>
                       </td>
+                      <td className='px-4 py-2 text-xs'>
+                        {row.publish?.file ? (
+                          <button
+                            type='button'
+                            className='inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium hover:bg-accent disabled:opacity-50'
+                            disabled={restoring !== null}
+                            onClick={() => void restoreFile(row)}
+                            data-testid='revision-restore-file'
+                            title={t('rev.publishRevision')}
+                          >
+                            <RotateCcw className='size-3.5' aria-hidden='true' />
+                            {restoring === String(row.id) ? '…' : t('rev.restoreFile')}
+                          </button>
+                        ) : (
+                          <span className='text-muted-foreground'>—</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              {outcome ? (
+                <p
+                  role='status'
+                  data-testid='revision-restore-outcome'
+                  className={
+                    'border-t px-4 py-2 text-xs ' +
+                    (outcome.ok ? 'text-status-good-foreground' : 'text-destructive')
+                  }
+                >
+                  {outcome.text}
+                </p>
+              ) : null}
             </div>
           )}
         </section>

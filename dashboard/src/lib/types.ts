@@ -116,6 +116,9 @@ export type RevisionRow = {
   fromVersion?: number | null
   toVersion?: number | null
   action?: string | null
+  /** Present when this revision wrote the page file (a body publication or a restore):
+   *  `file` is the website-relative path whose backup this revision recorded. */
+  publish?: { file?: string | null; backup?: string | null; region?: string | null; [key: string]: unknown } | null
   [key: string]: unknown
 }
 

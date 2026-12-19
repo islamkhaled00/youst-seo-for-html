@@ -220,6 +220,10 @@ const en = {
   'rev.actor': 'By',
   'rev.version': 'Version',
   'rev.pageRevisions': 'Revisions of the selected page',
+  'rev.restoreFile': 'Restore this file version',
+  'rev.restored': 'The file was restored to the bytes recorded in this revision.',
+  'rev.restoreFailed': 'The restore was refused — the file was not changed.',
+  'rev.publishRevision': 'file write',
 
   'set.title': 'Settings',
   'set.subtitle': 'Global website settings live here, separate from page editing.',
@@ -593,6 +597,10 @@ const ar: Record<keyof Dict, string> = {
   'rev.actor': 'بواسطة',
   'rev.version': 'الإصدار',
   'rev.pageRevisions': 'مراجعات الصفحة المحددة',
+  'rev.restoreFile': 'استعادة هذه النسخة من الملف',
+  'rev.restored': 'أُعيد الملف إلى البايتات المسجّلة في هذه المراجعة.',
+  'rev.restoreFailed': 'رُفضت الاستعادة — لم يتغيّر الملف.',
+  'rev.publishRevision': 'كتابة ملف',
 
   'set.title': 'الإعدادات',
   'set.subtitle': 'إعدادات الموقع العامة هنا، منفصلة عن تحرير الصفحة.',
